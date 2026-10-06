@@ -1009,7 +1009,6 @@ SDK_TEST_JARS = [
     "plugins/uml/lib/modules/intellij.diagram.gradle.jar",
     "plugins/uml/lib/modules/intellij.diagram.java.jar",
     "plugins/uml/lib/modules/intellij.diagram.maven.jar",
-    "plugins/uml/lib/modules/intellij.diagram.properties.jar",
     "plugins/uml/lib/modules/intellij.diagram.rider.jar",
     "plugins/uml/lib/modules/intellij.diagram.vcs.jar",
     "plugins/uml/lib/uml-support.jar",
