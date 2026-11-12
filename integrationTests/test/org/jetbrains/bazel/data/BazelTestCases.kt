@@ -49,6 +49,8 @@ object GoPluginBazelCases : BaseBazelCasesParametrized(BazelTestContext.IDEA_GO_
 
 object PyCharmBazelCases : BaseBazelCasesParametrized(BazelTestContext.PYCHARM)
 
+object CLionBazelCases : BaseBazelCasesParametrized(BazelTestContext.CLION)
+
 object DevKitBazelCases : BaseBazelCasesParametrized(BazelTestContext.IDEA_DEVKIT_PLUGIN)
 
 fun preCacheBazelisk(context: IDETestContext) {
