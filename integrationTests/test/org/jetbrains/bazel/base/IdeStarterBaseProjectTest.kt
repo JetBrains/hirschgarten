@@ -33,6 +33,7 @@ import com.intellij.ide.starter.di.di
 import com.intellij.ide.starter.driver.engine.BackgroundRun
 import com.intellij.ide.starter.driver.execute
 import com.intellij.ide.starter.ide.IDETestContext
+import com.intellij.ide.starter.models.IdeInfo
 import com.intellij.ide.starter.models.TestCase
 import com.intellij.ide.starter.path.GlobalPaths
 import com.intellij.ide.starter.process.ProcessInfo
@@ -53,6 +54,7 @@ import com.intellij.tools.ide.performanceTesting.commands.goToDeclaration
 import com.intellij.tools.ide.performanceTesting.commands.goto
 import com.intellij.tools.ide.performanceTesting.commands.takeScreenshot
 import com.intellij.tools.ide.performanceTesting.commands.waitForSmartMode
+import com.intellij.tools.ide.starter.product.clion.CLion
 import org.jetbrains.bazel.config.BazelBackendBundle
 import org.jetbrains.bazel.data.BazelProjectConfigurer
 import org.jetbrains.bazel.data.IdeStarterBazelProject
@@ -134,6 +136,7 @@ abstract class IdeStarterBaseProjectTest {
       .enableCppToolchainDetectionForNestedBazel()
       .filterOutRunfileVariables()
       .applyWindowsEnvironment()
+      .skipCLionOpenProjectWizard(case.ideInfo)
       .addIdeStarterTestMarker()
       .applyVMOptionsPatch {
         addSystemProperty("JETBRAINS_LICENSE_SERVER", "https://flsv1.labs.jb.gg")
@@ -263,6 +266,16 @@ abstract class IdeStarterBaseProjectTest {
         withEnv("USERPROFILE", System.getProperty("user.home"))
         withEnv("TMP", tempDir)
         withEnv("TEMP", tempDir)
+      }
+    }
+    return this
+  }
+
+  /** On the first project open, CLion shows a modal wizard to set up a toolchain. A skipped wizard applies the default toolchain. */
+  private fun IDETestContext.skipCLionOpenProjectWizard(ideInfo: IdeInfo): IDETestContext {
+    if (ideInfo.productCode == IdeInfo.CLion.productCode) {
+      applyVMOptionsPatch {
+        addSystemProperty("clion.skip.open.wizard", "true")
       }
     }
     return this

@@ -41,6 +41,7 @@
     <orderEntry type="module" module-name="intellij.tools.ide.starter.product.pycharm" scope="TEST" />
     <orderEntry type="module" module-name="intellij.tools.ide.starter.product.idea.ultimate" scope="TEST" />
     <orderEntry type="module" module-name="intellij.tools.ide.starter.product.goland" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.tools.ide.starter.product.clion" scope="TEST" />
     <orderEntry type="module" module-name="intellij.driver.model" scope="TEST" />
     <orderEntry type="module" module-name="intellij.performance.tests.core" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.util" scope="TEST" />

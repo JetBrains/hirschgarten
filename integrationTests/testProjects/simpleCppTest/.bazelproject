@@ -1,0 +1,10 @@
+directories:
+  .
+
+derive_targets_from_directories: false
+
+targets:
+  //src:main
+
+build_flags:
+  --compilation_mode=dbg
