@@ -2,7 +2,6 @@ package org.jetbrains.bazel.debug.utils
 
 import com.google.devtools.build.lib.starlarkdebugging.StarlarkDebuggingProtos.DebugEvent
 import com.google.devtools.build.lib.starlarkdebugging.StarlarkDebuggingProtos.DebugRequest
-import org.jetbrains.kotlin.utils.addToStdlib.popLast
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Socket
@@ -52,7 +51,7 @@ private class StreamBuffer {
       override fun read(): Int {
         exceptionToThrow?.let { throw it }
         return when (buffer.isEmpty()) {
-          false -> buffer.popLast().toInt()
+          false -> buffer.removeAt(buffer.lastIndex).toInt()
           true -> -1
         }
       }
