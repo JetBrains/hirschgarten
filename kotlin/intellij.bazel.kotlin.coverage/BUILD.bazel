@@ -20,14 +20,14 @@ jvm_library(
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
-        "@community//libraries/kotlinc/analysis-api-platform-interface:libraries-kotlinc-analysis-api-platform-interface",
+        "@community//libraries/kotlinc/kotlin-analysis-api-platform-interface:libraries-kotlinc-kotlin-analysis-api-platform-interface",
         "@community//plugins/kotlin/base/plugin",
         "@community//plugins/kotlin/base/psi",
     ],
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
-        "@community//libraries/kotlinc/kotlin-compiler-common:libraries-kotlinc-kotlin-compiler-common",
+        "@community//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
         "//plugins/bazel/misc/intellij.bazel.coverage:bazel-coverage",
         "@community//platform/core-api:core",
         "//plugins/bazel/java/intellij.bazel.java.coverage:bazel-java-coverage",
