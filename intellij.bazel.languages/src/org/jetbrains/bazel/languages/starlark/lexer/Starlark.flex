@@ -125,6 +125,8 @@ ESCAPE_SEQUENCE = \\[^]
 "<<"          { return StarlarkTokenTypes.LTLT; }
 ">>"          { return StarlarkTokenTypes.GTGT; }
 "."           { return StarlarkTokenTypes.DOT; }
+"..."         { return StarlarkTokenTypes.ELLIPSIS; }
+"->"          { return StarlarkTokenTypes.RARROW; }
 ","           { return StarlarkTokenTypes.COMMA; }
 "="           { return StarlarkTokenTypes.EQ; }
 ";"           { return StarlarkTokenTypes.SEMICOLON; }

@@ -78,6 +78,7 @@ public interface StarlarkTokenTypes {
   IElementType DIVEQ = new StarlarkTokenType("/=");
   IElementType DOT = new StarlarkTokenType(".");
   IElementType ELIF_KEYWORD = new StarlarkTokenType("elif");
+  IElementType ELLIPSIS = new StarlarkTokenType("...");
   IElementType ELSE_KEYWORD = new StarlarkTokenType("else");
   IElementType EQ = new StarlarkTokenType("=");
   IElementType EQEQ = new StarlarkTokenType("==");
@@ -131,6 +132,7 @@ public interface StarlarkTokenTypes {
   IElementType PLUS = new StarlarkTokenType("+");
   IElementType PLUSEQ = new StarlarkTokenType("+=");
   IElementType RAISE_KEYWORD = new StarlarkTokenType("raise");
+  IElementType RARROW = new StarlarkTokenType("->");
   IElementType RBRACE = new StarlarkTokenType("}");
   IElementType RBRACKET = new StarlarkTokenType("]");
   IElementType RETURN_KEYWORD = new StarlarkTokenType("return");

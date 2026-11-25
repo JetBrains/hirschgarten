@@ -96,10 +96,11 @@ object StarlarkTokenSets {
       StarlarkTokenTypes.NONE_KEYWORD,
       StarlarkTokenTypes.TRUE_KEYWORD,
       StarlarkTokenTypes.FALSE_KEYWORD,
+      StarlarkTokenTypes.ELLIPSIS,
     )
 
   /**
-   * The tokens that start an operand: a name, a number, a string, `None`, `True` or `False`.
+   * The tokens that start an operand: a name, a number, a string, `None`, `True`, `False` or `...`.
    * An open bracket is not here, because after an expression it starts a call or an index, as in `f(x)`.
    */
   val OPERAND_STARTS = TokenSet.andNot(PRIMARY_EXPRESSION_STARTERS, OPEN_BRACKETS)
