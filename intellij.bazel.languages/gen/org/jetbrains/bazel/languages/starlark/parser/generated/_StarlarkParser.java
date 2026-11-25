@@ -119,6 +119,119 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
+  // '**' IDENTIFIER parameter_type_annotation?
+  public static boolean annotated_keyword_variadic_parameter(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "annotated_keyword_variadic_parameter")) return false;
+    if (!nextTokenIs(b, EXP)) return false;
+    boolean r, p;
+    Marker m = enter_section_(b, l, _NONE_, KEYWORD_VARIADIC_PARAMETER, null);
+    r = consumeTokens(b, 1, EXP, IDENTIFIER);
+    p = r; // pin = 1
+    r = r && annotated_keyword_variadic_parameter_2(b, l + 1);
+    exit_section_(b, l, m, r, p, null);
+    return r || p;
+  }
+
+  // parameter_type_annotation?
+  private static boolean annotated_keyword_variadic_parameter_2(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "annotated_keyword_variadic_parameter_2")) return false;
+    parameter_type_annotation(b, l + 1);
+    return true;
+  }
+
+  /* ********************************************************** */
+  // IDENTIFIER parameter_type_annotation?
+  public static boolean annotated_mandatory_parameter(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "annotated_mandatory_parameter")) return false;
+    if (!nextTokenIs(b, IDENTIFIER)) return false;
+    boolean r;
+    Marker m = enter_section_(b);
+    r = consumeToken(b, IDENTIFIER);
+    r = r && annotated_mandatory_parameter_1(b, l + 1);
+    exit_section_(b, m, MANDATORY_PARAMETER, r);
+    return r;
+  }
+
+  // parameter_type_annotation?
+  private static boolean annotated_mandatory_parameter_1(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "annotated_mandatory_parameter_1")) return false;
+    parameter_type_annotation(b, l + 1);
+    return true;
+  }
+
+  /* ********************************************************** */
+  // IDENTIFIER parameter_type_annotation? keyword_equals single_expression
+  public static boolean annotated_optional_parameter(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "annotated_optional_parameter")) return false;
+    if (!nextTokenIs(b, IDENTIFIER)) return false;
+    boolean r, p;
+    Marker m = enter_section_(b, l, _NONE_, OPTIONAL_PARAMETER, null);
+    r = consumeToken(b, IDENTIFIER);
+    r = r && annotated_optional_parameter_1(b, l + 1);
+    r = r && keyword_equals(b, l + 1);
+    p = r; // pin = 3
+    r = r && single_expression(b, l + 1);
+    exit_section_(b, l, m, r, p, null);
+    return r || p;
+  }
+
+  // parameter_type_annotation?
+  private static boolean annotated_optional_parameter_1(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "annotated_optional_parameter_1")) return false;
+    parameter_type_annotation(b, l + 1);
+    return true;
+  }
+
+  /* ********************************************************** */
+  // type_declaration_suffix (assignment_suffix | aug_assignment_suffix)?
+  static boolean annotated_suffix(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "annotated_suffix")) return false;
+    if (!nextTokenIs(b, COLON)) return false;
+    boolean r;
+    Marker m = enter_section_(b);
+    r = type_declaration_suffix(b, l + 1);
+    r = r && annotated_suffix_1(b, l + 1);
+    exit_section_(b, m, null, r);
+    return r;
+  }
+
+  // (assignment_suffix | aug_assignment_suffix)?
+  private static boolean annotated_suffix_1(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "annotated_suffix_1")) return false;
+    annotated_suffix_1_0(b, l + 1);
+    return true;
+  }
+
+  // assignment_suffix | aug_assignment_suffix
+  private static boolean annotated_suffix_1_0(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "annotated_suffix_1_0")) return false;
+    boolean r;
+    r = assignment_suffix(b, l + 1);
+    if (!r) r = aug_assignment_suffix(b, l + 1);
+    return r;
+  }
+
+  /* ********************************************************** */
+  // '*' IDENTIFIER parameter_type_annotation?
+  public static boolean annotated_variadic_parameter(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "annotated_variadic_parameter")) return false;
+    if (!nextTokenIs(b, MULT)) return false;
+    boolean r;
+    Marker m = enter_section_(b);
+    r = consumeTokens(b, 0, MULT, IDENTIFIER);
+    r = r && annotated_variadic_parameter_2(b, l + 1);
+    exit_section_(b, m, VARIADIC_PARAMETER, r);
+    return r;
+  }
+
+  // parameter_type_annotation?
+  private static boolean annotated_variadic_parameter_2(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "annotated_variadic_parameter_2")) return false;
+    parameter_type_annotation(b, l + 1);
+    return true;
+  }
+
+  /* ********************************************************** */
   // star_argument_expression | named_argument_expression | argument_expression
   static boolean argument(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "argument")) return false;
@@ -956,6 +1069,18 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
+  // '...'
+  public static boolean ellipsis_expression(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "ellipsis_expression")) return false;
+    if (!nextTokenIs(b, ELLIPSIS)) return false;
+    boolean r;
+    Marker m = enter_section_(b);
+    r = consumeToken(b, ELLIPSIS);
+    exit_section_(b, m, ELLIPSIS_EXPRESSION, r);
+    return r;
+  }
+
+  /* ********************************************************** */
   // 'else' colon_suite
   static boolean else_clause(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "else_clause")) return false;
@@ -1002,7 +1127,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
 
   /* ********************************************************** */
   // IDENTIFIER | INT | FLOAT | STRING | BYTES | 'None' | 'True' | 'False'
-  //   | '(' | '[' | '{' | 'lambda' | 'not' | '-' | '+' | '~' | '*'
+  //   | '...' | '(' | '[' | '{' | 'lambda' | 'not' | '-' | '+' | '~' | '*'
   static boolean expression_start(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "expression_start")) return false;
     boolean r;
@@ -1014,6 +1139,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     if (!r) r = consumeTokenFast(b, NONE_KEYWORD);
     if (!r) r = consumeTokenFast(b, TRUE_KEYWORD);
     if (!r) r = consumeTokenFast(b, FALSE_KEYWORD);
+    if (!r) r = consumeTokenFast(b, ELLIPSIS);
     if (!r) r = consumeTokenFast(b, LPAR);
     if (!r) r = consumeTokenFast(b, LBRACKET);
     if (!r) r = consumeTokenFast(b, LBRACE);
@@ -1027,7 +1153,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // expression (assignment_suffix | aug_assignment_suffix)? statement_end
+  // expression (annotated_suffix | assignment_suffix | aug_assignment_suffix)? statement_end
   public static boolean expression_statement(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "expression_statement")) return false;
     boolean r, p;
@@ -1040,18 +1166,19 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     return r || p;
   }
 
-  // (assignment_suffix | aug_assignment_suffix)?
+  // (annotated_suffix | assignment_suffix | aug_assignment_suffix)?
   private static boolean expression_statement_1(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "expression_statement_1")) return false;
     expression_statement_1_0(b, l + 1);
     return true;
   }
 
-  // assignment_suffix | aug_assignment_suffix
+  // annotated_suffix | assignment_suffix | aug_assignment_suffix
   private static boolean expression_statement_1_0(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "expression_statement_1_0")) return false;
     boolean r;
-    r = assignment_suffix(b, l + 1);
+    r = annotated_suffix(b, l + 1);
+    if (!r) r = assignment_suffix(b, l + 1);
     if (!r) r = aug_assignment_suffix(b, l + 1);
     return r;
   }
@@ -1133,7 +1260,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // 'def' IDENTIFIER parameter_list colon_suite
+  // 'def' IDENTIFIER type_parameter_list? parameter_list return_type_annotation? colon_suite
   public static boolean function_declaration(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "function_declaration")) return false;
     if (!nextTokenIs(b, DEF_KEYWORD)) return false;
@@ -1141,10 +1268,26 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     Marker m = enter_section_(b, l, _NONE_, FUNCTION_DECLARATION, null);
     r = consumeTokens(b, 1, DEF_KEYWORD, IDENTIFIER);
     p = r; // pin = 1
-    r = r && report_error_(b, parameter_list(b, l + 1));
+    r = r && report_error_(b, function_declaration_2(b, l + 1));
+    r = p && report_error_(b, parameter_list(b, l + 1)) && r;
+    r = p && report_error_(b, function_declaration_4(b, l + 1)) && r;
     r = p && colon_suite(b, l + 1) && r;
     exit_section_(b, l, m, r, p, null);
     return r || p;
+  }
+
+  // type_parameter_list?
+  private static boolean function_declaration_2(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "function_declaration_2")) return false;
+    type_parameter_list(b, l + 1);
+    return true;
+  }
+
+  // return_type_annotation?
+  private static boolean function_declaration_4(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "function_declaration_4")) return false;
+    return_type_annotation(b, l + 1);
+    return true;
   }
 
   /* ********************************************************** */
@@ -1416,6 +1559,36 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
+  // variadic_parameter
+  //   | keyword_only_boundary
+  //   | keyword_variadic_parameter
+  //   | optional_parameter
+  //   | mandatory_parameter
+  static boolean lambda_parameter(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "lambda_parameter")) return false;
+    boolean r;
+    Marker m = enter_section_(b, l, _NONE_, null, "<parameter>");
+    r = variadic_parameter(b, l + 1);
+    if (!r) r = keyword_only_boundary(b, l + 1);
+    if (!r) r = keyword_variadic_parameter(b, l + 1);
+    if (!r) r = optional_parameter(b, l + 1);
+    if (!r) r = mandatory_parameter(b, l + 1);
+    exit_section_(b, l, m, r, false, null);
+    return r;
+  }
+
+  /* ********************************************************** */
+  // lambda_parameter
+  static boolean lambda_parameter_item(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "lambda_parameter_item")) return false;
+    boolean r;
+    Marker m = enter_section_(b, l, _NONE_, null, "<parameter>");
+    r = lambda_parameter(b, l + 1);
+    exit_section_(b, l, m, r, false, _StarlarkParser::parameter_recover);
+    return r;
+  }
+
+  /* ********************************************************** */
   // lambda_parameters?
   public static boolean lambda_parameter_list(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "lambda_parameter_list")) return false;
@@ -1426,14 +1599,14 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // !':' parameter_item <<comma_tail parameter_start ':' parameter_item>>* ','?
+  // !':' lambda_parameter_item <<comma_tail parameter_start ':' lambda_parameter_item>>* ','?
   static boolean lambda_parameters(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "lambda_parameters")) return false;
     boolean r, p;
     Marker m = enter_section_(b, l, _NONE_);
     r = lambda_parameters_0(b, l + 1);
     p = r; // pin = 1
-    r = r && report_error_(b, parameter_item(b, l + 1));
+    r = r && report_error_(b, lambda_parameter_item(b, l + 1));
     r = p && report_error_(b, lambda_parameters_2(b, l + 1)) && r;
     r = p && lambda_parameters_3(b, l + 1) && r;
     exit_section_(b, l, m, r, p, null);
@@ -1450,12 +1623,12 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     return r;
   }
 
-  // <<comma_tail parameter_start ':' parameter_item>>*
+  // <<comma_tail parameter_start ':' lambda_parameter_item>>*
   private static boolean lambda_parameters_2(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "lambda_parameters_2")) return false;
     while (true) {
       int c = current_position_(b);
-      if (!comma_tail(b, l + 1, _StarlarkParser::parameter_start, COLON_parser_, _StarlarkParser::parameter_item)) break;
+      if (!comma_tail(b, l + 1, _StarlarkParser::parameter_start, COLON_parser_, _StarlarkParser::lambda_parameter_item)) break;
       if (!empty_element_parsed_guard_(b, "lambda_parameters_2", c)) break;
     }
     return true;
@@ -2111,20 +2284,20 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // variadic_parameter
+  // annotated_variadic_parameter
   //   | keyword_only_boundary
-  //   | keyword_variadic_parameter
-  //   | optional_parameter
-  //   | mandatory_parameter
+  //   | annotated_keyword_variadic_parameter
+  //   | annotated_optional_parameter
+  //   | annotated_mandatory_parameter
   static boolean parameter(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "parameter")) return false;
     boolean r;
     Marker m = enter_section_(b, l, _NONE_, null, "<parameter>");
-    r = variadic_parameter(b, l + 1);
+    r = annotated_variadic_parameter(b, l + 1);
     if (!r) r = keyword_only_boundary(b, l + 1);
-    if (!r) r = keyword_variadic_parameter(b, l + 1);
-    if (!r) r = optional_parameter(b, l + 1);
-    if (!r) r = mandatory_parameter(b, l + 1);
+    if (!r) r = annotated_keyword_variadic_parameter(b, l + 1);
+    if (!r) r = annotated_optional_parameter(b, l + 1);
+    if (!r) r = annotated_mandatory_parameter(b, l + 1);
     exit_section_(b, l, m, r, false, null);
     return r;
   }
@@ -2194,6 +2367,28 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     r = consumeTokenFast(b, IDENTIFIER);
     if (!r) r = consumeTokenFast(b, MULT);
     if (!r) r = consumeTokenFast(b, EXP);
+    return r;
+  }
+
+  /* ********************************************************** */
+  // !header_colon type_annotation
+  static boolean parameter_type_annotation(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "parameter_type_annotation")) return false;
+    boolean r;
+    Marker m = enter_section_(b);
+    r = parameter_type_annotation_0(b, l + 1);
+    r = r && type_annotation(b, l + 1);
+    exit_section_(b, m, null, r);
+    return r;
+  }
+
+  // !header_colon
+  private static boolean parameter_type_annotation_0(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "parameter_type_annotation_0")) return false;
+    boolean r;
+    Marker m = enter_section_(b, l, _NOT_);
+    r = !header_colon(b, l + 1);
+    exit_section_(b, l, m, r, false, null);
     return r;
   }
 
@@ -2387,6 +2582,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   //   | parenthesized_expression
   //   | list_literal_expression
   //   | dict_literal_expression
+  //   | ellipsis_expression
   static boolean primary_level(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "primary_level")) return false;
     boolean r;
@@ -2400,6 +2596,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     if (!r) r = parenthesized_expression(b, l + 1);
     if (!r) r = list_literal_expression(b, l + 1);
     if (!r) r = dict_literal_expression(b, l + 1);
+    if (!r) r = ellipsis_expression(b, l + 1);
     return r;
   }
 
@@ -2455,6 +2652,20 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     if (!recursion_guard_(b, l, "return_statement_1")) return false;
     expression(b, l + 1);
     return true;
+  }
+
+  /* ********************************************************** */
+  // '->' single_expression
+  public static boolean return_type_annotation(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "return_type_annotation")) return false;
+    if (!nextTokenIs(b, RARROW)) return false;
+    boolean r, p;
+    Marker m = enter_section_(b, l, _NONE_, TYPE_ANNOTATION, null);
+    r = consumeToken(b, RARROW);
+    p = r; // pin = 1
+    r = r && single_expression(b, l + 1);
+    exit_section_(b, l, m, r, p, null);
+    return r || p;
   }
 
   /* ********************************************************** */
@@ -2569,6 +2780,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   //   | continue_statement
   //   | return_statement
   //   | load_statement
+  //   | type_alias_statement
   //   | expression_statement
   static boolean simple_statement(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "simple_statement")) return false;
@@ -2579,6 +2791,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     if (!r) r = continue_statement(b, l + 1);
     if (!r) r = return_statement(b, l + 1);
     if (!r) r = load_statement(b, l + 1);
+    if (!r) r = type_alias_statement(b, l + 1);
     if (!r) r = expression_statement(b, l + 1);
     exit_section_(b, l, m, r, false, null);
     return r;
@@ -2976,6 +3189,151 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     if (!recursion_guard_(b, l, "tuple_expression_1_0_2")) return false;
     consumeToken(b, COMMA);
     return true;
+  }
+
+  /* ********************************************************** */
+  // <<softTypeKeyword>> IDENTIFIER type_parameter_list? '=' single_expression statement_end
+  public static boolean type_alias_statement(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "type_alias_statement")) return false;
+    boolean r, p;
+    Marker m = enter_section_(b, l, _NONE_, TYPE_ALIAS_STATEMENT, "<type alias statement>");
+    r = softTypeKeyword(b, l + 1);
+    p = r; // pin = 1
+    r = r && report_error_(b, consumeToken(b, IDENTIFIER));
+    r = p && report_error_(b, type_alias_statement_2(b, l + 1)) && r;
+    r = p && report_error_(b, consumeToken(b, EQ)) && r;
+    r = p && report_error_(b, single_expression(b, l + 1)) && r;
+    r = p && statement_end(b, l + 1) && r;
+    exit_section_(b, l, m, r, p, null);
+    return r || p;
+  }
+
+  // type_parameter_list?
+  private static boolean type_alias_statement_2(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "type_alias_statement_2")) return false;
+    type_parameter_list(b, l + 1);
+    return true;
+  }
+
+  /* ********************************************************** */
+  // ':' single_expression
+  public static boolean type_annotation(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "type_annotation")) return false;
+    if (!nextTokenIs(b, COLON)) return false;
+    boolean r, p;
+    Marker m = enter_section_(b, l, _NONE_, TYPE_ANNOTATION, null);
+    r = consumeToken(b, COLON);
+    p = r; // pin = 1
+    r = r && single_expression(b, l + 1);
+    exit_section_(b, l, m, r, p, null);
+    return r || p;
+  }
+
+  /* ********************************************************** */
+  // type_annotation
+  public static boolean type_declaration_suffix(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "type_declaration_suffix")) return false;
+    if (!nextTokenIs(b, COLON)) return false;
+    boolean r;
+    Marker m = enter_section_(b, l, _UPPER_, TYPE_DECLARATION_STATEMENT, null);
+    r = type_annotation(b, l + 1);
+    exit_section_(b, l, m, r, false, null);
+    return r;
+  }
+
+  /* ********************************************************** */
+  // IDENTIFIER
+  public static boolean type_parameter(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "type_parameter")) return false;
+    if (!nextTokenIs(b, "<type parameter>", IDENTIFIER)) return false;
+    boolean r;
+    Marker m = enter_section_(b, l, _NONE_, TYPE_PARAMETER, "<type parameter>");
+    r = consumeToken(b, IDENTIFIER);
+    exit_section_(b, l, m, r, false, null);
+    return r;
+  }
+
+  /* ********************************************************** */
+  // type_parameter
+  static boolean type_parameter_item(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "type_parameter_item")) return false;
+    boolean r;
+    Marker m = enter_section_(b, l, _NONE_, null, "<type parameter>");
+    r = type_parameter(b, l + 1);
+    exit_section_(b, l, m, r, false, _StarlarkParser::type_parameter_recover);
+    return r;
+  }
+
+  /* ********************************************************** */
+  // type_parameter_list_start type_parameter_item <<comma_tail type_parameter_start ']' type_parameter_item>>* ','? ']'
+  public static boolean type_parameter_list(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "type_parameter_list")) return false;
+    if (!nextTokenIsFast(b, LBRACKET)) return false;
+    boolean r, p;
+    Marker m = enter_section_(b, l, _NONE_, TYPE_PARAMETER_LIST, null);
+    r = type_parameter_list_start(b, l + 1);
+    p = r; // pin = 1
+    r = r && report_error_(b, type_parameter_item(b, l + 1));
+    r = p && report_error_(b, type_parameter_list_2(b, l + 1)) && r;
+    r = p && report_error_(b, type_parameter_list_3(b, l + 1)) && r;
+    r = p && consumeToken(b, RBRACKET) && r;
+    exit_section_(b, l, m, r, p, null);
+    return r || p;
+  }
+
+  // <<comma_tail type_parameter_start ']' type_parameter_item>>*
+  private static boolean type_parameter_list_2(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "type_parameter_list_2")) return false;
+    while (true) {
+      int c = current_position_(b);
+      if (!comma_tail(b, l + 1, _StarlarkParser::type_parameter_start, RBRACKET_parser_, _StarlarkParser::type_parameter_item)) break;
+      if (!empty_element_parsed_guard_(b, "type_parameter_list_2", c)) break;
+    }
+    return true;
+  }
+
+  // ','?
+  private static boolean type_parameter_list_3(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "type_parameter_list_3")) return false;
+    consumeToken(b, COMMA);
+    return true;
+  }
+
+  /* ********************************************************** */
+  // '['
+  static boolean type_parameter_list_start(PsiBuilder b, int l) {
+    return consumeTokenFast(b, LBRACKET);
+  }
+
+  /* ********************************************************** */
+  // !(',' | open_bracket | close_bracket | '=' | ':' | STATEMENT_BREAK | type_parameter_start)
+  static boolean type_parameter_recover(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "type_parameter_recover")) return false;
+    boolean r;
+    Marker m = enter_section_(b, l, _NOT_);
+    r = !type_parameter_recover_0(b, l + 1);
+    exit_section_(b, l, m, r, false, null);
+    return r;
+  }
+
+  // ',' | open_bracket | close_bracket | '=' | ':' | STATEMENT_BREAK | type_parameter_start
+  private static boolean type_parameter_recover_0(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "type_parameter_recover_0")) return false;
+    boolean r;
+    r = consumeToken(b, COMMA);
+    if (!r) r = open_bracket(b, l + 1);
+    if (!r) r = close_bracket(b, l + 1);
+    if (!r) r = consumeToken(b, EQ);
+    if (!r) r = consumeToken(b, COLON);
+    if (!r) r = consumeToken(b, STATEMENT_BREAK);
+    if (!r) r = type_parameter_start(b, l + 1);
+    return r;
+  }
+
+  /* ********************************************************** */
+  // IDENTIFIER
+  static boolean type_parameter_start(PsiBuilder b, int l) {
+    return consumeTokenFast(b, IDENTIFIER);
   }
 
   /* ********************************************************** */

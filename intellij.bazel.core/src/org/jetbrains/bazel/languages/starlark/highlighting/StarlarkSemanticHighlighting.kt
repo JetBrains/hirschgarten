@@ -16,6 +16,7 @@ import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDecl
  * beyond what the lexer-based [StarlarkSyntaxHighlighter] provides.
  */
 internal fun PsiElement.starlarkSemanticHighlightingColor(): TextAttributesKey? = when (elementType) {
+  StarlarkTokenTypes.TYPE_KEYWORD -> StarlarkHighlightingColors.KEYWORD
   StarlarkTokenTypes.EQ -> when (parent) {
     is StarlarkNamedArgumentExpression -> StarlarkHighlightingColors.NAMED_ARGUMENT
     else -> null

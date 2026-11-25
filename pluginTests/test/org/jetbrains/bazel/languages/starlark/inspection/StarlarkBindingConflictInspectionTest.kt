@@ -5,10 +5,14 @@ import com.intellij.psi.PsiElement
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.runInEdtAndWait
 import io.kotest.matchers.collections.shouldContainAll
+import org.jetbrains.bazel.commons.BazelRelease
+import org.jetbrains.bazel.commons.StarlarkTypeSemantics
 import org.jetbrains.bazel.languages.starlark.inspection.StarlarkBindingConflictInspection.NavigateToConflictingDeclarationAction
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
+import org.jetbrains.bazel.test.framework.testBazel
+import org.jetbrains.bazel.test.framework.testproject.sync
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -86,6 +90,35 @@ internal class StarlarkBindingConflictInspectionTest {
       """
       <error descr="$descriptionOrig">x = 1</error>
       <error descr="$descriptionSameKind">x = 2</error>
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun `assignment and type alias should highlight same-kind global conflict with type checking`() {
+    myFixture.testBazel.sync {
+      val release = BazelRelease(9)
+      release(release)
+      starlarkTypes(StarlarkTypeSemantics.default(release).copy(isStaticTypeCheckingEnabled = true))
+    }
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      <error descr="$descriptionOrig">x = 1</error>
+      type <error descr="$descriptionSameKind">x</error> = int
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun `assignment and type alias should not be highlighted without type checking`() {
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      x = 1
+      type x = int
       """.trimIndent(),
     )
     myFixture.checkHighlighting(true, false, false)
@@ -348,6 +381,18 @@ internal class StarlarkBindingConflictInspectionTest {
         """.trimIndent(),
       )
     }
+  }
+
+  @Test
+  fun `type declaration then assignment should highlight same-kind conflict`() {
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      <error descr="$descriptionOrig">x: int</error>
+      <error descr="$descriptionSameKind">x = 1</error>
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
   }
 
   private fun navigatableAt(offset: Int): NavigatablePsiElement {

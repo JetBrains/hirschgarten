@@ -49,4 +49,16 @@ class StarlarkFunctionAnnotatorTest {
 
     myFixture.checkHighlighting(false, true, false)
   }
+
+  @Test
+  fun `type alias keyword should be highlighted as keyword`() {
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      <info descr="null" textAttributesKey="STARLARK_KEYWORD">type</info> IntList = list[int]
+      type = 1
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(false, true, false)
+  }
 }

@@ -12,6 +12,8 @@ import org.jetbrains.bazel.languages.starlark.psi.StarlarkNamedElement
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.isRuleTarget
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDeclaration
+import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkTypeParameter
+import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkTypeAliasStatement
 
 internal class StarlarkFindUsagesProvider : FindUsagesProvider {
   override fun canFindUsagesFor(psiElement: PsiElement): Boolean =
@@ -29,6 +31,8 @@ internal class StarlarkFindUsagesProvider : FindUsagesProvider {
       element.isRuleTarget() -> "target"
       element is StarlarkFunctionDeclaration -> "function"
       element is StarlarkReferenceExpression -> "variable"
+      element is StarlarkTypeAliasStatement -> "type alias"
+      element is StarlarkTypeParameter -> "type parameter"
       else -> ""
     }
 

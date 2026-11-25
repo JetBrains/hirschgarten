@@ -26,9 +26,11 @@ import org.jetbrains.bazel.languages.starlark.StarlarkFileType
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDeclaration
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAssignmentStatement
+import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkBindingStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkLoadStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkStringLoadValue
+import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkTypeAliasStatement
+import org.jetbrains.bazel.languages.starlark.types.isStarlarkTypeCheckingEnabled
 
 
 @ApiStatus.Internal
@@ -43,6 +45,7 @@ class StarlarkBindingConflictInspection : LocalInspectionTool() {
       if (file.name in EXCLUDED_FILE_NAMES) return
 
       val declarationsByName = HashMap<String, MutableList<DeclarationInfo>>()
+      val typeAliasTakesName = file.project.isStarlarkTypeCheckingEnabled()
 
       for (child in file.children) {
         when (child) {
@@ -52,10 +55,16 @@ class StarlarkBindingConflictInspection : LocalInspectionTool() {
             collectDeclarationInfo(name, element, BindingScope.GLOBAL, declarationsByName)
           }
 
-          is StarlarkAssignmentStatement -> {
+          is StarlarkBindingStatement -> {
             if (!child.isTopLevel()) continue
             val name = child.name ?: continue
             collectDeclarationInfo(name, child, BindingScope.GLOBAL, declarationsByName)
+          }
+
+          is StarlarkTypeAliasStatement -> {
+            if (!typeAliasTakesName) continue
+            val name = child.name ?: continue
+            collectDeclarationInfo(name, child.nameIdentifier ?: child, BindingScope.GLOBAL, declarationsByName)
           }
 
           is StarlarkLoadStatement -> {

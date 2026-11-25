@@ -23,6 +23,20 @@ internal object StarlarkParserUtil : GeneratedParserUtilBase() {
     return true
   }
 
+  /**
+   * Reads `type` as the keyword of a type alias, as in `type X = int`.
+   * When the next token is not a name, `type` stays a name, as in `type(x)`.
+   * A grammar rule cannot do this, because a grammar token is always a keyword or always a name.
+   */
+  @JvmStatic
+  fun softTypeKeyword(builder: PsiBuilder, @Suppress("UNUSED_PARAMETER") level: Int): Boolean {
+    if (builder.tokenType !== StarlarkTokenTypes.IDENTIFIER || builder.tokenText != "type") return false
+    if (builder.lookAhead(1) !== StarlarkTokenTypes.IDENTIFIER) return false
+    builder.remapCurrentToken(StarlarkTokenTypes.TYPE_KEYWORD)
+    builder.advanceLexer()
+    return true
+  }
+
   @JvmStatic
   fun missingComma(builder: PsiBuilder, @Suppress("UNUSED_PARAMETER") level: Int): Boolean {
     builder.error(StarlarkBundle.message("parser.expected.comma"))

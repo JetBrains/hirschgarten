@@ -1,15 +1,27 @@
 package org.jetbrains.bazel.languages.starlark.references
 
 import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.psi.PsiElement
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import org.jetbrains.bazel.commons.BazelRelease
+import org.jetbrains.bazel.commons.StarlarkTypeSemantics
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
+import org.jetbrains.bazel.test.framework.testBazel
+import org.jetbrains.bazel.test.framework.testproject.sync
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 @BazelTestApplication
 class StarlarkScopeTest {
-  private val myFixture by bazelCodeInsightFixture()
+  private val myFixture by bazelCodeInsightFixture(release = BazelRelease(9, 3))
+
+  @BeforeEach
+  fun beforeEach() {
+    myFixture.testBazel.sync()
+  }
 
   @Test
   fun `function scope is preferred to top-level scope`() {
@@ -645,6 +657,281 @@ class StarlarkScopeTest {
       """
       _ = 1
       print(<caret>_)
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `type alias used as value resolves to nothing`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      type A = int
+      print(<caret>A)
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `type argument of cast resolves to type alias`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      type <target>A = int
+      x = cast(<caret>A, 1)
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `type argument of isinstance resolves to type alias`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      type <target>A = int
+      x = isinstance(1, <caret>A)
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `value argument of cast does not see type alias`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      type A = int
+      x = cast(int, <caret>A)
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `type alias does not shadow a value`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      type A = int
+      <target>A = 1
+      print(<caret>A)
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `type alias used as value resolves to type alias with type checking on Bazel 10`() {
+    syncWithTypeChecking(BazelRelease(10))
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      type <target>A = int
+      print(<caret>A)
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `type alias used as value resolves to nothing with type checking on Bazel 9`() {
+    syncWithTypeChecking(BazelRelease(9, 3))
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      type A = int
+      print(<caret>A)
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `type parameter used as value resolves to nothing with type checking`() {
+    syncWithTypeChecking(BazelRelease(10))
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      def f[T](x: T):
+          return <caret>T
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `load of type alias resolves with type checking on Bazel 10`() {
+    syncWithTypeChecking(BazelRelease(10))
+    resolveLoadedTypeAlias().shouldNotBeNull()
+  }
+
+  @Test
+  fun `load of type alias resolves to nothing with type checking on Bazel 9`() {
+    syncWithTypeChecking(BazelRelease(9, 3))
+    resolveLoadedTypeAlias().shouldBeNull()
+  }
+
+  @Test
+  fun `load of type alias resolves to nothing without type checking`() {
+    resolveLoadedTypeAlias().shouldBeNull()
+  }
+
+  private fun resolveLoadedTypeAlias(): PsiElement? {
+    myFixture.addFileToProject("BUILD", "")
+    myFixture.addFileToProject("defs.bzl", "type A = int")
+    myFixture.configureByText("test.bzl", """load("//:defs.bzl", "<caret>A")""")
+    return runReadActionBlocking { myFixture.file.findReferenceAt(myFixture.caretOffset)?.resolve() }
+  }
+
+  private fun syncWithTypeChecking(release: BazelRelease) {
+    myFixture.testBazel.sync {
+      release(release)
+      starlarkTypes(StarlarkTypeSemantics.default(release).copy(isStaticTypeCheckingEnabled = true))
+    }
+  }
+
+  @Test
+  fun `type parameter used as value resolves to nothing`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      def f[T](x: T):
+          return <caret>T
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `return type resolves to outer scope`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      <target>x = 1
+      def f(x) -> <caret>x:
+          pass
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `parameter type resolves to outer scope`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      <target>T = 1
+      def f(x: <caret>T, T = 2):
+          pass
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `type declaration binds the name`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      <target>x: int
+      print(<caret>x)
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `type declaration in a function binds a local name`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      x = 1
+      def f():
+          <target>x: int
+          return <caret>x
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `annotated assignment binds the name`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      <target>x: int = 1
+      print(<caret>x)
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `parameter type resolves to type parameter`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      T = 1
+      def f[<target>T](x: <caret>T):
+          pass
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `return type resolves to type parameter`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      def f[<target>T](x) -> <caret>T:
+          pass
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `variadic parameter types resolve to type parameter`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      def f[<target>T](*args: T, **kwargs: <caret>T):
+          pass
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `nested function annotation resolves to outer type parameter`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      def f[<target>T]():
+          def g(x: <caret>T):
+              pass
+          return g
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `annotation in body resolves to type parameter`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      def f[<target>T](x):
+          y: <caret>T = x
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `local name in body shadows type parameter`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      def f[T](x):
+          <target>T = 1
+          return <caret>T
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `default value does not resolve to type parameter`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      <target>T = 1
+      def f[T](x = <caret>T):
+          pass
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `annotation resolves to type alias`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      type <target>IntList = list[int]
+      def f(x: <caret>IntList):
+          pass
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `alias value resolves to alias type parameter`() {
+    myFixture.verifyTargetOfReferenceAtCaret(
+      """
+      T = 1
+      type Pair[<target>T] = tuple[<caret>T, T]
       """.trimIndent(),
     )
   }

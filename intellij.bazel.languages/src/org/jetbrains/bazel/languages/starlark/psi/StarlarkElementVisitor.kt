@@ -8,6 +8,7 @@ import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkConditiona
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkDictCompExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkDictLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkDoubleStarExpression
+import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkEllipsisExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkFalseLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkFloatLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkGeneratorExpression
@@ -35,6 +36,8 @@ import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkKeywordVaria
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkMandatoryParameter
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkOptionalParameter
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkParameterList
+import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkTypeParameter
+import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkTypeParameterList
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkVariadicParameter
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAssignmentStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAugAssignmentStatement
@@ -50,6 +53,8 @@ import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkPassStateme
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkReturnStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkStatementList
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkStringLoadValue
+import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkTypeAliasStatement
+import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkTypeDeclarationStatement
 
 @ApiStatus.Internal
 open class StarlarkElementVisitor : PsiElementVisitor() {
@@ -98,6 +103,10 @@ open class StarlarkElementVisitor : PsiElementVisitor() {
   }
 
   open fun visitDoubleStarExpression(node: StarlarkDoubleStarExpression) {
+    visitElement(node)
+  }
+
+  open fun visitEllipsisExpression(node: StarlarkEllipsisExpression) {
     visitElement(node)
   }
 
@@ -242,6 +251,26 @@ open class StarlarkElementVisitor : PsiElementVisitor() {
   }
 
   open fun visitTupleExpression(node: StarlarkTupleExpression) {
+    visitElement(node)
+  }
+
+  open fun visitTypeAliasStatement(node: StarlarkTypeAliasStatement) {
+    visitElement(node)
+  }
+
+  open fun visitTypeAnnotation(node: StarlarkTypeAnnotation) {
+    visitElement(node)
+  }
+
+  open fun visitTypeDeclarationStatement(node: StarlarkTypeDeclarationStatement) {
+    visitElement(node)
+  }
+
+  open fun visitTypeParameter(node: StarlarkTypeParameter) {
+    visitElement(node)
+  }
+
+  open fun visitTypeParameterList(node: StarlarkTypeParameterList) {
     visitElement(node)
   }
 }

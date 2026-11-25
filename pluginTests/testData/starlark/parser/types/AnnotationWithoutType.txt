@@ -1,0 +1,29 @@
+FILE
+  StarlarkFunctionDeclaration(FUNCTION_DECLARATION)('f')
+    PsiElement(def)('def')
+    PsiWhiteSpace(' ')
+    PsiElement(identifier)('f')
+    StarlarkParameterList(PARAMETER_LIST)
+      PsiElement(()('(')
+      StarlarkMandatoryParameter(MANDATORY_PARAMETER)('a')
+        PsiElement(identifier)('a')
+        StarlarkTypeAnnotation(TYPE_ANNOTATION)
+          PsiElement(:)(':')
+          PsiErrorElement:<expression> expected, got ','
+            <empty list>
+      PsiElement(,)(',')
+      PsiWhiteSpace(' ')
+      StarlarkMandatoryParameter(MANDATORY_PARAMETER)('b')
+        PsiElement(identifier)('b')
+      PsiElement())(')')
+    PsiWhiteSpace(' ')
+    StarlarkTypeAnnotation(TYPE_ANNOTATION)
+      PsiElement(->)('->')
+      PsiErrorElement:<expression> expected, got ':'
+        <empty list>
+    PsiWhiteSpace(' ')
+    PsiElement(:)(':')
+    PsiWhiteSpace('\n    ')
+    StarlarkStatementList(STATEMENT_LIST)
+      StarlarkPassStatement(PASS_STATEMENT)
+        PsiElement(pass)('pass')

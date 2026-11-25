@@ -54,7 +54,7 @@ FILE
     StarlarkIntegerLiteralExpression(INTEGER_LITERAL_EXPRESSION)
       PsiElement(integer)('1')
   PsiWhiteSpace('\n\n')
-  StarlarkExpressionStatement(EXPRESSION_STATEMENT)
+  StarlarkTypeDeclarationStatement(TYPE_DECLARATION_STATEMENT)
     StarlarkCallExpression(CALL_EXPRESSION)
       StarlarkReferenceExpression(REFERENCE_EXPRESSION)
         PsiElement(identifier)('fail')
@@ -75,8 +75,10 @@ FILE
             PsiWhiteSpace(' ')
             StarlarkReferenceExpression(REFERENCE_EXPRESSION)
               PsiElement(identifier)('y')
-    PsiErrorElement:End of statement expected
+    StarlarkTypeAnnotation(TYPE_ANNOTATION)
       PsiElement(:)(':')
+      PsiErrorElement:<expression> expected
+        <empty list>
   PsiWhiteSpace('\n    ')
   PsiErrorElement:Unexpected indent
     <empty list>

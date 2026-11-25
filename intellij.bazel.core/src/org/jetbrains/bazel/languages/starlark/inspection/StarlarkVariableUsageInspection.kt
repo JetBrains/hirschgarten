@@ -26,7 +26,8 @@ import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkCallable
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDeclaration
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkParameterList
 import org.jetbrains.bazel.languages.starlark.psi.isBinding
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAssignmentStatement
+import org.jetbrains.bazel.languages.starlark.psi.isInTypeExpression
+import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkBindingStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkForStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkLoadStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkLoadValue
@@ -79,6 +80,7 @@ class StarlarkVariableUsageInspection : LocalInspectionTool() {
       if (name == "_") return false
       if (ref.isBinding()) return false
       if (isQualifiedReference(ref)) return false
+      if (ref.isInTypeExpression()) return false
       if (name in knownGlobalNames) return false
       return true
     }
@@ -259,7 +261,7 @@ class StarlarkVariableUsageInspection : LocalInspectionTool() {
           if (scopeForNode === node) ensureScope(scopeForNode, currentScope)
 
           when (node) {
-            is StarlarkAssignmentStatement -> putTargetBindings(currentScope, node.leftHandSide())
+            is StarlarkBindingStatement -> putTargetBindings(currentScope, node.leftHandSide())
 
             is StarlarkFunctionDeclaration -> {
               putFirstBinding(currentScope, node.name, node.textOffset)

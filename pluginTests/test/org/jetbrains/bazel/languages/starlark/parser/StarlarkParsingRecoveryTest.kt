@@ -26,6 +26,9 @@ class StarlarkParsingRecoveryTest {
   fun testArgumentsWithoutCommaBeforeNamedArgument() = parsing.doTest(true)
 
   @Test
+  fun testArrowOutsideFunctionHeader() = parsing.doTest(true)
+
+  @Test
   fun testAssignmentWithoutValue() = parsing.doTest(true)
 
   @Test
@@ -161,6 +164,9 @@ class StarlarkParsingRecoveryTest {
   fun testReservedKeywordAsName() = parsing.doTest(true)
 
   @Test
+  fun testReturnTypeWithoutColon() = parsing.doTest(true)
+
+  @Test
   fun testReturnWithUnexpectedToken() = parsing.doTest(true)
 
   @Test
@@ -186,6 +192,9 @@ class StarlarkParsingRecoveryTest {
 
   @Test
   fun testUnclosedBracketInHeaderBeforeBody() = parsing.doTest(true)
+
+  @Test
+  fun testUnclosedBracketInType() = parsing.doTest(true)
 
   @Test
   fun testUnclosedCallBeforeComment() = parsing.doTest(true)

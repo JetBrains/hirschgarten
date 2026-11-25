@@ -19,6 +19,7 @@ public interface StarlarkTokenTypes {
   IElementType DICT_COMP_EXPRESSION = new StarlarkElementType("DICT_COMP_EXPRESSION");
   IElementType DICT_LITERAL_EXPRESSION = new StarlarkElementType("DICT_LITERAL_EXPRESSION");
   IElementType DOUBLE_STAR_EXPRESSION = new StarlarkElementType("DOUBLE_STAR_EXPRESSION");
+  IElementType ELLIPSIS_EXPRESSION = new StarlarkElementType("ELLIPSIS_EXPRESSION");
   IElementType EXPRESSION_STATEMENT = new StarlarkElementType("EXPRESSION_STATEMENT");
   IElementType FALSE_LITERAL_EXPRESSION = new StarlarkElementType("FALSE_LITERAL_EXPRESSION");
   IElementType FILENAME_LOAD_VALUE = new StarlarkElementType("FILENAME_LOAD_VALUE");
@@ -55,6 +56,11 @@ public interface StarlarkTokenTypes {
   IElementType SUBSCRIPTION_EXPRESSION = new StarlarkElementType("SUBSCRIPTION_EXPRESSION");
   IElementType TRUE_LITERAL_EXPRESSION = new StarlarkElementType("TRUE_LITERAL_EXPRESSION");
   IElementType TUPLE_EXPRESSION = new StarlarkElementType("TUPLE_EXPRESSION");
+  IElementType TYPE_ALIAS_STATEMENT = new StarlarkElementType("TYPE_ALIAS_STATEMENT");
+  IElementType TYPE_ANNOTATION = new StarlarkElementType("TYPE_ANNOTATION");
+  IElementType TYPE_DECLARATION_STATEMENT = new StarlarkElementType("TYPE_DECLARATION_STATEMENT");
+  IElementType TYPE_PARAMETER = new StarlarkElementType("TYPE_PARAMETER");
+  IElementType TYPE_PARAMETER_LIST = new StarlarkElementType("TYPE_PARAMETER_LIST");
   IElementType VARIADIC_PARAMETER = new StarlarkElementType("VARIADIC_PARAMETER");
 
   IElementType AND = new StarlarkTokenType("&");
@@ -145,6 +151,7 @@ public interface StarlarkTokenTypes {
   IElementType TILDE = new StarlarkTokenType("~");
   IElementType TRUE_KEYWORD = new StarlarkTokenType("True");
   IElementType TRY_KEYWORD = new StarlarkTokenType("try");
+  IElementType TYPE_KEYWORD = new StarlarkTokenType("type");
   IElementType WHILE_KEYWORD = new StarlarkTokenType("while");
   IElementType WITH_KEYWORD = new StarlarkTokenType("with");
   IElementType XOR = new StarlarkTokenType("^");

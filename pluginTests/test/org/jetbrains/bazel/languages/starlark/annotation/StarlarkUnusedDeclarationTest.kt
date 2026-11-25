@@ -36,6 +36,12 @@ class StarlarkUnusedDeclarationTest {
   }
 
   @Test
+  fun testUnusedTypeDeclaration() {
+    myFixture.configureByFile("UnusedTypeDeclarationTestData.bzl")
+    myFixture.checkHighlighting(false, false, true)
+  }
+
+  @Test
   fun testTopLevelFunctionLoadedFromAnotherFileIsNotUnused() {
     myFixture.addFileToProject("MODULE.bazel", "module(name = \"test\")")
     myFixture.addFileToProject("BUILD.bazel", "")
@@ -50,6 +56,23 @@ class StarlarkUnusedDeclarationTest {
     myFixture.addFileToProject("BUILD.bazel", "")
     myFixture.copyFileToProject("TopLevelVariableLoadedFromAnotherFileTestDataConsumer.bzl", "consumer.bzl")
     myFixture.configureByFile("TopLevelVariableLoadedFromAnotherFileTestData.bzl")
+    myFixture.checkHighlighting(false, false, true)
+  }
+
+  @Test
+  fun testLoadOfTypeDeclarationIsUsageAndLoadOfTypeAliasIsNot() {
+    myFixture.addFileToProject("MODULE.bazel", "module(name = \"test\")")
+    myFixture.addFileToProject("BUILD.bazel", "")
+    myFixture.copyFileToProject("TopLevelTypesLoadedFromAnotherFileTestDataConsumer.bzl", "consumer.bzl")
+    myFixture.configureByFile("TopLevelTypesLoadedFromAnotherFileTestData.bzl")
+    myFixture.checkHighlighting(false, false, true)
+  }
+
+  @Test
+  fun testUnusedTypeNames() {
+    myFixture.addFileToProject("MODULE.bazel", "module(name = \"test\")")
+    myFixture.addFileToProject("BUILD.bazel", "")
+    myFixture.configureByFile("UnusedTypeNamesTestData.bzl")
     myFixture.checkHighlighting(false, false, true)
   }
 
