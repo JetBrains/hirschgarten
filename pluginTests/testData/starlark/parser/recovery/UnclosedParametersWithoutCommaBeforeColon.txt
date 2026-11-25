@@ -15,11 +15,13 @@ FILE
         <empty list>
     PsiWhiteSpace('\n      ')
     StarlarkStatementList(STATEMENT_LIST)
-      StarlarkExpressionStatement(EXPRESSION_STATEMENT)
-        StarlarkReferenceExpression(REFERENCE_EXPRESSION)
+      StarlarkTypeDeclarationStatement(TYPE_DECLARATION_STATEMENT)
+        StarlarkReferenceExpression(REFERENCE_EXPRESSION)('c')
           PsiElement(identifier)('c')
-        PsiErrorElement:End of statement expected
+        StarlarkTypeAnnotation(TYPE_ANNOTATION)
           PsiElement(:)(':')
+          PsiErrorElement:<expression> expected
+            <empty list>
       PsiErrorElement:Unindent does not match any outer indentation level
         <empty list>
   PsiWhiteSpace('\n    ')

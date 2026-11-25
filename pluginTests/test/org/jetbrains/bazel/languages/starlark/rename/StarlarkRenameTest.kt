@@ -8,10 +8,14 @@ import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.bazel.commons.BazelRelease
+import org.jetbrains.bazel.commons.StarlarkTypeSemantics
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkNamedElement
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
+import org.jetbrains.bazel.test.framework.testBazel
+import org.jetbrains.bazel.test.framework.testproject.sync
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -378,6 +382,99 @@ class StarlarkRenameTest {
     shouldThrowConflict(conflictMessage("x", "defs.bzl")) {
       myFixture.renameStarlarkElement("foo", "x")
     }
+  }
+
+  @Test
+  fun `should detect type alias to type alias conflict`() {
+    myFixture.configureByText(
+      "defs.bzl",
+      """
+      type A = int
+      type B = str
+      """.trimIndent(),
+    )
+    shouldThrowConflict(conflictMessage("B", "defs.bzl")) {
+      myFixture.renameStarlarkElement("A", "B")
+    }
+  }
+
+  @Test
+  fun `should not detect conflict between variable and type alias`() {
+    myFixture.configureByText(
+      "defs.bzl",
+      """
+      x = 1
+      type A = int
+      """.trimIndent(),
+    )
+    myFixture.renameStarlarkElement("x", "A")
+    myFixture.checkResult(
+      """
+      A = 1
+      type A = int
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `should detect conflict between variable and type alias with type checking`() {
+    myFixture.testBazel.sync {
+      val release = BazelRelease(9)
+      release(release)
+      starlarkTypes(StarlarkTypeSemantics.default(release).copy(isStaticTypeCheckingEnabled = true))
+    }
+    myFixture.configureByText(
+      "defs.bzl",
+      """
+      x = 1
+      type A = int
+      """.trimIndent(),
+    )
+    shouldThrowConflict(conflictMessage("A", "defs.bzl")) {
+      myFixture.renameStarlarkElement("x", "A")
+    }
+  }
+
+  @Test
+  fun `should not detect conflict between type parameters of two functions`() {
+    myFixture.configureByText(
+      "defs.bzl",
+      """
+      def f[T](x: T) -> T:
+          return x
+
+      def g[U](y: U) -> U:
+          return y
+      """.trimIndent(),
+    )
+    myFixture.renameStarlarkElement("T", "U")
+    myFixture.checkResult(
+      """
+      def f[U](x: U) -> U:
+          return x
+
+      def g[U](y: U) -> U:
+          return y
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `should not detect conflict between type parameter and function parameter`() {
+    myFixture.configureByText(
+      "defs.bzl",
+      """
+      def foo[T](value: T) -> T:
+          return value
+      """.trimIndent(),
+    )
+    myFixture.renameStarlarkElement("T", "value")
+    myFixture.checkResult(
+      """
+      def foo[value](value: value) -> value:
+          return value
+      """.trimIndent(),
+    )
   }
 
   @Test

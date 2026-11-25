@@ -26,6 +26,19 @@ fun PsiFile.isStarlarkTypeSyntaxEnabled(project: Project): Boolean {
     .isTypeSyntaxAllowed(project, virtualFile)
 }
 
+@ApiStatus.Internal
+fun Project.isStarlarkTypeCheckingEnabled(): Boolean {
+  val semantics = starlarkTypeSemantics(snapshot = safeWorkspaceSnapshotOrNull)
+  return semantics.isStaticTypeCheckingEnabled || semantics.isDynamicTypeCheckingEnabled
+}
+
+/** With type checking, Bazel 10 gives a type alias a value. Bazel 9 only reserves the name of the alias. */
+@ApiStatus.Internal
+fun Project.isStarlarkTypeAliasValue(): Boolean {
+  val snapshot = safeWorkspaceSnapshotOrNull?.takeIf { it.hasCommonSyncConfig } ?: return false
+  return snapshot.bazelInfo.release.major >= 10 && isStarlarkTypeCheckingEnabled()
+}
+
 private fun StarlarkTypeSemantics.isTypeSyntaxAllowed(project: Project, file: VirtualFile): Boolean {
   if (!isTypeSyntaxEnabled || file.extension != "bzl") return false
   if (typesAllowedPaths.isEmpty()) return true

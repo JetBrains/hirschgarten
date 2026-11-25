@@ -26,6 +26,7 @@ import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenType
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.DICT_COMP_EXPRESSION
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.DICT_LITERAL_EXPRESSION
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.DOUBLE_STAR_EXPRESSION
+import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.ELLIPSIS_EXPRESSION
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.EXPRESSION_STATEMENT
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.FALSE_LITERAL_EXPRESSION
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.FILENAME_LOAD_VALUE
@@ -62,15 +63,22 @@ import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenType
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.SUBSCRIPTION_EXPRESSION
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.TRUE_LITERAL_EXPRESSION
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.TUPLE_EXPRESSION
+import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.TYPE_ALIAS_STATEMENT
+import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.TYPE_ANNOTATION
+import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.TYPE_DECLARATION_STATEMENT
+import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.TYPE_PARAMETER
+import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.TYPE_PARAMETER_LIST
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes.VARIADIC_PARAMETER
 import org.jetbrains.bazel.languages.starlark.parser.generated._StarlarkParser
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeAnnotation
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkBinaryExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkConditionalExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkDictCompExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkDictLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkDoubleStarExpression
+import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkEllipsisExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkFalseLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkFloatLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkGeneratorExpression
@@ -99,6 +107,8 @@ import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkKeywordVaria
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkMandatoryParameter
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkOptionalParameter
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkParameterList
+import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkTypeParameter
+import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkTypeParameterList
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkVariadicParameter
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAssignmentStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAugAssignmentStatement
@@ -114,6 +124,8 @@ import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkPassStateme
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkReturnStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkStatementList
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkStringLoadValue
+import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkTypeAliasStatement
+import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkTypeDeclarationStatement
 
 @ApiStatus.Internal
 class StarlarkParserDefinition : ParserDefinition {
@@ -145,6 +157,8 @@ class StarlarkParserDefinition : ParserDefinition {
       PASS_STATEMENT -> StarlarkPassStatement(node)
       RETURN_STATEMENT -> StarlarkReturnStatement(node)
       STATEMENT_LIST -> StarlarkStatementList(node)
+      TYPE_DECLARATION_STATEMENT -> StarlarkTypeDeclarationStatement(node)
+      TYPE_ALIAS_STATEMENT -> StarlarkTypeAliasStatement(node)
 
       FUNCTION_DECLARATION -> StarlarkFunctionDeclaration(node)
       MANDATORY_PARAMETER -> StarlarkMandatoryParameter(node)
@@ -153,6 +167,9 @@ class StarlarkParserDefinition : ParserDefinition {
       KEYWORD_VARIADIC_PARAMETER -> StarlarkKeywordVariadicParameter(node)
       PARAMETER_LIST -> StarlarkParameterList(node)
       KEYWORD_ONLY_BOUNDARY -> StarlarkKeywordOnlyBoundary(node)
+      TYPE_ANNOTATION -> StarlarkTypeAnnotation(node)
+      TYPE_PARAMETER_LIST -> StarlarkTypeParameterList(node)
+      TYPE_PARAMETER -> StarlarkTypeParameter(node)
 
       ARGUMENT_EXPRESSION -> StarlarkArgumentExpression(node)
       ARGUMENT_LIST -> StarlarkArgumentList(node)
@@ -162,6 +179,7 @@ class StarlarkParserDefinition : ParserDefinition {
       DICT_COMP_EXPRESSION -> StarlarkDictCompExpression(node)
       DICT_LITERAL_EXPRESSION -> StarlarkDictLiteralExpression(node)
       DOUBLE_STAR_EXPRESSION -> StarlarkDoubleStarExpression(node)
+      ELLIPSIS_EXPRESSION -> StarlarkEllipsisExpression(node)
       FALSE_LITERAL_EXPRESSION -> StarlarkFalseLiteralExpression(node)
       FLOAT_LITERAL_EXPRESSION -> StarlarkFloatLiteralExpression(node)
       GENERATOR_EXPRESSION -> StarlarkGeneratorExpression(node)

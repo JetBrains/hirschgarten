@@ -139,6 +139,53 @@ class StarlarkFindUsagesTest {
 
   // endregion
 
+  // region Types
+
+  @Test
+  fun `should not find load of type alias in another file`() {
+    myFixture.addFileToProject("BUILD", "")
+    val defsFile = myFixture.addFileToProject(
+      "defs.bzl",
+      """
+      type IntList = list[int]
+      """.trimIndent(),
+    )
+    myFixture.addFileToProject(
+      "consumer.bzl",
+      """
+      load("//:defs.bzl", "IntList")
+
+      def f(x: IntList):
+          pass
+      """.trimIndent(),
+    )
+    myFixture.openFileInEditor(defsFile.virtualFile)
+    myFixture.findStarlarkUsages("IntList").shouldBeEmpty()
+  }
+
+  @Test
+  fun `should find usage of loaded type declaration in another file`() {
+    myFixture.addFileToProject("BUILD", "")
+    val defsFile = myFixture.addFileToProject(
+      "defs.bzl",
+      """
+      MY_CONST: int
+      """.trimIndent(),
+    )
+    myFixture.addFileToProject(
+      "consumer.bzl",
+      """
+      load("//:defs.bzl", "MY_CONST")
+
+      x = MY_CONST + 1
+      """.trimIndent(),
+    )
+    myFixture.openFileInEditor(defsFile.virtualFile)
+    myFixture.findStarlarkUsages("MY_CONST") shouldHaveSize 2
+  }
+
+  // endregion
+
   // region Parameters
 
   @Test

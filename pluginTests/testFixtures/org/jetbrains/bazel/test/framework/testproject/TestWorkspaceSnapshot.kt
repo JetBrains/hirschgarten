@@ -4,6 +4,7 @@ import com.intellij.openapi.project.Project
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.commons.BazelRelease
 import org.jetbrains.bazel.commons.BzlmodRepoMapping
+import org.jetbrains.bazel.commons.StarlarkTypeSemantics
 import org.jetbrains.bazel.sync.workspace.persistence.InMemoryWorkspaceTargetMap
 import org.jetbrains.bazel.sync.workspace.snapshot.CommonWorkspaceSyncConfig
 import org.jetbrains.bazel.sync.workspace.snapshot.ExecutableTargetsIndexBuilder
@@ -21,6 +22,7 @@ class TestSnapshotBuilder internal constructor() {
   private var importDepth = -1
   private val repositories = TestRepositoriesBuilder()
   private var release: BazelRelease? = null
+  private var starlarkTypes: StarlarkTypeSemantics? = null
 
   fun targets(vararg targets: BuildTarget) {
     this.targets += targets
@@ -47,7 +49,14 @@ class TestSnapshotBuilder internal constructor() {
     this.release = release
   }
 
-  internal fun bazelInfoFrom(current: BazelInfo): BazelInfo = release?.let { current.copy(release = it) } ?: current
+  fun starlarkTypes(starlarkTypes: StarlarkTypeSemantics) {
+    this.starlarkTypes = starlarkTypes
+  }
+
+  internal fun bazelInfoFrom(current: BazelInfo): BazelInfo = current.copy(
+    release = release ?: current.release,
+    starlarkTypes = starlarkTypes ?: release?.let { StarlarkTypeSemantics.default(it) } ?: current.starlarkTypes,
+  )
 
   internal fun repoMappingFrom(bazelInfo: BazelInfo): BzlmodRepoMapping = repositories.build(bazelInfo)
 

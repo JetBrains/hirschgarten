@@ -1,8 +1,12 @@
 package org.jetbrains.bazel.languages.starlark.inspection
 
+import org.jetbrains.bazel.commons.BazelRelease
+import org.jetbrains.bazel.commons.StarlarkTypeSemantics
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
+import org.jetbrains.bazel.test.framework.testBazel
+import org.jetbrains.bazel.test.framework.testproject.sync
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -586,5 +590,109 @@ class StarlarkVariableUsageInspectionTest {
       """.trimIndent(),
     )
     myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun `names in type annotations should not be highlighted as undefined`() {
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      def f(a: Any, b: list[Unknown] = []) -> Callable:
+          return a
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun `type declaration should bind the name`() {
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      x: int
+      y: Unknown = 1
+      print(x, y)
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun `local type declaration referenced before it should be highlighted`() {
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      def f():
+        print(<error descr="$descriptionLocal">x</error>)
+        x: int
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun `names in type alias and type parameters should not be highlighted as undefined`() {
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      type Pair[T] = tuple[T, Unknown]
+      def f[T](x: T) -> Pair[T]:
+          return x
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun `type alias and type parameter used as values should be highlighted as undefined`() {
+    val undefinedAlias = StarlarkBundle.message("inspection.description.variable.undefined", "Alias")
+    val undefinedTypeParameter = StarlarkBundle.message("inspection.description.variable.undefined", "T")
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      type Alias = int
+      print(<error descr="$undefinedAlias">Alias</error>)
+      def f[T](x: T):
+          return <error descr="$undefinedTypeParameter">T</error>
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun `type alias used as value should not be highlighted with type checking on Bazel 10`() {
+    syncWithTypeChecking(BazelRelease(10))
+    val undefinedTypeParameter = StarlarkBundle.message("inspection.description.variable.undefined", "T")
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      type Alias = int
+      print(Alias)
+      def f[T](x: T):
+          return <error descr="$undefinedTypeParameter">T</error>
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun `type alias used as value should be highlighted as undefined with type checking on Bazel 9`() {
+    syncWithTypeChecking(BazelRelease(9, 3))
+    val undefinedAlias = StarlarkBundle.message("inspection.description.variable.undefined", "Alias")
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      type Alias = int
+      print(<error descr="$undefinedAlias">Alias</error>)
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  private fun syncWithTypeChecking(release: BazelRelease) {
+    myFixture.testBazel.sync {
+      release(release)
+      starlarkTypes(StarlarkTypeSemantics.default(release).copy(isStaticTypeCheckingEnabled = true))
+    }
   }
 }

@@ -67,6 +67,7 @@ private val FRAGMENTS = listOf(
   " ", "  ", "    ", "\t", "\n", "\n\n", "\n  ", "\n    ", "\n\t",
   "\n# c", "\n  # c", "\n    # c",
   "if a:", "elif b:", "else:", "while x:", "for x in y:", "def f(", "lambda x:", "return", "pass",
+  "->", "...", "-", ">", ".", "x: int", ") -> int:", "type X = ", "def f[T](", "Callable[..., None]",
 )
 
 private val SYNTHETIC_TOKENS = TokenSet.create(

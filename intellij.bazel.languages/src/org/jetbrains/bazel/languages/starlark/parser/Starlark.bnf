@@ -16,7 +16,8 @@
   name("single_expression|expression|or_level|not_level|bitwise_or_level|unary_level|list_item|starred_operand|comprehension_condition")="expression"
   name("statement_or_break|statement|simple_statement|suite|inline_statement_list")="statement"
   name("argument_item|argument")="argument"
-  name("parameter_item|parameter")="parameter"
+  name("parameter_item|parameter|lambda_parameter_item|lambda_parameter")="parameter"
+  name("type_parameter_item|type_parameter")="type parameter"
   name("load_filename_item|load_item|load_string|string_literal_expression")="string"
   name("dict_item|dict_entry")="dict entry"
 
@@ -56,6 +57,8 @@
     NONE_KEYWORD='None'
     TRUE_KEYWORD='True'
     FALSE_KEYWORD='False'
+    // The soft keyword of a type alias. The lexer gives an identifier, and the parser changes it to this type.
+    TYPE_KEYWORD='type'
 
     // Python keywords that Starlark reserves. The lexer makes tokens of them, and StarlarkUnsupportedPythonSyntaxInspection reports them.
     AS_KEYWORD='as'
@@ -148,6 +151,7 @@ private simple_statement ::=
   | continue_statement
   | return_statement
   | load_statement
+  | type_alias_statement
   | expression_statement
 private statement_end ::= <<statementEnd>>
 
@@ -157,10 +161,17 @@ continue_statement ::= 'continue' statement_end { pin=1 }
 return_statement ::= 'return' expression? statement_end { pin=1 }
 
 // The parser reads the left side once. An assignment operator after it changes the statement into an assignment.
-expression_statement ::= expression (assignment_suffix | aug_assignment_suffix)? statement_end { pin=1 }
+expression_statement ::= expression (annotated_suffix | assignment_suffix | aug_assignment_suffix)? statement_end { pin=1 }
 upper assignment_suffix ::= '=' expression { pin=1 elementType=assignment_statement }
 upper aug_assignment_suffix ::= aug_operator expression { pin=1 elementType=aug_assignment_statement }
+// A type after the left side, as in 'x: int = 1'. Bazel allows it only after a single name and not on an augmented assignment.
+// The parser accepts all these forms, so that the tree stays complete.
+// The annotation makes a declaration, as 'x: int'. A value after it makes an assignment again, because the last 'upper' rule sets the type.
+private annotated_suffix ::= type_declaration_suffix (assignment_suffix | aug_assignment_suffix)?
+upper type_declaration_suffix ::= type_annotation { elementType=type_declaration_statement }
 private aug_operator ::= '+=' | '-=' | '*=' | '/=' | '//=' | '%=' | '&=' | '|=' | '^=' | '<<=' | '>>='
+
+type_alias_statement ::= <<softTypeKeyword>> IDENTIFIER type_parameter_list? '=' single_expression statement_end { pin=1 }
 
 
 // Load
@@ -189,7 +200,16 @@ for_statement ::= 'for' loop_targets 'in' expression colon_suite { pin=1 }
 private loop_targets ::= starred_operand loop_target_tuple?
 left loop_target_tuple ::= ',' (starred_operand (',' starred_operand)* ','?)? { elementType=tuple_expression }
 
-function_declaration ::= 'def' IDENTIFIER parameter_list colon_suite { pin=1 }
+function_declaration ::= 'def' IDENTIFIER type_parameter_list? parameter_list return_type_annotation? colon_suite { pin=1 }
+
+// The type parameters of a function or a type alias, as '[K, V]'. Bazel needs at least one name.
+type_parameter_list ::= type_parameter_list_start type_parameter_item <<comma_tail type_parameter_start ']' type_parameter_item>>* ','? ']' { pin=1 }
+// The list is optional, so an error after the name does not list its '['.
+private type_parameter_list_start ::= '['
+private type_parameter_item ::= type_parameter { recoverWhile=type_parameter_recover }
+private type_parameter_recover ::= !(',' | open_bracket | close_bracket | '=' | ':' | STATEMENT_BREAK | type_parameter_start)
+private type_parameter_start ::= IDENTIFIER
+type_parameter ::= IDENTIFIER
 
 private colon_suite ::= <<expectColon>> suite { pin=1 }
 private suite ::= block_suite | inline_statement_list
@@ -205,11 +225,19 @@ private inline_statements ::= simple_line (<<atSameLine>> (simple_line | <<unexp
 parameter_list ::= '(' parameters? ')' { pin=1 }
 private parameters ::= !')' parameter_item <<comma_tail parameter_start ')' parameter_item>>* ','? { pin=1 }
 lambda_parameter_list ::= lambda_parameters? { elementType=parameter_list }
-private lambda_parameters ::= !':' parameter_item <<comma_tail parameter_start ':' parameter_item>>* ','? { pin=1 }
+private lambda_parameters ::= !':' lambda_parameter_item <<comma_tail parameter_start ':' lambda_parameter_item>>* ','? { pin=1 }
 private parameter_item ::= parameter { recoverWhile=parameter_recover }
+private lambda_parameter_item ::= lambda_parameter { recoverWhile=parameter_recover }
 private parameter_recover ::= !(',' | open_bracket | close_bracket | ':' | STATEMENT_BREAK | parameter_start)
 private parameter_start ::= IDENTIFIER | '*' | '**'
+// Only a 'def' parameter has a type annotation. In a lambda, ':' ends the parameters.
 private parameter ::=
+    annotated_variadic_parameter
+  | keyword_only_boundary
+  | annotated_keyword_variadic_parameter
+  | annotated_optional_parameter
+  | annotated_mandatory_parameter
+private lambda_parameter ::=
     variadic_parameter
   | keyword_only_boundary
   | keyword_variadic_parameter
@@ -220,6 +248,14 @@ keyword_only_boundary ::= '*'
 keyword_variadic_parameter ::= '**' IDENTIFIER { pin=1 }
 optional_parameter ::= keyword_prefix single_expression { pin=1 }
 mandatory_parameter ::= IDENTIFIER
+annotated_variadic_parameter ::= '*' IDENTIFIER parameter_type_annotation? { elementType=variadic_parameter }
+annotated_keyword_variadic_parameter ::= '**' IDENTIFIER parameter_type_annotation? { pin=1 elementType=keyword_variadic_parameter }
+annotated_optional_parameter ::= IDENTIFIER parameter_type_annotation? keyword_equals single_expression { pin=3 elementType=optional_parameter }
+annotated_mandatory_parameter ::= IDENTIFIER parameter_type_annotation? { elementType=mandatory_parameter }
+
+type_annotation ::= ':' single_expression { pin=1 }
+private parameter_type_annotation ::= !header_colon type_annotation
+return_type_annotation ::= '->' single_expression { pin=1 elementType=type_annotation }
 
 lambda_expression ::= 'lambda' lambda_parameter_list ':' single_expression { pin=1 }
 
@@ -324,6 +360,7 @@ private primary_level ::=
   | parenthesized_expression
   | list_literal_expression
   | dict_literal_expression
+  | ellipsis_expression
 
 reference_expression ::= IDENTIFIER
 integer_literal_expression ::= INT
@@ -332,6 +369,7 @@ string_literal_expression ::= STRING | BYTES
 none_literal_expression ::= 'None'
 true_literal_expression ::= 'True'
 false_literal_expression ::= 'False'
+ellipsis_expression ::= '...'
 
 parenthesized_expression ::= '(' parenthesized_content ')' { pin=1 }
 private parenthesized_content ::= empty_tuple | expression generator_suffix? { recoverWhile=parenthesized_recover }
@@ -380,7 +418,7 @@ private keyword_equals ::= '='
 // Keep it in sync with primary_level, the prefix operators, 'lambda', 'not' and '*'.
 private expression_start ::=
     IDENTIFIER | INT | FLOAT | STRING | BYTES | 'None' | 'True' | 'False'
-  | '(' | '[' | '{' | 'lambda' | 'not' | '-' | '+' | '~' | '*'
+  | '...' | '(' | '[' | '{' | 'lambda' | 'not' | '-' | '+' | '~' | '*'
 private double_star_start ::= expression_start | '**'
 
 // A recovery that stops at any closer must never eat an opener, or it stops at the closer of that opener.
@@ -395,6 +433,7 @@ private header_colon ::= ':' &STATEMENT_BREAK
 // The parser never runs these bodies. A rule gives its node one of these types with 'elementType'.
 fake assignment_statement ::= expression assignment_suffix
 fake aug_assignment_statement ::= expression aug_assignment_suffix
+fake type_declaration_statement ::= expression type_declaration_suffix
 fake binary_expression ::= single_expression single_expression
 fake slice_expression ::= single_expression slice_suffix
 fake generator_expression ::= single_expression comprehension

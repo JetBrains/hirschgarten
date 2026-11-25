@@ -6,6 +6,7 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.elements.StarlarkTokenSets
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkBaseElement
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeAnnotation
 
 @ApiStatus.Internal
 class StarlarkAugAssignmentStatement(node: ASTNode) : StarlarkBaseElement(node), StarlarkAssigningStatement {
@@ -15,4 +16,6 @@ class StarlarkAugAssignmentStatement(node: ASTNode) : StarlarkBaseElement(node),
     .getChildren(StarlarkTokenSets.COMPOUND_ASSIGN_OPERATIONS)
     .first()
     .elementType
+
+  fun getTypeAnnotation(): StarlarkTypeAnnotation? = findChildByClass(StarlarkTypeAnnotation::class.java)
 }

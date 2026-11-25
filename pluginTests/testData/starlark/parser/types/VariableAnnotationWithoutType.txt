@@ -1,0 +1,30 @@
+FILE
+  StarlarkTypeDeclarationStatement(TYPE_DECLARATION_STATEMENT)
+    StarlarkReferenceExpression(REFERENCE_EXPRESSION)('x')
+      PsiElement(identifier)('x')
+    StarlarkTypeAnnotation(TYPE_ANNOTATION)
+      PsiElement(:)(':')
+      PsiErrorElement:<expression> expected
+        <empty list>
+  PsiWhiteSpace('\n')
+  StarlarkAssignmentStatement(ASSIGNMENT_STATEMENT)
+    StarlarkReferenceExpression(REFERENCE_EXPRESSION)('y')
+      PsiElement(identifier)('y')
+    StarlarkTypeAnnotation(TYPE_ANNOTATION)
+      PsiElement(:)(':')
+      PsiErrorElement:<expression> expected, got '='
+        <empty list>
+    PsiWhiteSpace(' ')
+    PsiElement(=)('=')
+    PsiWhiteSpace(' ')
+    StarlarkIntegerLiteralExpression(INTEGER_LITERAL_EXPRESSION)
+      PsiElement(integer)('1')
+  PsiWhiteSpace('\n')
+  StarlarkTypeDeclarationStatement(TYPE_DECLARATION_STATEMENT)
+    StarlarkReferenceExpression(REFERENCE_EXPRESSION)('z')
+      PsiElement(identifier)('z')
+    StarlarkTypeAnnotation(TYPE_ANNOTATION)
+      PsiElement(:)(':')
+      PsiWhiteSpace(' ')
+      StarlarkReferenceExpression(REFERENCE_EXPRESSION)
+        PsiElement(identifier)('int')

@@ -14,12 +14,12 @@ import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkParenthesi
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStarExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkTupleExpression
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAssignmentStatement
+import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkBindingStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkForStatement
 
 /**
  * The names that this target binds.
- * A target is the left side of an assignment, or the part between `for` and `in` of a `for` statement or a comprehension.
+ * A target is the left side of an assignment or of a declaration `x: T`, or the part between `for` and `in` of a `for` statement or a comprehension.
  * Parentheses, tuples and lists in a target destructure the value.
  * A starred name, as `b` in `a, *b = c`, binds as in Python. Starlark does not support it, and an inspection reports it.
  */
@@ -34,13 +34,13 @@ fun PsiElement.boundNames(): List<StarlarkReferenceExpression> =
     else -> emptyList()
   }
 
-/** The assignment, `for` statement or comprehension that binds this name, or null when this element binds no name. */
+/** The assignment, declaration, `for` statement or comprehension that binds this name, or null when this element binds no name. */
 @ApiStatus.Internal
 fun PsiElement.bindingSite(): StarlarkElement? {
   if (this !is StarlarkReferenceExpression || !isBindableName()) return null
   val target = parents(withSelf = true).first { it.parent?.isTargetPart() != true }
   return when (val site = target.parent) {
-    is StarlarkAssignmentStatement -> site.takeIf { it.leftHandSide() == target }
+    is StarlarkBindingStatement -> site.takeIf { it.leftHandSide() == target }
     is StarlarkForStatement, is StarlarkCompExpression -> (site as StarlarkElement).takeIf { target.isLoopTarget() }
     else -> null
   }

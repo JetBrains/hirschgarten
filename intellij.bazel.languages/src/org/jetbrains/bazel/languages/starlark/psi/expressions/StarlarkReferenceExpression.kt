@@ -16,7 +16,7 @@ import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceSupport
 import org.jetbrains.bazel.languages.starlark.psi.bindingSite
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkCallable
 import org.jetbrains.bazel.languages.starlark.psi.isBinding
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAssignmentStatement
+import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkBindingStatement
 import org.jetbrains.bazel.languages.starlark.starlarkProjectScope
 import javax.swing.Icon
 
@@ -48,7 +48,7 @@ class StarlarkReferenceExpression(node: ASTNode) :
     return LocalSearchScope(parent)
   }
 
-  fun isTopLevel(): Boolean = (bindingSite() as? StarlarkAssignmentStatement)?.isTopLevel() == true
+  fun isTopLevel(): Boolean = (bindingSite() as? StarlarkBindingStatement)?.isTopLevel() == true
 
   override fun toString(): String = if (isBinding()) super.toString() else "${javaClass.simpleName}(${node.elementType})"
 

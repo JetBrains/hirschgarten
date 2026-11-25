@@ -52,6 +52,24 @@ class StarlarkStructureViewTest {
   }
 
   @Test
+  fun `outline includes type aliases and type declarations`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      withModel(
+        """
+        type Names = list[str]
+        count: int
+        total: int = 0
+        def helper():
+            local: int = 1
+            return local
+        """.trimIndent(),
+      ) { model ->
+        assertEquals(listOf("Names", "count", "total", "helper"), names(model))
+      }
+    }
+  }
+
+  @Test
   fun `outline includes destructured variables`(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       withModel("first, (second, third), fourth = (1, (2, 3), 4)\n[fifth, sixth] = [5, 6]\n") { model ->

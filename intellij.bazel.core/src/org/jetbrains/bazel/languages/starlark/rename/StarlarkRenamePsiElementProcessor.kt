@@ -12,7 +12,9 @@ import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElement
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkNamedElement
+import org.jetbrains.bazel.languages.starlark.psi.isValueName
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.types.isStarlarkTypeCheckingEnabled
 
 internal class StarlarkRenamePsiElementProcessor : RenamePsiElementProcessor() {
 
@@ -55,10 +57,13 @@ internal class StarlarkRenamePsiElementProcessor : RenamePsiElementProcessor() {
     val useScope = element.useScope
     val scopeElements = (useScope as? LocalSearchScope)?.scope ?: arrayOf(file)
     val scopeName = (scopeElements.singleOrNull() as? StarlarkNamedElement)?.name ?: file.name
+    val typeAliasTakesName = element.project.isStarlarkTypeCheckingEnabled()
     scopeElements
       .asSequence()
       .flatMap { PsiTreeUtil.collectElementsOfType(it, StarlarkNamedElement::class.java) }
       .filter { it != element && it.nameIdentifier != null && it.name == newName }
+      // A type-only name and a value are in separate namespaces, so they do not conflict.
+      .filter { it.isValueName(includeTypeAliases = typeAliasTakesName) == element.isValueName(includeTypeAliases = typeAliasTakesName) }
       .filter { candidate ->
         // Only flag a conflict if the candidate is declared in the same or enclosing scope,
         // not in a nested subscope (comprehension, lambda) that doesn't actually conflict.

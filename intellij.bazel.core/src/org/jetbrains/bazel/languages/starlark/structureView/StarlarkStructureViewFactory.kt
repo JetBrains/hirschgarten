@@ -19,8 +19,9 @@ import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpres
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.isBazelFileTopLevelCall
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDeclaration
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAssignmentStatement
+import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkBindingStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkExpressionStatement
+import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkTypeAliasStatement
 import org.jetbrains.bazel.languages.starlark.repomapping.calculateLabel
 import org.jetbrains.bazel.languages.starlark.repomapping.toShortString
 import javax.swing.Icon
@@ -42,7 +43,8 @@ private class StarlarkStructureViewModel(file: StarlarkFile, editor: Editor?) :
 
   override fun isSuitable(element: PsiElement): Boolean = when (element) {
     is StarlarkFunctionDeclaration -> element.isTopLevel()
-    is StarlarkReferenceExpression -> isTopLevelAssignmentTarget(element)
+    is StarlarkReferenceExpression -> isTopLevelBindingTarget(element)
+    is StarlarkTypeAliasStatement -> element.isTopLevel()
     is StarlarkCallExpression -> element.isBazelFileTopLevelCall() && element.isRuleTarget()
     else -> false
   }
@@ -51,8 +53,8 @@ private class StarlarkStructureViewModel(file: StarlarkFile, editor: Editor?) :
 
   override fun isAlwaysLeaf(element: StructureViewTreeElement): Boolean = element !is StarlarkFileStructureViewElement
 
-  private fun isTopLevelAssignmentTarget(target: StarlarkReferenceExpression): Boolean =
-    (target.bindingSite() as? StarlarkAssignmentStatement)?.isTopLevel() == true
+  private fun isTopLevelBindingTarget(target: StarlarkReferenceExpression): Boolean =
+    (target.bindingSite() as? StarlarkBindingStatement)?.isTopLevel() == true
 }
 
 // presentableText is the Structure item name, locationString is shown gray next to the item name
@@ -71,7 +73,8 @@ private class StarlarkFileStructureViewElement(file: StarlarkFile) : PsiTreeElem
       for (child in file.children) {
         when (child) {
           is StarlarkFunctionDeclaration -> add(StarlarkStructureItem(child))
-          is StarlarkAssignmentStatement -> {
+          is StarlarkTypeAliasStatement -> add(StarlarkStructureItem(child))
+          is StarlarkBindingStatement -> {
             val targets = child.leftHandSide()?.boundNames().orEmpty()
             targets.sortedBy { it.textOffset }.mapTo(this) { StarlarkStructureItem(it) }
           }

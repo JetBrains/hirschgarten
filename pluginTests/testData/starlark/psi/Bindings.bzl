@@ -18,3 +18,10 @@ x += 1
 for s.attr in d:
     pass
 f(lambda q = 1: q)
+u: int
+r: list[str] = []
+type Alias = dict[str, Key]
+def typed[T](arg: T, *rest: T) -> Ret:
+    local: T = arg
+    return local
+s.typed: int = 1
