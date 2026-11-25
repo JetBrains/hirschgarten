@@ -8,4 +8,12 @@
       />
     </value>
   </option>
+  <option name="STARLARK_TYPE_PARAMETER">
+    <value>
+      <option
+        name="FOREGROUND"
+        value="20999D"
+      />
+    </value>
+  </option>
 </list>

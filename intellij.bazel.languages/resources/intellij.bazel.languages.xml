@@ -73,6 +73,18 @@
       file="colorSchemes/StarlarkDarcula.xml"
       scheme="Darcula"
     />
+    <additionalTextAttributes
+      file="colorSchemes/StarlarkDark.xml"
+      scheme="Dark"
+    />
+    <additionalTextAttributes
+      file="colorSchemes/StarlarkDark.xml"
+      scheme="Islands Dark"
+    />
+    <additionalTextAttributes
+      file="colorSchemes/StarlarkHighContrast.xml"
+      scheme="High contrast"
+    />
 
     <fileType
       extensions="bazelquery"

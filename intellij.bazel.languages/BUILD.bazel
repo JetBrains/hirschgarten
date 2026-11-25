@@ -49,7 +49,9 @@ jps_module(
     target = "languages",
     exports = [
         "resources/colorSchemes/StarlarkDarcula.xml",
+        "resources/colorSchemes/StarlarkDark.xml",
         "resources/colorSchemes/StarlarkDefault.xml",
+        "resources/colorSchemes/StarlarkHighContrast.xml",
     ],
 )
 ### auto-generated section `iml intellij.bazel.languages` end

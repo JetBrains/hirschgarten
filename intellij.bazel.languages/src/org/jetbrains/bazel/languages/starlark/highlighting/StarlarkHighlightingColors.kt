@@ -19,4 +19,8 @@ object StarlarkHighlightingColors {
   val FUNCTION_DECLARATION =
     createTextAttributesKey("STARLARK_FUNCTION_DECLARATION", DefaultLanguageHighlighterColors.FUNCTION_DECLARATION)
   val NAMED_ARGUMENT = createTextAttributesKey("STARLARK_NAMED_ARGUMENT")
+
+  // The platform color schemes define this key in every IDE. Kotlin also uses it as the fallback for type parameters.
+  private val TYPE_PARAMETER_NAME = createTextAttributesKey("TYPE_PARAMETER_NAME_ATTRIBUTES", DefaultLanguageHighlighterColors.PARAMETER)
+  val TYPE_PARAMETER = createTextAttributesKey("STARLARK_TYPE_PARAMETER", TYPE_PARAMETER_NAME)
 }
