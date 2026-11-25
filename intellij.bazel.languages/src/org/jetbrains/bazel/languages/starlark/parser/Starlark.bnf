@@ -93,6 +93,8 @@
     LTLT='<<'
     GTGT='>>'
     DOT='.'
+    ELLIPSIS='...'
+    RARROW='->'
     COMMA=','
     EQ='='
     SEMICOLON=';'

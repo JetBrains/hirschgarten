@@ -1412,6 +1412,70 @@ class StarlarkLexerTest : LexerTestCase() {
       )
   }
 
+  @Test
+  fun `should lex return type arrow`() {
+    // given
+    val code = "def f()->int:"
+
+    // when & then
+    code shouldLexTo
+      listOf(
+        "def",
+        "SPACE",
+        "identifier",
+        "(",
+        ")",
+        "->",
+        "identifier",
+        ":",
+        "end of statement",
+      )
+  }
+
+  @Test
+  fun `should lex ellipsis and dots`() {
+    // given
+    val code = "x[...].y"
+
+    // when & then
+    code shouldLexTo
+      listOf(
+        "identifier",
+        "[",
+        "...",
+        "]",
+        ".",
+        "identifier",
+        "end of statement",
+      )
+  }
+
+  @Test
+  fun `should end unclosed bracket before operand after ellipsis`() {
+    // given
+    val code = "x = f(...\ny = 2"
+
+    // when & then
+    code shouldLexTo
+      listOf(
+        "identifier",
+        "SPACE",
+        "=",
+        "SPACE",
+        "identifier",
+        "(",
+        "...",
+        "end of statement",
+        "LINE_BREAK",
+        "identifier",
+        "SPACE",
+        "=",
+        "SPACE",
+        "integer",
+        "end of statement",
+      )
+  }
+
   private infix fun String.shouldLexTo(expectedTokens: List<String>) {
     doLexerTest(this, StarlarkIndentingLexer(), expectedTokens)
   }
