@@ -9,6 +9,8 @@ import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceE
 import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkNamedArgumentExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.isBazelFileTopLevelCall
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDeclaration
+import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkTypeParameter
+import org.jetbrains.bazel.languages.starlark.psi.isInTypeExpression
 
 /**
  * Resolves the semantic highlighting color for a Starlark leaf token.
@@ -24,9 +26,15 @@ internal fun PsiElement.starlarkSemanticHighlightingColor(): TextAttributesKey? 
   StarlarkTokenTypes.IDENTIFIER -> when (parent) {
     is StarlarkNamedArgumentExpression -> StarlarkHighlightingColors.NAMED_ARGUMENT
     is StarlarkFunctionDeclaration -> StarlarkHighlightingColors.FUNCTION_DECLARATION
+    is StarlarkTypeParameter -> StarlarkHighlightingColors.TYPE_PARAMETER
+    is StarlarkReferenceExpression if parent.isTypeParameterInType() -> StarlarkHighlightingColors.TYPE_PARAMETER
     // top-level calls in BUILD/MODULE files
     is StarlarkReferenceExpression if (parent.parent as? StarlarkCallExpression)?.isBazelFileTopLevelCall() == true -> StarlarkHighlightingColors.FUNCTION_DECLARATION
     else -> null
   }
   else -> null
 }
+
+/** A name in a type that refers to a type parameter. */
+private fun PsiElement.isTypeParameterInType(): Boolean =
+  this is StarlarkReferenceExpression && isInTypeExpression() && reference?.resolve() is StarlarkTypeParameter

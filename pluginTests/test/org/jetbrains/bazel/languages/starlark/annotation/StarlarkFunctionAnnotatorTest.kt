@@ -61,4 +61,19 @@ class StarlarkFunctionAnnotatorTest {
     )
     myFixture.checkHighlighting(false, true, false)
   }
+
+  @Test
+  fun `type parameters should be highlighted in their declaration and in types`() {
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      def <info descr="null" textAttributesKey="STARLARK_FUNCTION_DECLARATION">first</info>[<info descr="null" textAttributesKey="STARLARK_TYPE_PARAMETER">T</info>](items: list[<info descr="null" textAttributesKey="STARLARK_TYPE_PARAMETER">T</info>]) -> <info descr="null" textAttributesKey="STARLARK_TYPE_PARAMETER">T</info>:
+          T = items[0]
+          return T
+
+      <info descr="null" textAttributesKey="STARLARK_KEYWORD">type</info> Pair[<info descr="null" textAttributesKey="STARLARK_TYPE_PARAMETER">K</info>] = tuple[<info descr="null" textAttributesKey="STARLARK_TYPE_PARAMETER">K</info>, int]
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(false, true, false)
+  }
 }

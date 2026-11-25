@@ -28,6 +28,7 @@ internal class StarlarkColorSettingsPage : ColorSettingsPage {
       StarlarkBundle.message("highlighter.descriptor.text.functionDeclaration")
         to StarlarkHighlightingColors.FUNCTION_DECLARATION,
       StarlarkBundle.message("highlighter.descriptor.text.namedArgument") to StarlarkHighlightingColors.NAMED_ARGUMENT,
+      StarlarkBundle.message("highlighter.descriptor.text.typeParameter") to StarlarkHighlightingColors.TYPE_PARAMETER,
     )
   }
 
@@ -59,11 +60,18 @@ internal class StarlarkColorSettingsPage : ColorSettingsPage {
     |def func(a, b, c):
     |    return a + b * c
     |    
-    |func(c = 3, a = 2, b = 1); func(1, 2, 3)
+    |func(<named>c =</named> 3, <named>a =</named> 2, <named>b =</named> 1); func(1, 2, 3)
+    |
+    |def first[<typeParameter>T</typeParameter>](items: list[<typeParameter>T</typeParameter>]) -> <typeParameter>T</typeParameter>:
+    |    return items[0]
     |
     |"banana".count("a")
     |numbers = {"one": 1, "two": 2}
     """.trimMargin()
 
-  override fun getAdditionalHighlightingTagToDescriptorMap(): MutableMap<String, TextAttributesKey>? = null
+  override fun getAdditionalHighlightingTagToDescriptorMap(): Map<String, TextAttributesKey> =
+    mapOf(
+      "named" to StarlarkHighlightingColors.NAMED_ARGUMENT,
+      "typeParameter" to StarlarkHighlightingColors.TYPE_PARAMETER,
+    )
 }

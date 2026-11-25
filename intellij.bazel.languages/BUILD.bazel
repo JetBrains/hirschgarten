@@ -81,7 +81,9 @@ exports_files(
     [
         "intellij.bazel.languages.iml",
         "resources/colorSchemes/StarlarkDarcula.xml",
+        "resources/colorSchemes/StarlarkDark.xml",
         "resources/colorSchemes/StarlarkDefault.xml",
+        "resources/colorSchemes/StarlarkHighContrast.xml",
         "resources/intellij.bazel.languages.xml",
     ],
     visibility = ["//visibility:public"],
