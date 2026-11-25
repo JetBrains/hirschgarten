@@ -133,7 +133,7 @@ internal suspend fun openProjectViewInEditor(
   // README.md should still be the selected tab afterward
   val fileEditorManager = FileEditorManagerEx.getInstanceEx(project)
   withContext(Dispatchers.EDT) {
-    fileEditorManager.openFile(EditorOpenRequest(file, EditorTabActivation.BACKGROUND))
+    fileEditorManager.open(EditorOpenRequest(file, EditorTabActivation.BACKGROUND))
   }
 }
 
