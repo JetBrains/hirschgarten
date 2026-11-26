@@ -3,16 +3,12 @@ package org.jetbrains.bazel.sync.workspace.persistence.mvstore
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
-import com.intellij.util.ref.GCWatcher
+import io.kotest.matchers.longs.shouldBeLessThanOrEqual
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import it.unimi.dsi.fastutil.ints.IntArrayList
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap
 import kotlinx.coroutines.runBlocking
-import org.h2.mvstore.MVMap
-import org.h2.mvstore.MVStore
-import org.h2.mvstore.type.IntegerDataType
-import org.h2.mvstore.type.StringDataType
 import org.jetbrains.bazel.commons.LanguageClass
 import org.jetbrains.bazel.commons.RepoMappingDisabled
 import org.jetbrains.bazel.commons.RuleType
@@ -34,8 +30,11 @@ import org.jetbrains.bsp.protocol.OutputLocation
 import org.jetbrains.bsp.protocol.OutputLocationCollection
 import org.jetbrains.bsp.protocol.StringsCollection
 import org.junit.jupiter.api.Test
-import java.lang.ref.Reference
 import java.nio.file.Path
+import kotlin.io.path.fileSize
+import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.name
+import kotlin.io.path.writeBytes
 
 @TestApplication
 class SnapshotStorageTest {
@@ -88,7 +87,7 @@ class SnapshotStorageTest {
     val partial: PersistentWorkspaceSnapshot,
   )
 
-  private fun saveAll(generation: SnapshotGeneration, count: Int): SavedState {
+  private fun saveAll(writer: SnapshotReader, count: Int): SavedState {
     val keyId2Target = Int2ObjectBiMap<WorkspaceTargetKey>()
     val labelId2Label = Int2ObjectBiMap<Label>()
     val targets = LinkedHashMap<WorkspaceTargetKey, BuildTarget>()
@@ -101,12 +100,12 @@ class SnapshotStorageTest {
       keyId2Target[keyId] = targetKey
       labelId2Label[keyId] = targetKey.label
       targets[targetKey] = raw
-      generation.saveTarget(WorkspaceTargetToSave(keyId = keyId, target = raw))
+      writer.saveTarget(WorkspaceTargetToSave(keyId = keyId, target = raw))
       raw.sources.getOutputLocations().mapNotNull(outputResolver::resolve).forEach { file ->
         hash2KeyIds.computeIfAbsent(hashFilePath(file)) { IntArrayList() }.add(keyId)
       }
     }
-    generation.saveFileToTargetMap(hash2KeyIds)
+    writer.saveFileToTargetMap(hash2KeyIds)
 
     val partial = PersistentWorkspaceSnapshot(
       workspaceName = null,
@@ -132,7 +131,7 @@ class SnapshotStorageTest {
   }
 
   private suspend fun saveAllBulk(
-    generation: SnapshotGeneration,
+    writer: SnapshotReader,
     count: Int,
     firstIndex: Int = 0,
     buildSources: (List<OutputLocation>) -> OutputLocationCollection = OutputLocationCollectionBuilder::ofLocations,
@@ -156,8 +155,8 @@ class SnapshotStorageTest {
         hash2KeyIds.computeIfAbsent(hashFilePath(file)) { IntArrayList() }.add(keyId)
       }
     }
-    generation.saveTargets(toSave)
-    generation.saveFileToTargetMap(hash2KeyIds)
+    writer.saveTargets(toSave)
+    writer.saveFileToTargetMap(hash2KeyIds)
 
     val partial = PersistentWorkspaceSnapshot(
       workspaceName = null,
@@ -178,16 +177,15 @@ class SnapshotStorageTest {
     val dbFile = tempDir.resolve("snapshot_db.data")
 
     val state = SnapshotStorage(dbFile, buildKryo()).let { storage ->
-      val generation = storage.createGeneration(1)
-      val state = saveAllBulk(generation, count = 3)
-      storage.commit()
+      val state = saveAllBulk(storage.createNext(), count = 3)
+      storage.publishNext()
       storage.close()
       state
     }
 
     val reopenedStorage = SnapshotStorage(dbFile, buildKryo())
     try {
-      val reopened = reopenedStorage.openGeneration(1).shouldNotBeNull()
+      val reopened = reopenedStorage.open().shouldNotBeNull()
       for ((targetKey, raw) in state.targets) {
         assertComposedEquals(reopened.findOrLoadTarget(state.partial, targetKey), raw)
       }
@@ -205,8 +203,8 @@ class SnapshotStorageTest {
 
     val state = SnapshotStorage(dbFile, buildKryo()).let { storage ->
       val state =
-        saveAllBulk(storage.createGeneration(1), count = count, buildSources = OutputLocationCollectionBuilder::ofLocations)
-      storage.commit()
+        saveAllBulk(storage.createNext(), count = count, buildSources = OutputLocationCollectionBuilder::ofLocations)
+      storage.publishNext()
       storage.close()
       state
     }
@@ -216,7 +214,7 @@ class SnapshotStorageTest {
 
     val reopenedStorage = SnapshotStorage(dbFile, buildKryo())
     try {
-      val reopened = reopenedStorage.openGeneration(1).shouldNotBeNull()
+      val reopened = reopenedStorage.open().shouldNotBeNull()
       // one more ref for the `javacOpts` that all targets share
       reopened.refCount() shouldBe distinctLocations.size + 1
       val loaded = state.targets.keys.map { reopened.findOrLoadTarget(state.partial, it).shouldNotBeNull() }
@@ -237,15 +235,15 @@ class SnapshotStorageTest {
     val dbFile = tempDir.resolve("snapshot_db.data")
 
     val state = SnapshotStorage(dbFile, buildKryo()).let { storage ->
-      val state = saveAllBulk(storage.createGeneration(1), count = 5, buildSources = { OutputLocationCollection.EMPTY })
-      storage.commit()
+      val state = saveAllBulk(storage.createNext(), count = 5, buildSources = { OutputLocationCollection.EMPTY })
+      storage.publishNext()
       storage.close()
       state
     }
 
     val reopenedStorage = SnapshotStorage(dbFile, buildKryo())
     try {
-      val reopened = reopenedStorage.openGeneration(1).shouldNotBeNull()
+      val reopened = reopenedStorage.open().shouldNotBeNull()
       // sources are empty, so the shared `javacOpts` is the only ref
       reopened.refCount() shouldBe 1
       val javacOpts = state.targets.keys.map { targetKey ->
@@ -265,15 +263,14 @@ class SnapshotStorageTest {
     val dbFile = tempDir.resolve("snapshot_db.data")
 
     val state = SnapshotStorage(dbFile, buildKryo()).let { storage ->
-      val generation = storage.createGeneration(1)
-      val state = saveAll(generation, count = 3)
-      storage.commit()
+      val state = saveAll(storage.createNext(), count = 3)
+      storage.publishNext()
       storage.close()
       state
     }
 
     val reopenedStorage = SnapshotStorage(dbFile, buildKryo())
-    val reopened = reopenedStorage.openGeneration(1).shouldNotBeNull()
+    val reopened = reopenedStorage.open().shouldNotBeNull()
     try {
       for ((targetKey, raw) in state.targets) {
         assertComposedEquals(reopened.findOrLoadTarget(state.partial, targetKey), raw)
@@ -291,15 +288,14 @@ class SnapshotStorageTest {
     val dbFile = tempDir.resolve("snapshot_db.data")
 
     val state = SnapshotStorage(dbFile, buildKryo()).let { storage ->
-      val generation = storage.createGeneration(1)
-      val state = saveAll(generation, count = 3)
-      storage.commit()
+      val state = saveAll(storage.createNext(), count = 3)
+      storage.publishNext()
       storage.close()
       state
     }
 
     val reopenedStorage = SnapshotStorage(dbFile, buildKryo())
-    val reopened = reopenedStorage.openGeneration(1).shouldNotBeNull()
+    val reopened = reopenedStorage.open().shouldNotBeNull()
     try {
       for ((targetKey, raw) in state.targets) {
         reopened.findTargetInfo(state.partial, targetKey) shouldBe raw.info
@@ -316,15 +312,14 @@ class SnapshotStorageTest {
     val dbFile = tempDir.resolve("snapshot_db.data")
 
     val state = SnapshotStorage(dbFile, buildKryo()).let { storage ->
-      val generation = storage.createGeneration(1)
-      val state = saveAll(generation, count = 2)
-      storage.commit()
+      val state = saveAll(storage.createNext(), count = 2)
+      storage.publishNext()
       storage.close()
       state
     }
 
     val reopenedStorage = SnapshotStorage(dbFile, buildKryo())
-    val reopened = reopenedStorage.openGeneration(1).shouldNotBeNull()
+    val reopened = reopenedStorage.open().shouldNotBeNull()
     try {
       val targetKey = key("@//pkg1:target")
       reopened.findTargetData(state.partial, targetKey, JavaToolchainData::class.java) shouldBe
@@ -338,20 +333,19 @@ class SnapshotStorageTest {
   }
 
   @Test
-  fun `a retired generation gives no target`() {
+  fun `a closed reader gives no target`() {
     val dbFile = tempDir.resolve("snapshot_db.data")
 
     val state = SnapshotStorage(dbFile, buildKryo()).let { storage ->
-      val generation = storage.createGeneration(1)
-      val state = saveAll(generation, count = 1)
-      storage.commit()
+      val state = saveAll(storage.createNext(), count = 1)
+      storage.publishNext()
       storage.close()
       state
     }
 
     val targetKey = key("@//pkg0:target")
     val reopenedStorage = SnapshotStorage(dbFile, buildKryo())
-    val reopened = reopenedStorage.openGeneration(1).shouldNotBeNull()
+    val reopened = reopenedStorage.open().shouldNotBeNull()
     reopenedStorage.close()
 
     reopened.findTargetInfo(state.partial, targetKey) shouldBe null
@@ -362,13 +356,12 @@ class SnapshotStorageTest {
   }
 
   @Test
-  fun `a loaded target stays complete after its generation is retired`() {
+  fun `a loaded target stays complete after its reader is closed`() {
     val dbFile = tempDir.resolve("snapshot_db.data")
 
     val state = SnapshotStorage(dbFile, buildKryo()).let { storage ->
-      val generation = storage.createGeneration(1)
-      val state = saveAll(generation, count = 1)
-      storage.commit()
+      val state = saveAll(storage.createNext(), count = 1)
+      storage.publishNext()
       storage.close()
       state
     }
@@ -376,7 +369,7 @@ class SnapshotStorageTest {
     val targetKey = key("@//pkg0:target")
     val expected = state.targets.getValue(targetKey)
     val reopenedStorage = SnapshotStorage(dbFile, buildKryo())
-    val target = reopenedStorage.openGeneration(1).shouldNotBeNull().findOrLoadTarget(state.partial, targetKey)
+    val target = reopenedStorage.open().shouldNotBeNull().findOrLoadTarget(state.partial, targetKey)
     reopenedStorage.close()
 
     target.shouldNotBeNull().info shouldBe expected.info
@@ -388,15 +381,14 @@ class SnapshotStorageTest {
     val dbFile = tempDir.resolve("snapshot_db.data")
 
     val state = SnapshotStorage(dbFile, buildKryo()).let { storage ->
-      val generation = storage.createGeneration(1)
-      val state = saveAll(generation, count = 1)
-      storage.commit()
+      val state = saveAll(storage.createNext(), count = 1)
+      storage.publishNext()
       storage.close()
       state
     }
 
     val reopenedStorage = SnapshotStorage(dbFile, buildKryo())
-    val reopened = reopenedStorage.openGeneration(1).shouldNotBeNull()
+    val reopened = reopenedStorage.open().shouldNotBeNull()
     try {
       val targetKey = key("@//pkg0:target")
       val first = reopened.findOrLoadTarget(state.partial, targetKey).shouldNotBeNull()
@@ -418,15 +410,14 @@ class SnapshotStorageTest {
     val count = 400
 
     val state = SnapshotStorage(dbFile, buildKryo()).let { storage ->
-      val generation = storage.createGeneration(1)
-      val state = saveAll(generation, count = count)
-      storage.commit()
+      val state = saveAll(storage.createNext(), count = count)
+      storage.publishNext()
       storage.close()
       state
     }
 
     val reopenedStorage = SnapshotStorage(dbFile, buildKryo())
-    val reopened = reopenedStorage.openGeneration(1).shouldNotBeNull()
+    val reopened = reopenedStorage.open().shouldNotBeNull()
     try {
       reopened.findTargetsByFile(state.partial, Path.of("/workspace/shared/Shared.java")).toSet() shouldBe state.targets.keys
       for (n in 0 until count) {
@@ -445,24 +436,23 @@ class SnapshotStorageTest {
   fun `scanAllTargets streams every target in one pass`() {
     val dbFile = tempDir.resolve("snapshot_db.data")
     val state = SnapshotStorage(dbFile, buildKryo()).let { storage ->
-      val generation = storage.createGeneration(1)
-      val state = saveAll(generation, count = 50)
-      storage.commit()
+      val state = saveAll(storage.createNext(), count = 50)
+      storage.publishNext()
       storage.close()
       state
     }
 
     val storage = SnapshotStorage(dbFile, buildKryo())
     try {
-      val generation = storage.openGeneration(1).shouldNotBeNull()
-      val scanned = generation.scanAllTargets(state.partial).toList()
+      val reader = storage.open().shouldNotBeNull()
+      val scanned = reader.scanAllTargets(state.partial).toList()
       scanned.map { it.key }.toSet() shouldBe state.targets.keys
       for (target in scanned) {
         assertComposedEquals(target, state.targets.getValue(target.key))
       }
 
       // the info scan gives the same infos and reads no other part
-      generation.scanAllTargetInfos(state.partial).toList() shouldBe scanned.map { it.info }
+      reader.scanAllTargetInfos(state.partial).toList() shouldBe scanned.map { it.info }
     }
     finally {
       storage.close()
@@ -470,49 +460,26 @@ class SnapshotStorageTest {
   }
 
   @Test
-  fun `sweep removes generations whose maps were never opened in this session`() {
-    val dbFile = tempDir.resolve("snapshot_db.data")
-    SnapshotStorage(dbFile, buildKryo()).let { storage ->
-      val generation = storage.createGeneration(1)
-      saveAll(generation, count = 3)
-      storage.commit()
-      storage.close()
-    }
-
-    val reopened = SnapshotStorage(dbFile, buildKryo())
-    try {
-      reopened.hasGeneration(1) shouldBe true
-      reopened.sweepGenerationsExcept(setOf(2))
-      reopened.commit()
-      reopened.hasGeneration(1) shouldBe false
-    }
-    finally {
-      reopened.close()
-    }
-  }
-
-  @Test
-  fun `sweep defers removal while a reader still holds the generation`() {
+  fun `a publish closes the previous reader`() {
     val dbFile = tempDir.resolve("snapshot_db.data")
     val storage = SnapshotStorage(dbFile, buildKryo())
     try {
-      val gen1 = storage.createGeneration(1)
-      val state = saveAll(gen1, count = 2)
-      storage.commit()
+      val previousState = saveAll(storage.createNext(), count = 2)
+      val previous = storage.publishNext()
+      val targetKey = key("@//pkg0:target")
+      previous.findTargetInfo(previousState.partial, targetKey).shouldNotBeNull()
 
-      // a reader still holds gen1 while gen2 is written and gen1 is swept
-      storage.sweepGenerationsExcept(setOf(2))
-      val gen2 = storage.createGeneration(2)
-      saveAll(gen2, count = 2)
-      storage.commit()
+      val state = saveAll(storage.createNext(), count = 3)
+      previous.findTargetInfo(previousState.partial, targetKey).shouldNotBeNull()
+      val current = storage.publishNext()
 
-      // removal was deferred, the held generation stays fully readable
-      storage.hasGeneration(1) shouldBe true
-      assertComposedEquals(
-        gen1.findOrLoadTarget(state.partial, key("@//pkg0:target")),
-        state.targets.getValue(key("@//pkg0:target")),
-      )
-      gen1.findTargetsByFile(state.partial, Path.of("/workspace/shared/Shared.java")).toSet() shouldBe state.targets.keys
+      previous.findTargetInfo(previousState.partial, targetKey) shouldBe null
+      previous.findOrLoadTarget(previousState.partial, targetKey) shouldBe null
+      previous.scanAllTargets(previousState.partial).toList() shouldBe emptyList()
+      previous.findTargetsByFile(previousState.partial, Path.of("/workspace/shared/Shared.java")).toList() shouldBe emptyList()
+      previous.fileCount() shouldBe 0
+
+      current.scanAllTargets(state.partial).map { it.key }.toSet() shouldBe state.targets.keys
     }
     finally {
       storage.close()
@@ -520,42 +487,51 @@ class SnapshotStorageTest {
   }
 
   @Test
-  fun `sweep removes the generation once no reader holds it`() {
+  fun `a discarded store keeps the published snapshot`() {
     val dbFile = tempDir.resolve("snapshot_db.data")
     val storage = SnapshotStorage(dbFile, buildKryo())
-    try {
-      val watcher = createAndDropGeneration(storage)
-      watcher.ensureCollected()
+    val state = try {
+      val state = saveAll(storage.createNext(), count = 2)
+      val published = storage.publishNext()
 
-      storage.sweepGenerationsExcept(setOf(2))
-      storage.commit()
-      storage.hasGeneration(1) shouldBe false
+      saveAll(storage.createNext(), count = 5)
+      snapshotFiles() shouldBe listOf("snapshot_db.data", "snapshot_db.data.tmp")
+      storage.discardNext()
+
+      snapshotFiles() shouldBe listOf("snapshot_db.data")
+      published.scanAllTargets(state.partial).map { it.key }.toSet() shouldBe state.targets.keys
+      state
     }
     finally {
       storage.close()
     }
+
+    val reopenedStorage = SnapshotStorage(dbFile, buildKryo())
+    try {
+      val reopened = reopenedStorage.open().shouldNotBeNull()
+      reopened.scanAllTargets(state.partial).map { it.key }.toSet() shouldBe state.targets.keys
+    }
+    finally {
+      reopenedStorage.close()
+    }
   }
 
   @Test
-  fun `store retried into the generation of a failed store reads back only the retried targets`(): Unit = runBlocking {
+  fun `store retried after a discarded store reads back only the retried targets`(): Unit = runBlocking {
     val dbFile = tempDir.resolve("snapshot_db.data")
     val storage = SnapshotStorage(dbFile, buildKryo())
     try {
-      val failed = storage.createGeneration(2)
-      saveAllBulk(failed, count = 20)
-      storage.commit()
+      saveAllBulk(storage.createNext(), count = 20)
+      storage.discardNext()
 
-      storage.sweepGenerationsExcept(setOf(1))
-      val retried = storage.createGeneration(2)
-      val state = saveAllBulk(retried, count = 20, firstIndex = 100)
-      storage.commit()
+      val state = saveAllBulk(storage.createNext(), count = 20, firstIndex = 100)
+      val retried = storage.publishNext()
 
       val scanned = retried.scanAllTargets(state.partial).toList()
       scanned.map { it.key } shouldBe state.targets.keys.toList()
       for (target in scanned) {
         assertComposedEquals(target, state.targets.getValue(target.key))
       }
-      Reference.reachabilityFence(failed)
     }
     finally {
       storage.close()
@@ -563,68 +539,34 @@ class SnapshotStorageTest {
   }
 
   @Test
-  fun `generation without its string table is removed instead of opened`(): Unit = runBlocking {
-    val dbFile = tempDir.resolve("snapshot_db.data")
-    SnapshotStorage(dbFile, buildKryo()).let { storage ->
-      saveAllBulk(storage.createGeneration(1), count = 20)
-      storage.commit()
-      storage.close()
-    }
-
-    MVStore.Builder().fileName(dbFile.toString()).open().use { rawStore ->
-      val strings = MVMap.Builder<Int, String>()
-        .keyType(IntegerDataType.INSTANCE)
-        .valueType(StringDataType.INSTANCE)
-        .singleWriter()
-      rawStore.removeMap(rawStore.openMap("snapshot.g1.strings", strings))
-      rawStore.commit()
-    }
-
-    val reopened = SnapshotStorage(dbFile, buildKryo())
+  fun `open gives no reader when no file exists and creates no file`() {
+    val storage = SnapshotStorage(tempDir.resolve("snapshot_db.data"), buildKryo())
     try {
-      reopened.hasGeneration(1) shouldBe false
-      reopened.openGeneration(1) shouldBe null
-      reopened.commit()
+      storage.open() shouldBe null
+      storage.tryCommit()
+      snapshotFiles() shouldBe emptyList()
     }
     finally {
-      reopened.close()
-    }
-
-    MVStore.Builder().fileName(dbFile.toString()).readOnly().open().use { rawStore ->
-      rawStore.mapNames.filter { it.startsWith("snapshot.g1.") } shouldBe emptyList()
+      storage.close()
     }
   }
 
   @Test
-  fun `generation without its ref table is removed instead of opened`(): Unit = runBlocking {
+  fun `a file that is not a store gives no reader and the next publish replaces it`() {
     val dbFile = tempDir.resolve("snapshot_db.data")
-    SnapshotStorage(dbFile, buildKryo()).let { storage ->
-      saveAllBulk(storage.createGeneration(1), count = 20)
-      storage.commit()
-      storage.close()
-    }
+    dbFile.writeBytes(ByteArray(8 * 1024) { 0x7f })
 
-    MVStore.Builder().fileName(dbFile.toString()).open().use { rawStore ->
-      val refs = MVMap.Builder<Int, ByteArray>()
-        .keyType(IntegerDataType.INSTANCE)
-        .valueType(UnknownDataType)
-        .singleWriter()
-      rawStore.removeMap(rawStore.openMap("snapshot.g1.refs", refs))
-      rawStore.commit()
-    }
-
-    val reopened = SnapshotStorage(dbFile, buildKryo())
+    val storage = SnapshotStorage(dbFile, buildKryo())
     try {
-      reopened.hasGeneration(1) shouldBe false
-      reopened.openGeneration(1) shouldBe null
-      reopened.commit()
+      storage.open() shouldBe null
+
+      val state = saveAll(storage.createNext(), count = 2)
+      val published = storage.publishNext()
+      published.scanAllTargets(state.partial).map { it.key }.toSet() shouldBe state.targets.keys
+      snapshotFiles() shouldBe listOf("snapshot_db.data")
     }
     finally {
-      reopened.close()
-    }
-
-    MVStore.Builder().fileName(dbFile.toString()).readOnly().open().use { rawStore ->
-      rawStore.mapNames.filter { it.startsWith("snapshot.g1.") } shouldBe emptyList()
+      storage.close()
     }
   }
 
@@ -634,26 +576,15 @@ class SnapshotStorageTest {
     val extraFile = Path.of("/workspace/extra/Extra.java")
     var previous: SavedState? = null
 
-    for (generation in 1..4) {
-      if (previous != null) {
-        val check = SnapshotStorage(dbFile, buildKryo())
-        try {
-          check.hasGeneration(generation - 2) shouldBe false
-          val reopened = check.openGeneration(generation - 1).shouldNotBeNull()
-          reopened.findTargetsByFile(previous.partial, extraFile).toList() shouldBe listOf(key("@//pkg0:target"))
-        }
-        finally {
-          check.close()
-        }
-      }
+    for (round in 1..4) {
       val storage = SnapshotStorage(dbFile, buildKryo())
       try {
-        val current = storage.createGeneration(generation)
-        val state = saveAllBulk(current, count = 300)
-        storage.commit()
-        storage.sweepGenerationsExcept(setOf(generation))
-        storage.commit()
-        storage.compactFile(5_000)
+        val reopened = storage.open()
+        if (previous != null) {
+          reopened.shouldNotBeNull().findTargetsByFile(previous.partial, extraFile).toList() shouldBe listOf(key("@//pkg0:target"))
+        }
+        val state = saveAllBulk(storage.createNext(), count = 300)
+        val current = storage.publishNext()
         current.putFileMapping(hashFilePath(extraFile), IntArrayList(intArrayOf(1)))
         storage.tryCommit()
         previous = state
@@ -664,10 +595,33 @@ class SnapshotStorageTest {
     }
   }
 
-  private fun createAndDropGeneration(storage: SnapshotStorage): GCWatcher {
-    val generation = storage.createGeneration(1)
-    saveAll(generation, count = 2)
-    storage.commit()
-    return GCWatcher.tracking(generation)
+  @Test
+  fun `the file holds one snapshot after repeated stores`(): Unit = runBlocking {
+    val dbFile = tempDir.resolve("snapshot_db.data")
+    var firstSize = 0L
+
+    for (round in 1..4) {
+      val storage = SnapshotStorage(dbFile, buildKryo())
+      try {
+        storage.open()
+        saveAllBulk(storage.createNext(), count = 300)
+        storage.publishNext()
+      }
+      finally {
+        storage.close()
+      }
+
+      snapshotFiles() shouldBe listOf("snapshot_db.data")
+      val size = dbFile.fileSize()
+      if (round == 1) {
+        firstSize = size
+      }
+      else {
+        // same targets, so each store gives a file of the size of the first one
+        size shouldBeLessThanOrEqual firstSize + firstSize / 10
+      }
+    }
   }
+
+  private fun snapshotFiles(): List<String> = tempDir.listDirectoryEntries("snapshot_db*").map { it.name }.sorted()
 }

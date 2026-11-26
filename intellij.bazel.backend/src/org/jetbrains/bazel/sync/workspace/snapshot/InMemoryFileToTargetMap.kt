@@ -50,7 +50,7 @@ class InMemoryFileToTargetMap internal constructor(
   private val hash2Targets: Long2ObjectMap<ArrayList<WorkspaceTargetKey>>,
 ) : FileToTargetMap {
 
-  internal val delta = ConcurrentHashMap<Long, List<WorkspaceTargetKey>>()
+  internal val delta: ConcurrentHashMap<Long, List<WorkspaceTargetKey>> = ConcurrentHashMap()
   internal val lock = ReentrantReadWriteLock()
 
   override fun getTargetsByFile(path: Path): List<WorkspaceTargetKey> = lock.read {
