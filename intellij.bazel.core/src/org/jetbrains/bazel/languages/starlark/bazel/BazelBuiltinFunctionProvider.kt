@@ -9,7 +9,7 @@ import org.jetbrains.bazel.commons.BazelRelease
 import org.jetbrains.bazel.commons.orFromBazelVersionFile
 import org.jetbrains.bazel.commons.toSemVer
 import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotService
-import org.jetbrains.bazel.sync.workspace.snapshot.CommonWorkspaceSyncConfig
+import org.jetbrains.bazel.sync.workspace.snapshot.hasCommonSyncConfig
 import kotlin.io.path.Path
 
 /**
@@ -45,7 +45,7 @@ internal class BazelBuiltinFunctionProvider : StarlarkGlobalFunctionProvider {
   override fun functions(project: Project): List<BazelGlobalFunction> {
     // Only a synced snapshot has a real release. Before the first sync, the fallbacks apply.
     val snapshot = project.service<WorkspaceSnapshotService>().snapshot.value
-    val syncedRelease = snapshot.bazelInfo.release.takeIf { snapshot.syncConfigs.any { it is CommonWorkspaceSyncConfig } }
+    val syncedRelease = snapshot.bazelInfo.release.takeIf { snapshot.hasCommonSyncConfig }
     val release = syncedRelease.orFromBazelVersionFileIn(project)
     val currentVersion = release?.toSemVer()
     val selectedVersion = when {

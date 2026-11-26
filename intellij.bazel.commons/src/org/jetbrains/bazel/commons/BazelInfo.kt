@@ -24,6 +24,7 @@ data class BazelInfo(
 
   /** `true` when plugin should support configurations  */
   val isConfigurationSupportEnabled: Boolean = false,
+  val starlarkTypes: StarlarkTypeSemantics = StarlarkTypeSemantics.default(release),
 ) {
   companion object {
     val DEFAULT: BazelInfo = BazelInfo(
