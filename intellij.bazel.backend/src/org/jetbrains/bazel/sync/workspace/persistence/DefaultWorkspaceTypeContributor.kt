@@ -6,6 +6,7 @@ import org.jetbrains.bazel.commons.BazelRelease
 import org.jetbrains.bazel.commons.LanguageClass
 import org.jetbrains.bazel.commons.RepoMapping
 import org.jetbrains.bazel.commons.RuleType
+import org.jetbrains.bazel.commons.StarlarkTypeSemantics
 import org.jetbrains.bazel.commons.TargetKind
 import org.jetbrains.bazel.label.DependencyLabel
 import org.jetbrains.bazel.label.DependencyLabelKind
@@ -62,5 +63,6 @@ internal class DefaultWorkspaceTypeContributor : WorkspaceTypeContributor {
 
     type<BazelInfo>()
     type<BazelRelease>()
+    type<StarlarkTypeSemantics>()
   }
 }

@@ -4,6 +4,7 @@ import com.intellij.openapi.diagnostic.logger
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.commons.BazelRelease
+import org.jetbrains.bazel.commons.StarlarkTypeSemantics
 import org.jetbrains.bazel.commons.orFallbackVersion
 import org.jetbrains.bazel.commons.orFromBazelVersionFile
 import org.jetbrains.bazel.languages.projectview.ProjectView
@@ -76,6 +77,7 @@ class BazelInfoResolver(val workspaceRoot: Path) {
       isWorkspaceEnabled = starlarkSemantics.isWorkspaceEnabled,
       externalAutoloads = starlarkSemantics.externalAutoloads,
       isConfigurationSupportEnabled = bazelReleaseVersion.isConfigurationSupportEnabled,
+      starlarkTypes = starlarkSemantics.starlarkTypes,
     )
   }
 
@@ -83,63 +85,82 @@ class BazelInfoResolver(val workspaceRoot: Path) {
     val isBzlModEnabled: Boolean,
     val isWorkspaceEnabled: Boolean,
     val externalAutoloads: List<String>,
+    val starlarkTypes: StarlarkTypeSemantics,
   )
 
   // Idea taken from https://github.com/bazelbuild/bazel/issues/21303#issuecomment-2007628330
   private fun parseStarlarkSemantics(starlarkSemantics: String, bazelReleaseVersion: BazelRelease): StarlarkSemantics {
-    val isBzlModEnabled =
-      when {
-        "enable_bzlmod=true" in starlarkSemantics -> true
-        "enable_bzlmod=false" in starlarkSemantics -> false
-        else -> bazelReleaseVersion.major >= 7
-      }
-    val isWorkspaceEnabled =
-      when {
-        "enable_workspace=true" in starlarkSemantics -> true
-        "enable_workspace=false" in starlarkSemantics -> false
-        else -> bazelReleaseVersion.major <= 7
-      }
-    val autoloadsDisabled = (
-      ("incompatible_disable_autoloads_in_main_repo=true" in starlarkSemantics)
-      || ((bazelReleaseVersion.major >= 9) && ("incompatible_disable_autoloads_in_main_repo=false" !in starlarkSemantics))
-                            )
+    val bazelMajor = bazelReleaseVersion.major
+    val isBzlModEnabled = starlarkSemantics.findBoolean("enable_bzlmod") ?: (bazelMajor >= 7)
+    val isWorkspaceEnabled = starlarkSemantics.findBoolean("enable_workspace") ?: (bazelMajor <= 7)
+    val autoloadsDisabled = starlarkSemantics.findBoolean("incompatible_disable_autoloads_in_main_repo") ?: (bazelMajor >= 9)
     // https://github.com/bazelbuild/bazel/issues/23043
     // https://bazel.build/reference/command-line-reference#flag--incompatible_autoload_externally
-    val externalAutoloads = if (autoloadsDisabled) emptyList()
-    else (
-      parseExternalAutoloads(starlarkSemantics) ?: when (bazelReleaseVersion.major) {
-        // Bazel 8 autoloads several rules by default to ease migration.
-        // This can be turned off via e.g. --incompatible_autoload_externally=""
-        8 -> listOf("rules_python", "rules_java", "rules_android")
-        // Bazel 9 and higher will not autoload rules by default; Bazel 7 had bundled rules instead of autoloading.
-        else -> emptyList()
-      })
-
+    val externalAutoloads = when {
+      autoloadsDisabled -> emptyList()
+      else -> parseExternalAutoloads(starlarkSemantics) ?: defaultExternalAutoloads(bazelReleaseVersion)
+    }
+    val default = StarlarkTypeSemantics.default(bazelReleaseVersion)
     return StarlarkSemantics(
       isBzlModEnabled = isBzlModEnabled,
       isWorkspaceEnabled = isWorkspaceEnabled,
       externalAutoloads = externalAutoloads,
+      starlarkTypes = when {
+        StarlarkTypeSemantics.isDisabled(bazelReleaseVersion) -> default
+        else -> StarlarkTypeSemantics(
+          isTypeSyntaxEnabled = starlarkSemantics.findBoolean("experimental_starlark_type_syntax") ?: default.isTypeSyntaxEnabled,
+          typesAllowedPaths = starlarkSemantics.findList("experimental_starlark_types") ?: default.typesAllowedPaths,
+          isStaticTypeCheckingEnabled = starlarkSemantics.findBoolean(staticTypeCheckingFlag(bazelReleaseVersion))
+                                        ?: default.isStaticTypeCheckingEnabled,
+          isDynamicTypeCheckingEnabled = when {
+            bazelReleaseVersion.major >= 10 -> starlarkSemantics
+              .findBoolean("experimental_starlark_dynamic_type_checking")
+              ?: default.isDynamicTypeCheckingEnabled
+            else -> default.isDynamicTypeCheckingEnabled
+          },
+        )
+      },
     )
   }
 
-  private fun parseExternalAutoloads(starlarkSemantics: String): List<String>? {
-    val paramBegin = starlarkSemantics.indexOf(INCOMPATIBLE_AUTOLOADS_PARAM).takeIf { it != -1 } ?: return null
-    val autoloadsBegin = paramBegin + INCOMPATIBLE_AUTOLOADS_PARAM.length
-    val autoloadsEnd = starlarkSemantics.indexOf(']', startIndex = autoloadsBegin).takeIf { it != -1 } ?: return null
-    val autoloadsText = starlarkSemantics.substring(autoloadsBegin until autoloadsEnd)
+  private fun parseExternalAutoloads(starlarkSemantics: String): List<String>? =
+    starlarkSemantics
+      .findList("incompatible_autoload_externally")
+      ?.map { it.trim().removePrefix("+").removePrefix("@") }
+      ?.filter { it.isNotEmpty() }
 
-    return autoloadsText
-      .split(',')
-      .map {
-        it.trim().removePrefix("+").removePrefix("@")
-      }.filter {
-        it.isNotEmpty()
-      }
+  /** Bazel 9 has one checking flag. Bazel 10 splits it into a static flag and a dynamic flag. */
+  private fun staticTypeCheckingFlag(bazelReleaseVersion: BazelRelease): String = when {
+    bazelReleaseVersion.major >= 10 -> "experimental_starlark_static_type_checking"
+    else -> "experimental_starlark_type_checking"
   }
+
+  private fun defaultExternalAutoloads(bazelReleaseVersion: BazelRelease) = when (bazelReleaseVersion.major) {
+    // Bazel 8 autoloads several rules by default to ease migration.
+    // This can be turned off via e.g. --incompatible_autoload_externally=""
+    8 -> listOf("rules_python", "rules_java", "rules_android")
+    // Bazel 9 and higher will not autoload rules by default; Bazel 7 had bundled rules instead of autoloading.
+    else -> emptyList()
+  }
+
+  private fun String.findBoolean(name: String): Boolean? =
+    Regex("""(?<![\w+-])${Regex.escape(name)}=(true|false)\b""")
+      .find(this)
+      ?.groupValues
+      ?.get(1)
+      ?.toBooleanStrict()
+
+  private fun String.findList(name: String): List<String>? =
+    Regex("""(?<![\w+-])${Regex.escape(name)}=\[([^]]*)]""")
+      .find(this)
+      ?.groupValues
+      ?.get(1)
+      ?.split(',')
+      ?.map { it.trim() }
+      ?.filter { it.isNotEmpty() }
 
   companion object {
     private val INFO_LINE_PATTERN = "([\\w-]+): (.*)".toRegex()
-    private const val INCOMPATIBLE_AUTOLOADS_PARAM = "incompatible_autoload_externally=["
 
     private val log = logger<BazelInfoResolver>()
   }

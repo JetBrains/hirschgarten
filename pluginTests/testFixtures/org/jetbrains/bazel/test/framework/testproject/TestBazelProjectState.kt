@@ -21,8 +21,8 @@ import org.jetbrains.bazel.server.BazelServerService
 import org.jetbrains.bazel.symlinks.createBazelConvenienceSymlink
 import org.jetbrains.bazel.sync.SyncCache
 import org.jetbrains.bazel.sync.workspace.languages.LanguagePlugin
-import org.jetbrains.bazel.sync.workspace.snapshot.CommonWorkspaceSyncConfig
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot
+import org.jetbrains.bazel.sync.workspace.snapshot.hasCommonSyncConfig
 import org.jetbrains.bazel.sync.workspace.snapshot.workspaceSnapshotOrNull
 import org.jetbrains.bazel.target.CachedSnapshotView
 import org.jetbrains.bazel.workspace.indexing.IndexableContentCollector
@@ -41,7 +41,7 @@ val TestBazelProject.outputBase: Path
 
 val TestBazelProject.bazelInfo: BazelInfo
   get() = project.workspaceSnapshotOrNull
-            ?.takeIf { snapshot -> snapshot.syncConfigs.any { it is CommonWorkspaceSyncConfig } }
+            ?.takeIf { it.hasCommonSyncConfig }
             ?.bazelInfo
           ?: defaultBazelInfo
 
