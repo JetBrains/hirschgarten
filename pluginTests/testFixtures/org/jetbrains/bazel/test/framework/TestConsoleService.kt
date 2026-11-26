@@ -26,22 +26,25 @@ import org.jetbrains.bazel.ui.console.task.TestTaskConsole
  * failure message lists the sync warnings and errors. A partial success fails here, unlike [ProjectSyncOutcome.isSuccessful].
  *
  * When [allowWarnings] is false, this also fails if the sync console of [project] has a warning or an error.
+ * The check ignores a sync diagnostic that an entry of [expectedWarnings] matches.
  */
-fun assertLastSyncSucceeded(project: Project, allowWarnings: Boolean = true) {
+fun assertLastSyncSucceeded(project: Project, allowWarnings: Boolean = true, expectedWarnings: List<ExpectedWarning> = emptyList()) {
   val outcome = SyncStatusService.getInstance(project).status.value.lastOutcome
   val succeeded = outcome?.completionResult == ProjectSyncCompletionResult.SUCCESS
   if (succeeded && allowWarnings) return
 
   val diagnostics = (ConsoleService.getInstance(project) as TestConsoleService).syncDiagnostics
-  if (succeeded && diagnostics.isEmpty()) return
+  val unexpectedDiagnostics = diagnostics.filterNot { diagnostic -> expectedWarnings.any { it(diagnostic) } }
+  if (succeeded && unexpectedDiagnostics.isEmpty()) return
 
   val reason = if (succeeded) {
-    "reported ${diagnostics.size} warning(s) or error(s)"
+    "reported ${unexpectedDiagnostics.size} unexpected warning(s) or error(s)"
   }
   else {
     "did not succeed. Its result: ${outcome?.completionResult ?: "no sync finished"}"
   }
-  throw AssertionError("The last sync $reason. Sync diagnostics:\n${diagnostics.joinToString("\n")}", outcome?.failureCause)
+  val reportedDiagnostics = if (succeeded) unexpectedDiagnostics else diagnostics
+  throw AssertionError("The last sync $reason. Sync diagnostics:\n${reportedDiagnostics.joinToString("\n")}", outcome?.failureCause)
 }
 
 internal class TestConsoleService(project: Project) : ConsoleService, Disposable {

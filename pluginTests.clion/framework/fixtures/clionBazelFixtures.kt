@@ -18,6 +18,7 @@ import org.jetbrains.annotations.TestOnly
 import org.jetbrains.bazel.test.framework.BazelPathManager
 import org.jetbrains.bazel.test.framework.BazelRegistrySnapshot
 import org.jetbrains.bazel.test.framework.BazelTestCaches.testCacheRoot
+import org.jetbrains.bazel.test.framework.ExpectedWarning
 import org.jetbrains.bazel.test.framework.assertLastSyncSucceeded
 import org.jetbrains.bazel.test.framework.bazelProjectFixture
 import org.jetbrains.bazel.test.framework.writeProjectView
@@ -66,6 +67,7 @@ internal fun clionBazelProjectFixture(
   buildProject = buildProject,
   jvmToolchains = jvmToolchains,
   awaitSymbols = true,
+  expectedWarnings = emptyList(),
   configure = configure,
 )
 
@@ -81,6 +83,9 @@ internal fun clionBazelProjectFixture(
  * When [waitForSymbols] is off, the fixture does not wait until the backend has loaded the symbols. The backend
  * continues to index while the test runs. Turn it off for a test that reads only the project model, because the
  * symbols of a large project can take minutes to load.
+ *
+ * The setup does not fail for a sync warning that an entry of [expectedWarnings] matches. Use it for a warning that the
+ * downloaded project causes and that the test cannot change. Make the list with [org.jetbrains.bazel.test.framework.expectedWarnings].
  */
 @TestOnly
 internal fun clionBazelArchiveProjectFixture(
@@ -88,6 +93,7 @@ internal fun clionBazelArchiveProjectFixture(
   bazelVersion: String? = null,
   buildProject: Boolean = false,
   waitForSymbols: Boolean = true,
+  expectedWarnings: List<ExpectedWarning> = emptyList(),
   configure: ProjectViewBuilder.() -> Unit = {},
 ): TestFixture<Project> = testFixture(debugString = "clionBazelArchiveProject") {
 
@@ -111,6 +117,7 @@ internal fun clionBazelArchiveProjectFixture(
     buildProject = buildProject,
     jvmToolchains = false,
     awaitSymbols = waitForSymbols,
+    expectedWarnings = expectedWarnings,
     configure = configure,
   ).init()
 
@@ -125,6 +132,7 @@ private fun clionBazelProjectFixture(
   buildProject: Boolean,
   jvmToolchains: Boolean,
   awaitSymbols: Boolean,
+  expectedWarnings: List<ExpectedWarning>,
   configure: ProjectViewBuilder.() -> Unit,
 ): TestFixture<Project> = testFixture {
   val projectView = ProjectViewBuilder().addDirectories(".").apply(configure).build()
@@ -141,7 +149,7 @@ private fun clionBazelProjectFixture(
       ) { writeProjectView(it, projectView) }.init()
     },
     waitForSymbols = { project ->
-      assertLastSyncSucceeded(project, allowWarnings = false)
+      assertLastSyncSucceeded(project, allowWarnings = false, expectedWarnings = expectedWarnings)
       if (!awaitSymbols) return@setUpClionBazelProject
 
       LOG.info("Waiting for symbols to load")
