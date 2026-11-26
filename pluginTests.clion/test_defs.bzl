@@ -13,6 +13,7 @@ CC_TEST_DEPS = [
     "//plugins/bazel/pluginTests/testFramework",
     "@lib//:kotlin-stdlib",
     "//CIDR/nativeDebug/plugin",
+    "//CIDR/nativeProfiling/plugin",
     "//CIDR/clion",
     "//CIDR/cidr-projectModel",
     "//CIDR/cidr-psi-base",

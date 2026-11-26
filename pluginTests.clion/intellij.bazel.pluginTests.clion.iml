@@ -14,6 +14,7 @@
     <orderEntry type="module" module-name="intellij.bazel.testFramework" scope="TEST" />
     <orderEntry type="library" scope="TEST" name="kotlin-stdlib" level="project" />
     <orderEntry type="module" module-name="intellij.nativeDebug.plugin" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.nativeProfiling.plugin" scope="TEST" />
     <orderEntry type="module" module-name="intellij.clion" scope="TEST" />
     <orderEntry type="module" module-name="intellij.cidr.projectModel" scope="TEST" />
     <orderEntry type="module" module-name="intellij.cidr.psi.base" scope="TEST" />
