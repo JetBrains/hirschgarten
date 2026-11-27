@@ -78,6 +78,13 @@ clion_plugin_test(
 )
 
 clion_plugin_test(
+    name = "EnvoyProxyTest",
+    srcs = ["tests/EnvoyProxyTest.kt"],
+    data = ["@cc_test_project_envoyproxy_envoy//:archive"],
+    tags = ["manual"],
+)
+
+clion_plugin_test(
     name = "TensorflowTest",
     srcs = ["tests/TensorflowTest.kt"],
     data = ["@cc_test_project_tensorflow_tensorflow//:archive"],
@@ -89,6 +96,7 @@ test_suite(
     name = "pluginTests.clion_project_test",
     tags = ["manual"],
     tests = [
+        ":EnvoyProxyTest",
         ":TensorflowTest",
         ":WorkerdTest",
     ],

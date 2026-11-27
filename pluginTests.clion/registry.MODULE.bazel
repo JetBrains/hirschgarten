@@ -5,8 +5,13 @@ registry.github(
     sha256 = "b7a45ce5978b611d9cbc46045bf67581567e0aea1c72a32297568a9213b9df11",
 )
 registry.github(
+    commit = "d7a0dcc0dad20f087bd6d7675dbb2b6aaf76cf5b",
+    repo = "envoyproxy/envoy",
+    sha256 = "b3403cdabd906a53a8ea22258cdd482e2fc5af2f9ce6e5de510bb3787fbad3e5",
+)
+registry.github(
     commit = "fb2cccfdd55c60fa504aeb4a99f203e57ca04fda",
     repo = "tensorflow/tensorflow",
     sha256 = "4fa20b434bdd7f6d21bc1cac424f56b74e8074560c75374966bd818657d35ba8",
 )
-use_repo(registry, "cc_test_project_cloudflare_workerd", "cc_test_project_tensorflow_tensorflow")
+use_repo(registry, "cc_test_project_cloudflare_workerd", "cc_test_project_envoyproxy_envoy", "cc_test_project_tensorflow_tensorflow")
