@@ -1,5 +1,4 @@
 load("@rules_jvm//:jvm.bzl", "jps_test", "jvm_library", "resourcegroup")
-load("@rules_java//java:java_library.bzl", "java_library")
 
 # Hand-maintained. It mirrors pluginTests/BUILD.bazel, but it keeps only the dependencies that survive (resolvable in
 # open-source checkout). Everything from @community//, @lib// and //platform/ comes from the SDK zip via commons.bzl.
@@ -24,13 +23,6 @@ resourcegroup(
     strip_prefix = "testData",
 )
 
-java_library(
-    name = "pluginTests_compat_resources",
-    testonly = True,
-    resource_strip_prefix = "pluginTests/compat/hirschgarten/resources",
-    resources = glob(["compat/hirschgarten/resources/**/*"]),
-)
-
 jvm_library(
     name = "pluginTests_test_lib",
     testonly = True,
@@ -39,12 +31,6 @@ jvm_library(
             "test/**/*.kt",
             "test/**/*.java",
             "test/**/*.form",
-            "testFixtures/**/*.kt",
-            "testFixtures/**/*.java",
-            "testFixtures/**/*.form",
-            "compat/hirschgarten/**/*.kt",
-            "compat/hirschgarten/**/*.java",
-            "compat/hirschgarten/**/*.form",
         ],
 
         allow_empty = True,
@@ -56,9 +42,6 @@ jvm_library(
         ["resources/**/*"],
     ),
     visibility = ["//visibility:public"],
-    runtime_deps = [
-        ":pluginTests_compat_resources",
-    ],
     deps = [
         # do not sort,
         "//intellij.bazel.bazelisk:bazelisk",

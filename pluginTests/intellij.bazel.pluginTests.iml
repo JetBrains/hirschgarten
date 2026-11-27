@@ -7,7 +7,6 @@
       <sourceFolder url="file://$MODULE_DIR$/resources" type="java-test-resource" />
       <sourceFolder url="file://$MODULE_DIR$/testData" type="java-test-resource" />
       <sourceFolder url="file://$MODULE_DIR$/test" isTestSource="true" />
-      <sourceFolder url="file://$MODULE_DIR$/testFixtures" isTestSource="true" />
     </content>
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
@@ -178,6 +177,7 @@
     <orderEntry type="module" module-name="intellij.kotlin.codeInsight.api" scope="TEST" />
     <orderEntry type="module" module-name="intellij.kotlin.plugin.community.main" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.bazel" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.bazel.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.bazel.bazelisk" scope="TEST" />
     <orderEntry type="module" module-name="intellij.bazel.bytecodeViewer" scope="TEST" />
     <orderEntry type="module" module-name="intellij.bazel.commons" scope="TEST" />
@@ -232,7 +232,6 @@
     <orderEntry type="module" module-name="intellij.platform.eel" scope="TEST" />
     <orderEntry type="module" module-name="intellij.java.impl.inspections" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.scratch.plugin" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.bazel.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.jetcheck" scope="TEST" />
   </component>
 </module>

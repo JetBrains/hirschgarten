@@ -51,7 +51,7 @@ import kotlin.io.path.writeText
 private val LOG = fileLogger()
 
 /** Swaps in a [TestConsoleService] so a sync writes to the test log. Restored when [disposable] disposes. */
-internal fun installTestConsoleService(project: Project, disposable: Disposable) {
+fun installTestConsoleService(project: Project, disposable: Disposable) {
   LOG.info("Installing the test console service for ${project.name}")
   project.replaceService(
     ConsoleService::class.java,
@@ -66,7 +66,7 @@ internal fun installTestConsoleService(project: Project, disposable: Disposable)
  * Bazel reads `~/.bazelrc` after the workspace `.bazelrc`, so a host setting can replace a test setting. Bazel accepts
  * `--nohome_rc` and `--nosystem_rc` only on the command line, not in an rc file.
  */
-internal fun installHostRcIsolation(disposable: Disposable) {
+fun installHostRcIsolation(disposable: Disposable) {
   val launcherProvider = BazelProcessLauncherProvider.getInstance()
   val isolatingProvider = object : BazelProcessLauncherProvider {
     override fun createBazelProcessLauncher(workspaceRoot: Path, parentEnvironment: Map<String, String>): BazelProcessLauncher {
@@ -89,7 +89,7 @@ internal fun installHostRcIsolation(disposable: Disposable) {
 /**
  * Sets the IDE proxy configuration and turns the Bazel proxy forwarding on or off.
  */
-internal fun installIdeProxyConfiguration(
+fun installIdeProxyConfiguration(
   disposable: Disposable,
   protocol: ProxyConfiguration.ProxyProtocol = ProxyConfiguration.ProxyProtocol.HTTP,
   host: String = "proxy.bazel.test",

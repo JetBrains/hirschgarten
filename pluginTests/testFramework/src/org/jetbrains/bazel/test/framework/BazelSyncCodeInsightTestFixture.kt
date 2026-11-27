@@ -4,7 +4,6 @@ import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
-import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.common.runAllSuspend
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
@@ -123,7 +122,7 @@ fun bazelProjectFixture(
   }.init()
   configure(project)
   runBazelSync(project, ProjectSyncScope.Full(build = buildProject, phased = false))
-  awaitPythonInterpreters(project)
+  BazelTestSyncListener.syncFinished(project)
 
   LOG.info("The Bazel project fixture for $projectPath is ready")
   initialized(project) {}
@@ -171,11 +170,6 @@ private suspend fun BazelSyncCodeInsightTestFixture.syncBazelTestProject(
   performBazelSync(buildProject)
 }
 
-/** Waits until the snapshot holds the interpreters of the synced Python modules. Python code insight reads it. */
-private suspend fun awaitPythonInterpreters(project: Project) {
-  EvoPyProjectModel.getInstance(project).awaitCurrentInterpreters()
-}
-
 class BazelSyncCodeInsightTestFixtureImpl(
   projectFixture: IdeaProjectTestFixture,
   tempDirTestFixture: TempDirTestFixture,
@@ -209,7 +203,7 @@ class BazelSyncCodeInsightTestFixtureImpl(
 
   override suspend fun performBazelSync(scope: ProjectSyncScope) {
     runBazelSync(project, scope)
-    awaitPythonInterpreters(project)
+    BazelTestSyncListener.syncFinished(project)
   }
 
   override fun tearDown() {

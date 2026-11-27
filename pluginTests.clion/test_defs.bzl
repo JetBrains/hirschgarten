@@ -10,7 +10,7 @@ _RUNTIME_ONLY_PACKAGES = ["//CIDR/clion-radler", "//rider/"]
 # Keep this list in sync with the `TEST` dependencies of `intellij.bazel.pluginTests.clion.iml`.
 CC_TEST_DEPS = [
     # do not sort
-    "//plugins/bazel/pluginTests:pluginTests_test_lib",
+    "//plugins/bazel/pluginTests/testFramework",
     "@lib//:kotlin-stdlib",
     "//CIDR/nativeDebug/plugin",
     "//CIDR/clion",
@@ -66,7 +66,6 @@ CC_TEST_DEPS = [
     "//CIDR/clion-test-catch/core",
     "@community//platform/scratch/plugin",
     "//CIDR/cidr-lang-base",
-    "//plugins/bazel/pluginTests/testFramework",
     "@community//platform/bazel-runfiles",
 ]
 
@@ -87,6 +86,28 @@ CC_TEST_RUNTIME_DEPS = [
     "//CIDR/clion-test-google",
     "//CIDR/clion-test-catch/nova",
     "//CIDR/clion-test-catch",
+    "//plugins/bazel/intellij.bazel.plugin:plugin",
+    "//ultimate/ultimate-resources:idea-ultimate-customization",
+    "//ultimate/platform-ultimate:commercial",
+    "@community//plugins/kotlin:kotlin-plugin-community-main",
+    "//plugins/ultimate-plugin",
+    "//plugins/uml/impl",
+    "@community//platform/main/intellij.platform.monolith.main:monolith-main",
+    "@community//platform/testRunner/plugin",
+    "@community//platform/vcs/plugin",
+    "@community//platform/structure-view-impl/plugin",
+    "@community//platform/execution.serviceView/plugin",
+    "@community//platform/navbar/plugin",
+    "@community//platform/structuralsearch/plugin",
+    "@community//platform/todo/plugin",
+    "@community//xml/plugin",
+    "@community//plugins/properties/plugin",
+    "@community//idea/customization/plugin",
+    "@community//aether-dependency-resolver/plugin",
+    "//plugins/bazel/java/intellij.bazel.java.core:bazel-java-core",
+    "//plugins/bazel/java/intellij.bazel.java.sync:bazel-java-sync",
+    "//plugins/bazel/kotlin/intellij.bazel.kotlin.common:bazel-kotlin-common",
+    "//plugins/bazel/kotlin/intellij.bazel.kotlin.sync:bazel-kotlin-sync",
 ]
 
 def _check_compile_deps(owner, deps):

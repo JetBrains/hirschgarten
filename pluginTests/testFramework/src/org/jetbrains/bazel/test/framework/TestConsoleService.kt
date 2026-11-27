@@ -47,7 +47,7 @@ fun assertLastSyncSucceeded(project: Project, allowWarnings: Boolean = true, exp
   throw AssertionError("The last sync $reason. Sync diagnostics:\n${reportedDiagnostics.joinToString("\n")}", outcome?.failureCause)
 }
 
-internal class TestConsoleService(project: Project) : ConsoleService, Disposable {
+class TestConsoleService(project: Project) : ConsoleService, Disposable {
   override val buildConsole: TaskConsole
   override val syncConsole: TaskConsole
 

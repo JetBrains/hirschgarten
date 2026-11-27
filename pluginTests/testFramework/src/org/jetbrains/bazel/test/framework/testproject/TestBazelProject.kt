@@ -160,7 +160,7 @@ fun TestBazelProject.uninstall() {
   Disposer.dispose(lifetime)
 }
 
-internal fun TestBazelProject.installIdeProxyConfiguration(
+fun TestBazelProject.installIdeProxyConfiguration(
   protocol: ProxyConfiguration.ProxyProtocol = ProxyConfiguration.ProxyProtocol.HTTP,
   host: String = "proxy.bazel.test",
   port: Int = 3128,
@@ -176,7 +176,7 @@ fun TestBazelProject.useProjectView(projectViewFile: Path) {
   initializeBazelProjectViaProjectView(project, projectViewFile)
 }
 
-internal fun Project.publishSnapshotAndAwait(snapshot: WorkspaceSnapshot) {
+fun Project.publishSnapshotAndAwait(snapshot: WorkspaceSnapshot) {
   val project = this
   timeoutRunBlocking {
     project.serviceAsync<WorkspaceSnapshotService>().update { snapshot to Unit }

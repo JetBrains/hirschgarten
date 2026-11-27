@@ -36,7 +36,7 @@ private val LOG = fileLogger()
  * the output base until a garbage collection. The cleanup then runs the collector between its attempts, and it keeps
  * the files that stay open.
  */
-internal fun bazelOutputBaseFixture() = testFixture {
+fun bazelOutputBaseFixture() = testFixture {
   val outputBase = withContext(Dispatchers.IO) { createOutputBase() }
   initialized(outputBase) {
     withContext(Dispatchers.IO) {

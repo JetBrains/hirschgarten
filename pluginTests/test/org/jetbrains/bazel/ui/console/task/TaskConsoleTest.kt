@@ -11,18 +11,13 @@ import com.intellij.build.events.impl.ProgressBuildEventImpl
 import com.intellij.build.events.impl.StartBuildEventImpl
 import com.intellij.build.events.impl.SuccessResultImpl
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.actionSystem.ActionUpdateThread
-import com.intellij.openapi.actionSystem.AnAction
-import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import io.kotest.matchers.maps.shouldContainExactly
-import org.jetbrains.bazel.action.SuspendableAction
 import org.jetbrains.bazel.test.framework.BazelTestApplication
-import org.jetbrains.bazel.ui.console.BaseTaskConsole
 import org.jetbrains.bsp.protocol.TaskGroupId
 import org.jetbrains.bsp.protocol.TaskId
 import org.junit.jupiter.api.Test
@@ -102,20 +97,6 @@ private class MockProgressEventListener(parent: Disposable) : BuildProgressListe
     }
 
   override fun dispose() {}
-}
-
-class TestTaskConsole(
-  taskView: BuildProgressListener,
-  basePath: String,
-  project: Project,
-  usePty: Boolean = false
-) : BaseTaskConsole(taskView, basePath, project, usePty) {
-  override fun calculateRedoAction(redoAction: (suspend () -> Unit)?): AnAction =
-    object : SuspendableAction({ "test" }) {
-      override suspend fun actionPerformed(project: Project, e: AnActionEvent) {}
-
-      override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
-    }
 }
 
 @BazelTestApplication
