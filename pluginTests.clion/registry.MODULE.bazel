@@ -4,4 +4,9 @@ registry.github(
     repo = "cloudflare/workerd",
     sha256 = "b7a45ce5978b611d9cbc46045bf67581567e0aea1c72a32297568a9213b9df11",
 )
-use_repo(registry, "cc_test_project_cloudflare_workerd")
+registry.github(
+    commit = "fb2cccfdd55c60fa504aeb4a99f203e57ca04fda",
+    repo = "tensorflow/tensorflow",
+    sha256 = "4fa20b434bdd7f6d21bc1cac424f56b74e8074560c75374966bd818657d35ba8",
+)
+use_repo(registry, "cc_test_project_cloudflare_workerd", "cc_test_project_tensorflow_tensorflow")
