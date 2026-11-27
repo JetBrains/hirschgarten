@@ -4,6 +4,7 @@ import com.intellij.openapi.ui.playback.PlaybackContext
 import com.intellij.openapi.ui.playback.commands.PlaybackCommandCoroutineAdapter
 import org.jetbrains.bazel.commons.RuleType
 import org.jetbrains.bazel.label.Label
+import org.jetbrains.bazel.label.ResolvedLabel
 import org.jetbrains.bazel.target.getTargetInfo
 import org.jetbrains.bazel.target.targetStorage
 
@@ -11,12 +12,13 @@ internal class CheckNonModuleTargetsCommand(text: String, line: Int) : PlaybackC
   override suspend fun doExecute(context: PlaybackContext) {
     val project = context.project
     val targetUtils = project.targetStorage
-    val loadedTargets = targetUtils.allTargets()
+    val loadedTargets = targetUtils.allTargets().filterNot { (it as? ResolvedLabel)?.repoName == "bazel_tools" }
     val expectedTargets = setOf(
       Label.parse("//:bin"),
       Label.parse("//:test"),
       Label.parse("//:lib"),
       Label.parse("//first_level_dep:lib"),
+      Label.parse("@//second_level_dep:lib")
     )
     check(loadedTargets.toSet() == expectedTargets) {
       "Expected targets: ${expectedTargets}, actual: ${loadedTargets.toSet()}"

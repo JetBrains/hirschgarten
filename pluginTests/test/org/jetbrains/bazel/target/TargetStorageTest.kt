@@ -50,25 +50,6 @@ class TargetStorageTest {
   }
 
   @Test
-  fun `target infos expose the depth-filtered import set only`(): Unit = runBlocking {
-    val bin = javaBinary("//app:bin") {
-      deps("//lib:lib")
-      tags(BuildTargetTag.MANUAL)
-    }
-    val lib = javaLibrary("//lib:lib") { deps("//deep:deep") }
-    val deep = javaLibrary("//deep:deep")
-    testBazel.sync {
-      targets(bin, lib, deep)
-      roots(bin)
-      importDepth(1)
-    }
-
-    val infos = project.targetStorage.allTargetInfos().associateBy { it.id }
-    infos.keys shouldBe setOf(bin.key.label, lib.key.label)
-    infos.getValue(bin.key.label) shouldBe bin.info
-  }
-
-  @Test
   fun `getTargetDataForLabel loads language data before and after persist`(): Unit = runBlocking {
     val jvmData = JvmBuildTarget(javacOpts = StringsCollection.of(listOf("-parameters")), mainClass = "com.example.Main")
     val lib = javaLibrary("//lib:lib") {
@@ -120,13 +101,12 @@ class TargetStorageTest {
     testBazel.sync {
       targets(bin, lib, deep)
       roots(bin)
-      importDepth(1)
     }
     val file = testBazel.workspaceRoot.resolve("src/Extra.java")
 
     val targetUtils = project.targetStorage
     targetUtils.addFileToTargetIdEntry(file, listOf(bin.key.label, deep.key.label))
-    targetUtils.getTargetsForPath(file) shouldBe listOf(bin.key.label)
+    targetUtils.getTargetsForPath(file) shouldBe listOf(bin.key.label, deep.key.label)
 
     targetUtils.removeFileToTargetIdEntry(file)
     targetUtils.getTargetsForPath(file) shouldBe emptyList()
