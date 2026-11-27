@@ -77,11 +77,19 @@ clion_plugin_test(
     target_compatible_with = ["@platforms//os:linux"],
 )
 
+clion_plugin_test(
+    name = "TensorflowTest",
+    srcs = ["tests/TensorflowTest.kt"],
+    data = ["@cc_test_project_tensorflow_tensorflow//:archive"],
+    tags = ["manual"],
+)
+
 # all projcet test targets of this, slower and only supposed to run manually atm
 test_suite(
     name = "pluginTests.clion_project_test",
     tags = ["manual"],
     tests = [
+        ":TensorflowTest",
         ":WorkerdTest",
     ],
 )
