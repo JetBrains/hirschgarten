@@ -9,6 +9,7 @@ internal class ProjectViewBuilder {
   private val syncFlags: MutableList<String> = mutableListOf()
 
   private var deriveTargetsFromDirectories = true
+  private var dropNoIde = false
 
   fun addDirectories(vararg directories: String): ProjectViewBuilder {
     this.directories.addAll(directories)
@@ -32,6 +33,12 @@ internal class ProjectViewBuilder {
 
   fun deriveTargetsFromDirectories(derive: Boolean): ProjectViewBuilder {
     this.deriveTargetsFromDirectories = derive
+    return this
+  }
+
+  /** When [drop] is true, the sync drops the targets with the `no-ide` tag. */
+  fun dropNoIde(drop: Boolean): ProjectViewBuilder {
+    this.dropNoIde = drop
     return this
   }
 
@@ -59,6 +66,10 @@ internal class ProjectViewBuilder {
     }
 
     builder.appendLine("derive_targets_from_directories: %b".format(deriveTargetsFromDirectories))
+
+    if (dropNoIde) {
+      builder.appendLine("drop_no_ide: true")
+    }
 
     return builder.toString()
   }
