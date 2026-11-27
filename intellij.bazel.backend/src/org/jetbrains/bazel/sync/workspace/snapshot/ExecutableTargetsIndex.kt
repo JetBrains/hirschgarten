@@ -25,26 +25,12 @@ class InMemoryExecutableTargetsIndex internal constructor(
 
 @ApiStatus.Internal
 object ExecutableTargetsIndexBuilder {
-  fun build(
-    targetGraph: WorkspaceTargetGraph,
-    importDepth: Int,
-    targets: Collection<BuildTarget>,
-  ): ExecutableTargetsIndex = InMemoryExecutableTargetsIndex(buildExecutableTargetsIndex(targetGraph, importDepth, targets))
+  fun build(targets: Collection<BuildTarget>): ExecutableTargetsIndex =
+    InMemoryExecutableTargetsIndex(buildExecutableTargetsIndex(targets))
 
-  internal fun buildExecutableTargetsIndex(
-    targetGraph: WorkspaceTargetGraph,
-    importDepth: Int,
-    targets: Collection<BuildTarget>,
-  ): Map<Label, List<Label>> {
-    val byKey = HashMap<WorkspaceTargetKey, BuildTarget>(targets.size)
-    for (target in targets) {
-      byKey[target.key] = target
-    }
-    val imported = targetGraph.findAllTargetsAtDepth(maxDepth = importDepth, useRelaxedDependencyExpansion = true)
-      .mapNotNull { byKey[it] }
-      .toList()
-    val labelToTarget = imported.associateByTo(HashMap(imported.size)) { it.id }
-    return ExecutableTargetsComputer.calculateExecutableTargets(targets = imported, labelToTargetInfo = labelToTarget)
+  internal fun buildExecutableTargetsIndex(targets: Collection<BuildTarget>): Map<Label, List<Label>> {
+    val labelToTarget = targets.associateByTo(HashMap(targets.size)) { it.id }
+    return ExecutableTargetsComputer.calculateExecutableTargets(targets = targets, labelToTargetInfo = labelToTarget)
       .mapKeys { (k, _) -> k as Label }
   }
 }

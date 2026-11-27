@@ -38,39 +38,26 @@ private data object EmptyBuildTargetData : BuildTargetData
 
 @ApiStatus.Internal
 class CachedSnapshotView(val snapshot: WorkspaceSnapshot) {
-  val importKeys: Set<WorkspaceTargetKey>
   val label2Key: Map<Label, WorkspaceTargetKey>
   val outputLocationResolver: OutputLocationResolver
 
   init {
-    val config = snapshot.syncConfigs.filterIsInstance<CommonWorkspaceSyncConfig>().firstOrNull()
-    if (config == null) {
-      importKeys = emptySet()
-      label2Key = emptyMap()
-    }
-    else {
-      // keep previous behavior, only targets at specific depth (from root targets) are imported
-      importKeys = snapshot.targetGraph
-        .findAllTargetsAtDepth(maxDepth = config.importDepth, useRelaxedDependencyExpansion = true)
-        .toHashSet()
-
-      // precompute label -> key map for compatibility purposes
-      val label2Key = HashMap<Label, WorkspaceTargetKey>(importKeys.size)
-      for (key in importKeys) {
-        // TODO: keep this heuristic until UX features are aware of full target key
-        val keyIsPlain = key.aspectIds == WorkspaceAspectIds.EMPTY
-        if (label2Key[key.label] == null || keyIsPlain) {
-          label2Key[key.label] = key
-        }
+    val allTargetInfos = snapshot.targets.allTargetInfos().toList()
+    // precompute label -> key map for compatibility purposes
+    val label2Key = HashMap<Label, WorkspaceTargetKey>(allTargetInfos.size)
+    for (targetInfo in allTargetInfos) {
+      // TODO: keep this heuristic until UX features are aware of full target key
+      val keyIsPlain = targetInfo.key.aspectIds == WorkspaceAspectIds.EMPTY
+      if (label2Key[targetInfo.label] == null || keyIsPlain) {
+        label2Key[targetInfo.label] = targetInfo.key
       }
-      this.label2Key = label2Key
     }
+    this.label2Key = label2Key
     outputLocationResolver = DefaultOutputLocationResolver.createExecrootResolving(snapshot.bazelInfo)
   }
 
   private val target2Info: Map<WorkspaceTargetKey, BuildTargetInfo> =
     snapshot.targets.allTargetInfos()
-      .filter { it.key in importKeys }
       .associateBy { it.key }
 
   val infos: List<BuildTargetInfo> = target2Info.values.toList()
@@ -93,7 +80,6 @@ class CachedSnapshotView(val snapshot: WorkspaceSnapshot) {
 
   fun targetsForPath(path: Path): List<Label> =
     snapshot.fileToTarget.getTargetsByFile(path)
-      .filter { it in importKeys }
       .map { it.label }
       .distinct()
 

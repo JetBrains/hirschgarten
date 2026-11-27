@@ -41,11 +41,7 @@ object WorkspaceSnapshotBuilder {
       configurations = resolved.configurations,
       targetGraph = targetGraph,
       fileToTarget = File2TargetMapBuilder(bazelInfo, repoMapping).build(targets = targets.values),
-      executableTargets = ExecutableTargetsIndexBuilder.build(
-        targetGraph = targetGraph,
-        importDepth = commonSyncConfig.importDepth,
-        targets = targets.values,
-      ),
+      executableTargets = ExecutableTargetsIndexBuilder.build(targets = targets.values),
       syncConfigs = listOf(commonSyncConfig) + LanguagePlugin.EP_NAME.extensionList
         .flatMap { it.createSyncConfigs(project, projectView) },
       repoMapping = repoMapping,
@@ -114,11 +110,7 @@ object WorkspaceSnapshotBuilder {
       configurations = configurations,
       targetGraph = targetGraph,
       fileToTarget = File2TargetMapBuilder(bazelInfo, repoMapping).build(targets = targets.values),
-      executableTargets = ExecutableTargetsIndexBuilder.build(
-        targetGraph = targetGraph,
-        importDepth = commonSyncConfig.importDepth,
-        targets = targets.values,
-      ),
+      executableTargets = ExecutableTargetsIndexBuilder.build(targets = targets.values),
       syncConfigs = listOf(commonSyncConfig) + LanguagePlugin.EP_NAME.extensionList
         .flatMap { it.createSyncConfigs(project, projectView) },
       repoMapping = repoMapping,

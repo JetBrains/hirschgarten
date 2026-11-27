@@ -19,6 +19,11 @@ import org.jetbrains.bsp.protocol.TaskId
 import java.nio.file.Path
 import kotlin.io.path.Path
 
+/**
+ * Bazel internal repository name, bazel describe it as `local_repository` but we have to treat is as external.
+ */
+private const val BAZEL_TOOLS_REPO_NAME = "bazel_tools"
+
 internal val rootRulesToNeededTransitiveRules = mapOf(
   "rules_kotlin" to listOf("rules_java"),
   "rules_scala" to listOf("rules_java"),
@@ -54,17 +59,16 @@ internal suspend fun calculateRepoNameMappingOnly(
   ) = repositoryNames.all { mapping.containsKey(it) }
 
   val bcrNameOfReposWithTransitiveNeeds = rootRulesToNeededTransitiveRules.filter {
-      !coveredByMap(it.value, moduleApparentNameToCanonicalName)
-    }
-   .keys
+    !coveredByMap(it.value, moduleApparentNameToCanonicalName)
+  }
+    .keys
 
-  val reposToAskTransitively = moduleApparentNameToCanonicalName.values.filter {
-    canonicalName ->
+  val reposToAskTransitively = moduleApparentNameToCanonicalName.values.filter { canonicalName ->
     bcrNameOfReposWithTransitiveNeeds.any { canonicalName.contains(it) }
   }
 
   val moduleApparentNameToCanonicalNameForNeededTransitiveRules =
-      reposToAskTransitively
+    reposToAskTransitively
       .let {
         moduleResolver.getRepoMappings(it)
       }.values
@@ -189,13 +193,16 @@ internal suspend fun extendRepoMapping(
         server.showRepos(toQuery, taskId).result + needsPath.mapNotNull { name -> allKnownDefinition[name]?.let { name to it} }.toMap()
       val extraPaths = extraRepositoryDescriptions.map { (name, description) ->
         when (description) {
-          is ShowRepoResult.LocalRepository -> mapOf(description.name to Path(description.path))
+          is ShowRepoResult.LocalRepository
+            if description.name != BAZEL_TOOLS_REPO_NAME -> mapOf(description.name to Path(description.path))
+
           else -> mapOf()
         }
       }.reduceOrNull { acc, map -> acc + map }
         .orEmpty()
       val extraPathsResolved = extraPaths.mapValues { (_, path) -> server.bazelInfo.workspaceRoot.resolve(path) }
-      val extraNonLocalCanonicalRepoNames = extraRepositoryDescriptions.filter { it.value != null && it.value !is ShowRepoResult.LocalRepository }.mapNotNull { it.value?.name }
+      val extraNonLocalCanonicalRepoNames = extraRepositoryDescriptions.values.filterNotNull()
+        .map { it.name }.filter { it !in extraPaths }
       // `bazel mod show_repo` does not describe every repository, for example `@@bazel_tools`.
       // add such a repository as non-local, so that the next sync does not ask Bazel again.
       val undescribedCanonicalRepoNames = needsPath.map { it.removePrefix("@@") }.filter { it !in extraPaths }
