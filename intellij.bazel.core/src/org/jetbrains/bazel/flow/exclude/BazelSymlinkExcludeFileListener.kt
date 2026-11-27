@@ -3,6 +3,7 @@ package org.jetbrains.bazel.flow.exclude
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.util.io.toNioPathOrNull
+import com.intellij.openapi.vfs.AfterEventShouldBeFiredBeforeOtherListeners
 import com.intellij.openapi.vfs.AsyncFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
@@ -27,8 +28,9 @@ class BazelSymlinkExcludeFileListener : AsyncFileListener {
         if (bazelSymlinks.isEmpty()) null else project to bazelSymlinks
       }
     if (project2Paths.isEmpty()) return null
-    return object : AsyncFileListener.ChangeApplier {
-      override fun beforeVfsChange() {
+    return object : AsyncFileListener.ChangeApplier, AfterEventShouldBeFiredBeforeOtherListeners {
+      // An entity excludes a new file only when the file is in the VFS, so the entities are written after the change.
+      override fun afterVfsChange() {
         for ((project, paths) in project2Paths) {
           val bazelSymlinkExcludeService = BazelSymlinkExcludeService.getInstance(project)
           bazelSymlinkExcludeService.addBazelSymlinksToExclude(paths.toSet())

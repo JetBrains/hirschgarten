@@ -267,7 +267,6 @@
 
     <postStartupActivity implementation="org.jetbrains.bazel.startup.BazelStartupActivity"/>
     <postStartupActivity implementation="org.jetbrains.bazel.flow.exclude.BazelSymlinkExcludeStartupActivity"/>
-    <directoryIndexExcludePolicy implementation="org.jetbrains.bazel.flow.exclude.BazelDirectoryIndexExcludePolicy"/>
     <vcsRootErrorFilter implementation="org.jetbrains.bazel.flow.vcs.BazelVcsRootErrorFilter"/>
 
     <treeStructureProvider implementation="org.jetbrains.bazel.ui.projectTree.BazelTreeStructureProvider"/>

@@ -76,6 +76,26 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
     )
     addMetadata(typeMetadata)
     typeMetadata = FinalClassMetadata.ObjectMetadata(
+      fqName = "org.jetbrains.bazel.workspacemodel.entities.BazelSymlinkExcludeEntitySource",
+      properties = listOf(
+        OwnPropertyMetadata(
+          isComputable = false,
+          isKey = false,
+          isOpen = false,
+          name = "virtualFileUrl",
+          valueType = ValueTypeMetadata.SimpleType.CustomType(
+            isNullable = true,
+            typeMetadata = FinalClassMetadata.KnownClass(
+              fqName = "com.intellij.platform.workspace.storage.url.VirtualFileUrl",
+            ),
+          ),
+          withDefault = false,
+        ),
+      ),
+      supertypes = listOf("com.intellij.platform.workspace.storage.EntitySource"),
+    )
+    addMetadata(typeMetadata)
+    typeMetadata = FinalClassMetadata.ObjectMetadata(
       fqName = "org.jetbrains.bazel.workspacemodel.entities.BazelProjectEntitySource",
       properties = listOf(
         OwnPropertyMetadata(
@@ -893,6 +913,42 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
     )
     addMetadata(typeMetadata)
     typeMetadata = EntityMetadata(
+      fqName = "org.jetbrains.bazel.workspacemodel.entities.BazelSymlinkExcludeEntity",
+      entityDataFqName = "org.jetbrains.bazel.workspacemodel.entities.impl.BazelSymlinkExcludeEntityData",
+      supertypes = listOf("com.intellij.platform.workspace.storage.WorkspaceEntity"),
+      properties = listOf(
+        OwnPropertyMetadata(
+          isComputable = false,
+          isKey = false,
+          isOpen = false,
+          name = "entitySource",
+          valueType = ValueTypeMetadata.SimpleType.CustomType(
+            isNullable = false,
+            typeMetadata = FinalClassMetadata.KnownClass(
+              fqName = "com.intellij.platform.workspace.storage.EntitySource",
+            ),
+          ),
+          withDefault = false,
+        ),
+        OwnPropertyMetadata(
+          isComputable = false,
+          isKey = false,
+          isOpen = false,
+          name = "symlink",
+          valueType = ValueTypeMetadata.SimpleType.CustomType(
+            isNullable = false,
+            typeMetadata = FinalClassMetadata.KnownClass(
+              fqName = "com.intellij.platform.workspace.storage.url.VirtualFileUrl",
+            ),
+          ),
+          withDefault = false,
+        ),
+      ),
+      extProperties = listOf(),
+      isAbstract = false,
+    )
+    addMetadata(typeMetadata)
+    typeMetadata = EntityMetadata(
       fqName = "org.jetbrains.bazel.workspacemodel.entities.CompiledSourceCodeInsideJarExcludeEntity",
       entityDataFqName = "org.jetbrains.bazel.workspacemodel.entities.impl.CompiledSourceCodeInsideJarExcludeEntityData",
       supertypes = listOf(
@@ -1389,6 +1445,7 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
     addMetadataHash(typeFqn = "org.jetbrains.bazel.workspacemodel.entities.WorkspaceModelTargetLabelList", metadataHash = 1283568167)
     addMetadataHash(typeFqn = "org.jetbrains.bsp.protocol.StrictDependencyCheckedType", metadataHash = -2089160899)
     addMetadataHash(typeFqn = "org.jetbrains.bazel.workspacemodel.entities.BazelProjectDirectoriesEntity", metadataHash = -904551720)
+    addMetadataHash(typeFqn = "org.jetbrains.bazel.workspacemodel.entities.BazelSymlinkExcludeEntity", metadataHash = -1607425793)
     addMetadataHash(
       typeFqn = "org.jetbrains.bazel.workspacemodel.entities.CompiledSourceCodeInsideJarExcludeEntity",
       metadataHash = -844721890,
@@ -1412,11 +1469,12 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
       metadataHash = 824092854,
     )
     addMetadataHash(typeFqn = "org.jetbrains.bazel.workspacemodel.entities.ScalaAddendumEntity", metadataHash = 950673911)
-    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.EntitySource", metadataHash = 1674399842)
+    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.EntitySource", metadataHash = 612259410)
     addMetadataHash(typeFqn = "org.jetbrains.bazel.workspacemodel.entities.BazelDummyEntitySource", metadataHash = 1476524774)
     addMetadataHash(typeFqn = "org.jetbrains.bazel.workspacemodel.entities.BazelEntitySource", metadataHash = -2119790393)
     addMetadataHash(typeFqn = "org.jetbrains.bazel.workspacemodel.entities.BazelModuleEntitySource", metadataHash = 633678949)
     addMetadataHash(typeFqn = "org.jetbrains.bazel.workspacemodel.entities.BazelProjectEntitySource", metadataHash = -1409629483)
+    addMetadataHash(typeFqn = "org.jetbrains.bazel.workspacemodel.entities.BazelSymlinkExcludeEntitySource", metadataHash = -1215209564)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.SymbolicEntityId", metadataHash = 1804943590)
   }
 }

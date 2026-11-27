@@ -2,7 +2,9 @@ package org.jetbrains.bazel.flow.exclude
 
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.util.io.NioFiles
+import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.virtualFile
+import com.intellij.platform.workspace.storage.impl.url.toVirtualFileUrl
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.refreshVfs
 import kotlinx.coroutines.runBlocking
@@ -12,6 +14,8 @@ import org.jetbrains.bazel.test.framework.testproject.projectDirectories
 import org.jetbrains.bazel.test.framework.testproject.testBazelProjectFixture
 import org.jetbrains.bazel.test.framework.testproject.workspaceRoot
 import org.jetbrains.bazel.workspace.bazelProjectDirectoriesEntity
+import org.jetbrains.bazel.workspacemodel.entities.BazelSymlinkExcludeEntity
+import org.jetbrains.bazel.workspacemodel.entities.BazelSymlinkExcludeEntitySource
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertIterableEquals
 import org.junit.jupiter.api.Test
@@ -90,6 +94,23 @@ class BazelSymlinkExcludeServiceTest {
 
     // THEN
     assertEquals(setOf(binSymlink, outSymlink), bazelSymlinkExcludeService.getBazelSymlinksToExclude())
+  }
+
+  @Test
+  fun `should remove the entity of a symlink that a scan does not find`() = runBlocking {
+    // GIVEN the entity of a symlink that an earlier session found
+    val workspaceModel = WorkspaceModel.getInstance(testBazel.project)
+    val staleSymlink = testBazel.workspaceRoot.resolve("bazel-out").toVirtualFileUrl(workspaceModel.getVirtualFileUrlManager())
+    workspaceModel.update("Add the entity of a stale symlink") {
+      it.addEntity(BazelSymlinkExcludeEntity(staleSymlink, BazelSymlinkExcludeEntitySource))
+    }
+
+    // WHEN
+    BazelSymlinkExcludeService.getInstance(testBazel.project).scanForBazelSymlinksToExclude(testBazel.workspaceRoot)
+
+    // THEN
+    val entities = workspaceModel.currentSnapshot.entities(BazelSymlinkExcludeEntity::class.java).toList()
+    assertEquals(emptyList<BazelSymlinkExcludeEntity>(), entities)
   }
 
   @Test

@@ -13,7 +13,6 @@ import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresReadLockAbsence
 import com.intellij.util.concurrency.annotations.RequiresWriteLock
-import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexEx
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -27,6 +26,8 @@ import org.jetbrains.bazel.commons.symlinks.BazelConvenienceSymlinksScanner
 import org.jetbrains.bazel.performance.bspTracer
 import org.jetbrains.bazel.workspace.bazelProjectDirectoriesEntity
 import org.jetbrains.bazel.workspace.excludeSymlinksFromFileWatcher
+import org.jetbrains.bazel.workspacemodel.entities.BazelSymlinkExcludeEntity
+import org.jetbrains.bazel.workspacemodel.entities.BazelSymlinkExcludeEntitySource
 import org.jetbrains.bazel.workspacemodel.entities.modifyBazelProjectDirectoriesEntity
 import java.nio.file.Path
 import kotlin.time.Duration.Companion.seconds
@@ -67,6 +68,11 @@ class BazelSymlinkExcludeService(
         addBazelSymlinksToExclude(computedSymlinks)
       }
     }
+    else if (hasSymlinkExcludeEntities()) {
+      backgroundWriteAction {
+        syncSymlinkExcludeEntities()
+      }
+    }
 
     return computedSymlinks
   }
@@ -77,12 +83,28 @@ class BazelSymlinkExcludeService(
     logger.info("Excluding newly detected Bazel symlinks: $newSymlinks")
     excludeSymlinksFromFileWatcher(newSymlinks.toList())
     symlinksToExclude = symlinksToExclude + newSymlinks
-    // Make sure that IntelliJ's workspace machinery will pull the most recent
-    // list of excluded directories from BazelDirectoryIndexExcludePolicy immediately.
-    // Otherwise, LVCS can start iterating over Bazel's symlinks, effectively freezing the IDE.
-    WorkspaceFileIndexEx.getInstance(project).indexData.resetCustomContributors()
+    syncSymlinkExcludeEntities()
     symlinkUpdatesFlow.tryEmit(Unit)
   }
+
+  /** Makes the [BazelSymlinkExcludeEntity] set equal to [symlinksToExclude]. */
+  @RequiresWriteLock
+  private fun syncSymlinkExcludeEntities() {
+    val workspaceModel = WorkspaceModel.getInstance(project)
+    val urlManager = workspaceModel.getVirtualFileUrlManager()
+    val urls = symlinksToExclude.mapTo(HashSet()) { it.toVirtualFileUrl(urlManager) }
+    val entities = workspaceModel.currentSnapshot.entities(BazelSymlinkExcludeEntity::class.java).toList()
+    val staleEntities = entities.filter { it.symlink !in urls }
+    val newUrls = urls - entities.mapTo(HashSet()) { it.symlink }
+    if (staleEntities.isEmpty() && newUrls.isEmpty()) return
+    workspaceModel.updateProjectModel("Update the excluded Bazel symlinks") { storage ->
+      staleEntities.forEach { storage.removeEntity(it) }
+      newUrls.forEach { storage.addEntity(BazelSymlinkExcludeEntity(it, BazelSymlinkExcludeEntitySource)) }
+    }
+  }
+
+  private fun hasSymlinkExcludeEntities(): Boolean =
+    WorkspaceModel.getInstance(project).currentSnapshot.entities(BazelSymlinkExcludeEntity::class.java).any()
 
   @VisibleForTesting
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)

@@ -129,6 +129,9 @@
     <workspaceModel.fileIndexContributor
       implementation="org.jetbrains.bazel.workspace.BazelProjectDirectoriesWorkspaceFileIndexContributor"
     />
+    <workspaceModel.fileIndexContributor
+      implementation="org.jetbrains.bazel.workspace.BazelSymlinkExcludeWorkspaceFileIndexContributor"
+    />
     <projectService serviceInterface="org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotService"
                     serviceImplementation="org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotServiceImpl"/>
 

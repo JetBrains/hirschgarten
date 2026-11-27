@@ -1,17 +1,24 @@
 package org.jetbrains.bazel.flow.exclude
 
 import com.intellij.openapi.application.backgroundWriteAction
+import com.intellij.openapi.application.readAction
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.io.FileAttributes
 import com.intellij.openapi.util.io.IoTestUtil
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.newvfs.RefreshQueue
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
+import com.intellij.testFramework.refreshVfs
 import com.intellij.testFramework.utils.vfs.refreshAndGetVirtualDirectory
+import com.intellij.testFramework.utils.vfs.refreshAndGetVirtualFile
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.bazel.symlinks.createBazelConvenienceSymlink
 import org.jetbrains.bazel.test.framework.BazelTestApplication
+import org.jetbrains.bazel.test.framework.testproject.createConvenienceSymlink
 import org.jetbrains.bazel.test.framework.testproject.testBazelProjectFixture
 import org.jetbrains.bazel.test.framework.testproject.workspaceRoot
 import org.junit.jupiter.api.Assertions.assertIterableEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
@@ -38,6 +45,8 @@ class BazelSymlinkExcludeFileListenerTest {
 
     // THEN
     assertIterableEquals(listOf(convenientSymlink), bazelSymlinksToExclude)
+    val symlinkFile = convenientSymlink.refreshAndGetVirtualDirectory()
+    assertTrue(isExcluded(symlinkFile))
   }
 
   @Test
@@ -95,6 +104,27 @@ class BazelSymlinkExcludeFileListenerTest {
 
     // THEN
     assertIterableEquals(emptyList<Path>(), bazelSymlinksToExclude)
+  }
+
+  @Test
+  fun `should exclude a bazel symlink that is deleted and created again`() = runBlocking {
+    // GIVEN an excluded symlink with a file below it
+    val symlink = testBazel.createConvenienceSymlink("bazel-out")
+    Files.createFile(testBazel.workspaceRoot.resolve("execroot/bazel-out/a.txt"))
+    assertTrue(isExcluded(symlink.refreshAndGetVirtualDirectory()))
+
+    // WHEN the symlink is deleted and created again, as after `bazel clean` and a build
+    Files.delete(symlink)
+    testBazel.workspaceRoot.refreshVfs()
+    testBazel.createConvenienceSymlink("bazel-out")
+
+    // THEN the new symlink and the file below it are excluded
+    assertTrue(isExcluded(symlink.refreshAndGetVirtualDirectory()))
+    assertTrue(isExcluded(symlink.resolve("a.txt").refreshAndGetVirtualFile()))
+  }
+
+  private suspend fun isExcluded(file: VirtualFile): Boolean = readAction {
+    ProjectFileIndex.getInstance(testBazel.project).isExcluded(file)
   }
 
   private fun createFakeFileCreateEvent(realDirectory: Path, symlinkName: String): VFileCreateEvent {

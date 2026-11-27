@@ -19,7 +19,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Path
 
 @BazelTestApplication
-class BazelDirectoryIndexExcludePolicyTest {
+class BazelSymlinkExcludeEntityTest {
   private val testBazel by testBazelProjectFixture(
     openAfterCreation = false,
     beforeInstall = { root, _ -> root.createBazelConvenienceSymlink("bazel-out") },
