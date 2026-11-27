@@ -3,9 +3,7 @@ package org.jetbrains.bazel.clion
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.jetbrains.cidr.lang.CLanguageKind
-import com.jetbrains.cidr.lang.workspace.compiler.OCCompilerId
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.fail
 import org.jetbrains.bazel.assertions.assertNotNull
 import org.jetbrains.bazel.assertions.assertThat
 import org.jetbrains.bazel.assertions.assertVfsLoads
@@ -17,6 +15,7 @@ import org.jetbrains.bazel.assertions.mapXcodeInfo
 import org.jetbrains.bazel.clion.sync.CcToolchainBuildTarget
 import org.jetbrains.bazel.fixtures.CcTestApplication
 import org.jetbrains.bazel.fixtures.clionBazelProjectFixture
+import org.jetbrains.bazel.platformDefaultCompiler
 import org.jetbrains.bazel.test.framework.BazelVersionedTest
 import org.jetbrains.bazel.test.framework.BazelVersions
 import org.jetbrains.bazel.test.framework.annotation.EnabledOnBazel
@@ -110,14 +109,5 @@ abstract class CcLocalToolchainTest(override val bazelVersion: String) : BazelVe
     assertThat(compiler.environment).containsEntry("SDKROOT", xcodeInfo.sdkRoot)
 
     assertThat(compiler.cSwitches + compiler.cppSwitches).noneMatch { it.contains("__BAZEL_") }
-  }
-}
-
-private fun platformDefaultCompiler(): OCCompilerId {
-  return when {
-    SystemInfoRt.isLinux -> OCCompilerId.GCC
-    SystemInfoRt.isMac -> OCCompilerId.APPLE_CLANG
-    SystemInfoRt.isWindows -> OCCompilerId.MSVC
-    else -> fail("unsupported platform")
   }
 }
