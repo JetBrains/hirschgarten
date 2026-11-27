@@ -304,7 +304,6 @@ class PersistentWorkspaceSnapshotService(
     writer.saveTargets(targets = targetsToSave)
     writer.saveFileToTargetMap(map = hash2KeyIds)
     saveExecutableTargetIndex(
-      snapshot = snapshot,
       allTargets = allTargets,
       labelId2Label = labelId2Label,
       writer = writer,
@@ -318,19 +317,13 @@ class PersistentWorkspaceSnapshotService(
   }
 
   private fun saveExecutableTargetIndex(
-    snapshot: WorkspaceSnapshot,
     allTargets: List<BuildTarget>,
     labelId2Label: Int2ObjectBiMap<Label>,
     writer: SnapshotReader,
     lastLabelId: Int,
   ) {
     // executable index is derived data: recompute from the targets being stored, persist as keyIds
-    val importDepth = snapshot.syncConfigs.filterIsInstance<CommonWorkspaceSyncConfig>().firstOrNull()?.importDepth ?: -1
-    val hash2ExecutableKeys = ExecutableTargetsIndexBuilder.buildExecutableTargetsIndex(
-      targetGraph = snapshot.targetGraph,
-      importDepth = importDepth,
-      targets = allTargets,
-    )
+    val hash2ExecutableKeys = ExecutableTargetsIndexBuilder.buildExecutableTargetsIndex(targets = allTargets)
     val map = Int2ObjectOpenHashMap<IntArrayList>()
     var nextLabelId = lastLabelId
     for ((label, executables) in hash2ExecutableKeys) {

@@ -72,11 +72,7 @@ class TestSnapshotBuilder internal constructor() {
       configurations = emptyMap(),
       targetGraph = targetGraph,
       fileToTarget = File2TargetMapBuilder(bazelInfo, repoMapping).build(targetsByKey.values),
-      executableTargets = ExecutableTargetsIndexBuilder.build(
-        targetGraph = targetGraph,
-        importDepth = importDepth,
-        targets = targetsByKey.values,
-      ),
+      executableTargets = ExecutableTargetsIndexBuilder.build(targets = targetsByKey.values),
       syncConfigs = listOf(commonSyncConfig) + languageSyncConfigs,
       repoMapping = repoMapping,
       bazelInfo = bazelInfo,

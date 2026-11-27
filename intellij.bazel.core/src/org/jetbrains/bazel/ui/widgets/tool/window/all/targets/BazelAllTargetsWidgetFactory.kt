@@ -35,7 +35,6 @@ import org.jetbrains.bazel.target.isWorkspace
 import org.jetbrains.bazel.ui.widgets.tool.window.components.BazelTargetsPanel
 import org.jetbrains.bazel.ui.widgets.tool.window.components.BazelTargetsPanelModel
 import org.jetbrains.bazel.ui.widgets.tool.window.components.configureBazelToolWindowToolBar
-import org.jetbrains.bsp.protocol.id
 import java.awt.BorderLayout
 
 internal class BazelAllTargetsWidgetFactory :
@@ -151,7 +150,8 @@ private suspend fun updateVisibleTargets(
     if (model.searchQuery.isEmpty()) {
       searchRegex = null
       filteredTargets
-    } else {
+    }
+    else {
       val options =
         buildSet {
           if (!model.matchCase) add(RegexOption.IGNORE_CASE)
