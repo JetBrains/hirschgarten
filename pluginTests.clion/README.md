@@ -50,8 +50,10 @@ The generator does not write the targets of this module. `BUILD.bazel` skips its
 When you change a dependency, change it in `intellij.bazel.pluginTests.clion.iml` and in `test_defs.bzl`.
 
 - `tests/` holds the test files. Put a new test file there, and add it to the `srcs` of `pluginTests.clion_test` in `BUILD.bazel`. CI then runs it. A test that needs its own `data` (for example a real project) gets its own `manual` target, like `WorkerdTest`, and CI does not run it. Add a project test also to the `tests` of `pluginTests.clion_project_test`.
-- `framework/` holds the code that all the tests share. It compiles into the `pluginTests.clion_test_lib` library, the target of the JPS module. Each test target compiles its files into its own `<name>_classes` library.
+- `framework/` holds the code that all the tests share. It and `tests/` compile into the `pluginTests.clion_test_lib` library, the target of the JPS module.
 - `test_defs.bzl` holds the `clion_plugin_test` macro and the dependency lists of all the tests.
+
+Each test target runs in a dev build of IntelliJ IDEA Ultimate (`idea_dev_test`). A class name filter selects the tests of its `srcs`.
 - `extension.bzl` holds the `registry` module extension. It downloads the archives of real projects.
 - `registry.MODULE.bazel` declares these projects. The root `MODULE.bazel` includes it.
 

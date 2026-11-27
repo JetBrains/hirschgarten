@@ -6,11 +6,15 @@ load(":test_defs.bzl", "CC_TEST_DEPS", "CC_TEST_RUNTIME_DEPS", "clion_plugin_tes
 ### skip generation section `build intellij.bazel.pluginTests.clion`
 ### skip generation section `test intellij.bazel.pluginTests.clion`
 
-# The code that all the tests share. Each `clion_plugin_test` associates it. The name is the one that the generator derives.
+# The shared code and all the tests. The dev build loads the tests from the jar of this module. The name is the one
+# that the generator derives.
 jvm_library(
     name = "pluginTests.clion_test_lib",
     testonly = True,
-    srcs = glob(["framework/**/*.kt"]),
+    srcs = glob([
+        "framework/**/*.kt",
+        "tests/**/*.kt",
+    ]),
     module_name = "intellij.bazel.pluginTests.clion",
     resource_strip_prefix = "testResources",
     resources = glob(["testResources/**/*"]),
@@ -67,6 +71,7 @@ clion_plugin_test(
         "tests/TransitionTest.kt",
         "tests/VirtualIncludesTest.kt",
     ],
+    gutter = True,
 )
 
 clion_plugin_test(

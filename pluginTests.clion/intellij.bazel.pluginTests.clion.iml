@@ -71,34 +71,10 @@
     <orderEntry type="module" module-name="intellij.platform.core.ui" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.util.ui" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.editor.ui" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.json.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.yaml.plugin" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.clion.test.google.nova" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.clion.test.google" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.clion.test.google.core" scope="TEST" />
     <orderEntry type="module" module-name="intellij.clion.test.catch.nova" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.bazel.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.idea.ultimate.customization" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.platform.commercial" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.kotlin.plugin.community.main" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.ultimate.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.diagram.impl" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.platform.monolith.main" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.platform.testRunner.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.platform.vcs.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.platform.structureView.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.platform.execution.serviceView.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.platform.navbar.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.platform.structuralSearch.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.platform.todo.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.xml.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.properties.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.idea.customization.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.java.aetherDependencyResolver.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.bazel.java.core" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.bazel.java.sync" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.bazel.kotlin.common" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.bazel.kotlin.sync" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.clion.test.catch" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.clion.test.catch.core" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.scratch.plugin" scope="TEST" />

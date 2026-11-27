@@ -1,6 +1,25 @@
-load("@community//build:tests-options.bzl", "jps_test")
 load("@community//plugins/kotlin:kotlin_test_dependencies.bzl", "all_test_dep_targets")
-load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:intellij_dev_ultimate.bzl", "idea_dev_test")
+
+_TESTS_DIR = "tests/"
+
+_TEST_MODULE = "intellij.bazel.pluginTests.clion"
+
+_TEST_PACKAGE = "org.jetbrains.bazel.clion."
+
+# The plugins that the tests need and that IntelliJ IDEA Ultimate does not bundle.
+# Keep this list in sync with the `IntelliJ Ultimate Bazel CLion JUnit (dev mode)` runner of `intellij.yaml`.
+CC_TEST_ADDITIONAL_MODULES = [
+    "intellij.bazel.plugin",
+    "intellij.clion",
+    "intellij.clion.radler",
+    "intellij.nativeDebug.plugin",
+    "intellij.nativeProfiling.plugin",
+    "intellij.cmake",
+    "intellij.clion.meson",
+    "intellij.clion.test.catch",
+    "intellij.clion.test.google",
+]
 
 # The tests compile only against the CLion LanguageEngine test abstraction. These packages load Radler and the Rider
 # backend at runtime, through `CC_TEST_RUNTIME_DEPS`.
@@ -81,34 +100,10 @@ CC_TEST_RUNTIME_DEPS = [
     "//rider/model/generated",
     "//CIDR/clion-radler/testing",
     "//CIDR/clion-radler/core",
-    "@community//json/plugin",
-    "@community//plugins/yaml/plugin",
     "//CIDR/clion-test-google/nova",
     "//CIDR/clion-test-google",
     "//CIDR/clion-test-catch/nova",
     "//CIDR/clion-test-catch",
-    "//plugins/bazel/intellij.bazel.plugin:plugin",
-    "//ultimate/ultimate-resources:idea-ultimate-customization",
-    "//ultimate/platform-ultimate:commercial",
-    "@community//plugins/kotlin:kotlin-plugin-community-main",
-    "//plugins/ultimate-plugin",
-    "//plugins/uml/impl",
-    "@community//platform/main/intellij.platform.monolith.main:monolith-main",
-    "@community//platform/testRunner/plugin",
-    "@community//platform/vcs/plugin",
-    "@community//platform/structure-view-impl/plugin",
-    "@community//platform/execution.serviceView/plugin",
-    "@community//platform/navbar/plugin",
-    "@community//platform/structuralsearch/plugin",
-    "@community//platform/todo/plugin",
-    "@community//xml/plugin",
-    "@community//plugins/properties/plugin",
-    "@community//idea/customization/plugin",
-    "@community//aether-dependency-resolver/plugin",
-    "//plugins/bazel/java/intellij.bazel.java.core:bazel-java-core",
-    "//plugins/bazel/java/intellij.bazel.java.sync:bazel-java-sync",
-    "//plugins/bazel/kotlin/intellij.bazel.kotlin.common:bazel-kotlin-common",
-    "//plugins/bazel/kotlin/intellij.bazel.kotlin.sync:bazel-kotlin-sync",
 ]
 
 def _check_compile_deps(owner, deps):
@@ -118,38 +113,37 @@ def _check_compile_deps(owner, deps):
             if dep.startswith(package):
                 fail("%s must not compile against %s. Radler and Rider are runtime dependencies only." % (owner, dep))
 
-def clion_plugin_test(name, srcs, deps = [], data = [], env = {}, **kwargs):
-    """Declares a test target and its library for Kotlin files in `tests/`.
+def clion_plugin_test(name, srcs, data = [], env = {}, gutter = False, **kwargs):
+    """Declares a dev-build test target for Kotlin files in `tests/`.
 
-    The library `<name>_classes` compiles `srcs` against `CC_TEST_DEPS` and `:pluginTests.clion_test_lib`. It sees
-    the `internal` declarations of `:pluginTests.clion_test_lib`. All the tests of the target run in one JVM.
-    `:pluginTests.clion_test_lib` is the target of the JPS module, so it must stay the library of the shared code:
-    the project structure tests read the classes of each module from it.
+    The target runs the tests of `srcs` in a dev build of IntelliJ IDEA Ultimate, all of them in one JVM.
+    `:pluginTests.clion_test_lib` compiles all the files of `tests/`, because the dev build loads the tests from the
+    jar of the test module. A class name filter selects the classes of `srcs` and their nested classes.
 
     Args:
         name: The name of the test target.
         srcs: The Kotlin files in `tests/`, for example `tests/CcCoptsTest.kt`.
-        deps: The additional compile dependencies of the test.
         data: The additional runtime data of the test.
         env: The environment of the test.
+        gutter: Whether a run gutter in a file of `tests/` runs this target. Set it on one target only: the gutter
+            offers each target that has it, and the class name filter of another target drops the test.
     """
 
     _check_compile_deps("CC_TEST_DEPS", CC_TEST_DEPS)
-    _check_compile_deps("The test " + name, deps)
 
-    jvm_library(
-        name = name + "_classes",
-        testonly = True,
-        srcs = srcs,
-        associates = [":pluginTests.clion_test_lib"],
-        deps = CC_TEST_DEPS + deps,
-    )
+    classes = []
+    for src in srcs:
+        if not src.startswith(_TESTS_DIR) or not src.endswith(".kt"):
+            fail("%s: a test must be a Kotlin file in %s: %s" % (name, _TESTS_DIR, src))
+        classes.append(src.removeprefix(_TESTS_DIR).removesuffix(".kt"))
+    class_name_pattern = _TEST_PACKAGE.replace(".", "\\.") + "(" + "|".join(classes) + ")(\\W.*)?"
 
-    jps_test(
+    idea_dev_test(
         name = name,
+        test_module = _TEST_MODULE,
+        test_library = ":pluginTests.clion_test_lib" if gutter else None,
+        additional_modules = CC_TEST_ADDITIONAL_MODULES,
         data = all_test_dep_targets + data,
-        env = env,
-        env_inherit = ["RESHARPER_HOST_BIN"],
-        runtime_deps = [name + "_classes"],
+        env = {"JB_TEST_JUNIT5_FILTERS": "include-classname=" + class_name_pattern} | env,
         **kwargs
     )
