@@ -1,5 +1,6 @@
 package com.intellij.bazel.python.backend
 
+import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.python.pyproject.PyDependencyGroup
 import com.intellij.python.requirements.PyPackageVersion
@@ -18,7 +19,6 @@ import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.packaging.management.PythonPackageManagerProvider
 import com.jetbrains.python.packaging.management.PythonRepositoryManager
 import com.jetbrains.python.packaging.repository.PyPackageRepository
-import com.jetbrains.python.project.PyProject
 import org.jetbrains.bazel.config.isBazelProject
 import java.nio.file.Path
 
@@ -51,7 +51,7 @@ private class BazelPythonPackageManager(project: Project, interpreter: PythonInt
   override suspend fun installPackageCommand(
     installRequest: PythonPackageInstallRequest,
     options: List<String>,
-    pyProject: PyProject?,
+    module: Module?,
     dependencyGroup: PyDependencyGroup?,
   ): PyResult<Unit> = Result.Success(Unit)
 
