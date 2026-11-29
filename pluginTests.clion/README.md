@@ -13,7 +13,7 @@ https://dotnet.microsoft.com/en-us/download/dotnet/10.0
 
 ### Running CLion tests from the command line
 
-The `pluginTests.clion_test` target is a `test_suite` of all tests run in CI. To run the entire test suite:
+The `pluginTests.clion_test` target is the `test_suite` that CI runs. It holds `pluginTests.clion_ci_test`, which runs the tests of all files in one JVM. To run the entire test suite:
 ```bash
 bazel test //plugins/bazel/pluginTests.clion:pluginTests.clion_test --test_env=RESHARPER_HOST_BIN="$(pwd)/dotnet/Bin.RiderBackend"
 ```
@@ -39,9 +39,9 @@ The CLion tests run only with Bazel. The JPS module `intellij.bazel.pluginTests.
 The generator does not write the targets of this module. `BUILD.bazel` skips its `build` and `test` sections.
 When you change a dependency, change it in `intellij.bazel.pluginTests.clion.iml` and in `test_defs.bzl`.
 
-- `tests/` holds one Kotlin file for each test target. Put a new test file there, and add a `cc_test` call for it to `BUILD.bazel`.
+- `tests/` holds one Kotlin file for each test target. Put a new test file there, and add its name to `CLION_TESTS` in `BUILD.bazel`. CI then runs it in `pluginTests.clion_ci_test`. A test that needs its own `data`, `deps` or `env` cannot be in `CLION_TESTS` without a change of `clion_plugin_ci_test`. Until then, make it `manual` and add it to the manual tests in `BUILD.bazel`.
 - `framework/` holds the code that all the tests share. It compiles into the `pluginTests.clion_test_lib` library.
-- `test_defs.bzl` holds the `cc_test` macro and the dependency lists of all the tests.
+- `test_defs.bzl` holds the `clion_plugin_test` and `clion_plugin_ci_test` macros and the dependency lists of all the tests.
 - `extension.bzl` holds the `registry` module extension. It downloads the archives of real projects.
 - `registry.MODULE.bazel` declares these projects. The root `MODULE.bazel` includes it.
 
