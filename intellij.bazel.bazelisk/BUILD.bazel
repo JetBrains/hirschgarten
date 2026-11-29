@@ -1,10 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@community//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-
-### auto-generated section `dev intellij.bazel.bazelisk` start
-content_module_jar(module = ":bazelisk")
-### auto-generated section `dev intellij.bazel.bazelisk` end
 
 ### auto-generated section `build intellij.bazel.bazelisk` start
 jvm_library(
