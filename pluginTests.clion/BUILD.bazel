@@ -1,12 +1,12 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load(":test_defs.bzl", "CC_TEST_DEPS", "CC_TEST_RUNTIME_DEPS", "clion_plugin_test")
+load(":test_defs.bzl", "CC_TEST_DEPS", "CC_TEST_RUNTIME_DEPS", "check_all_tests_listed", "clion_plugin_ci_test", "clion_plugin_test")
 
 # The CLion tests run only with Bazel. See README.md. Iml file only exists for code insight.
 ### skip generation section `build intellij.bazel.pluginTests.clion`
 ### skip generation section `test intellij.bazel.pluginTests.clion`
 
-# The code that all the tests share. Each `cc_test` associates it. The name is the one that the generator derives.
+# The code that all the tests share. Each `clion_plugin_test` associates it. The name is the one that the generator derives.
 jvm_library(
     name = "pluginTests.clion_test_lib",
     testonly = True,
@@ -19,85 +19,51 @@ jvm_library(
     deps = CC_TEST_DEPS,
 )
 
-clion_plugin_test(test = "ArmToolchainTest.kt")
+# The test files that CI runs. Each file has its own test target for local runs, and CI runs them all in one JVM.
+CLION_TESTS = [
+    "ArmToolchainTest.kt",
+    "BazelCLionSmokeTest.kt",
+    "CatchTestSupportTest.kt",
+    "CcCompilerSettingsTest.kt",
+    "CcCoptsTest.kt",
+    "CcDebugInfoCheckTest.kt",
+    "CcDebugInfoDialogTest.kt",
+    "CcDebugInfoPromptTest.kt",
+    "CcDebugTargetInfoTest.kt",
+    "CcDebugTest.kt",
+    "CcEquivalenceClassesTest.kt",
+    "CcFileToTargetMapTest.kt",
+    "CcForcedRunHandlerTest.kt",
+    "CcHeaderLanguageTest.kt",
+    "CcHeaderOwnershipTest.kt",
+    "CcImportTest.kt",
+    "CcLocalToolchainTest.kt",
+    "CcGeneratedToolchainTest.kt",
+    "CcResyncTest.kt",
+    "CcNewFileTest.kt",
+    "CcResolveConfigurationDisplayNameProviderTest.kt",
+    "CcRunConfigurationProducerTest.kt",
+    "CcDebugSessionChooserTest.kt",
+    "CcTestExplorationTest.kt",
+    "CcTestTreeTest.kt",
+    "CcToolchainMapTest.kt",
+    "CcUnresolvedImportCheckerTest.kt",
+    "ClionBazelFixtureTimeoutTest.kt",
+    "ExecutionTest.kt",
+    "ForeignCCTest.kt",
+    "GeneratedSourcesTest.kt",
+    "GoogleTestSupportTest.kt",
+    "GutterTest.kt",
+    "HardlinkIncludeDirsTest.kt",
+    "LlvmToolchainTest.kt",
+    "MixedImportTest.kt",
+    "MSVCEnvironmentUtilTest.kt",
+    "TargetCompatibleTest.kt",
+    "TransitionTest.kt",
+    "VirtualIncludesTest.kt",
+]
 
-clion_plugin_test(test = "BazelCLionSmokeTest.kt")
-
-clion_plugin_test(test = "CatchTestSupportTest.kt")
-
-clion_plugin_test(test = "CcCompilerSettingsTest.kt")
-
-clion_plugin_test(test = "CcCoptsTest.kt")
-
-clion_plugin_test(test = "CcDebugInfoCheckTest.kt")
-
-clion_plugin_test(test = "CcDebugInfoDialogTest.kt")
-
-clion_plugin_test(test = "CcDebugInfoPromptTest.kt")
-
-clion_plugin_test(test = "CcDebugTargetInfoTest.kt")
-
-clion_plugin_test(test = "CcDebugTest.kt")
-
-clion_plugin_test(test = "CcEquivalenceClassesTest.kt")
-
-clion_plugin_test(test = "CcFileToTargetMapTest.kt")
-
-clion_plugin_test(test = "CcForcedRunHandlerTest.kt")
-
-clion_plugin_test(test = "CcHeaderLanguageTest.kt")
-
-clion_plugin_test(test = "CcHeaderOwnershipTest.kt")
-
-clion_plugin_test(test = "CcImportTest.kt")
-
-clion_plugin_test(test = "CcLocalToolchainTest.kt")
-
-clion_plugin_test(test = "CcGeneratedToolchainTest.kt")
-
-clion_plugin_test(test = "CcResyncTest.kt")
-
-clion_plugin_test(test = "CcNewFileTest.kt")
-
-clion_plugin_test(test = "CcResolveConfigurationDisplayNameProviderTest.kt")
-
-clion_plugin_test(test = "CcRunConfigurationProducerTest.kt")
-
-clion_plugin_test(test = "CcDebugSessionChooserTest.kt")
-
-clion_plugin_test(test = "CcTestExplorationTest.kt")
-
-clion_plugin_test(test = "CcTestTreeTest.kt")
-
-clion_plugin_test(test = "CcToolchainMapTest.kt")
-
-clion_plugin_test(test = "CcUnresolvedImportCheckerTest.kt")
-
-clion_plugin_test(test = "ClionBazelFixtureTimeoutTest.kt")
-
-clion_plugin_test(test = "ExecutionTest.kt")
-
-clion_plugin_test(test = "ForeignCCTest.kt")
-
-clion_plugin_test(test = "GeneratedSourcesTest.kt")
-
-clion_plugin_test(test = "GoogleTestSupportTest.kt")
-
-clion_plugin_test(test = "GutterTest.kt")
-
-clion_plugin_test(test = "HardlinkIncludeDirsTest.kt")
-
-clion_plugin_test(test = "LlvmToolchainTest.kt")
-
-clion_plugin_test(test = "MixedImportTest.kt")
-
-clion_plugin_test(test = "MSVCEnvironmentUtilTest.kt")
-
-clion_plugin_test(test = "TargetCompatibleTest.kt")
-
-clion_plugin_test(test = "TransitionTest.kt")
-
-clion_plugin_test(test = "VirtualIncludesTest.kt")
+[clion_plugin_test(test = test) for test in CLION_TESTS]
 
 clion_plugin_test(
     data = ["@cc_test_project_cloudflare_workerd//:archive"],
@@ -106,8 +72,24 @@ clion_plugin_test(
     test = "WorkerdTest.kt",
 )
 
-# all the test targets of this package (except manual tests), used by TeamCity
-test_suite(name = "pluginTests.clion_test")
+check_all_tests_listed(
+    manual_tests = ["WorkerdTest.kt"],
+    tests = CLION_TESTS,
+)
+
+# `manual` on the CI target and its suite keeps `:all` and `/...` from running each test twice
+clion_plugin_ci_test(
+    name = "pluginTests.clion_ci_test",
+    tags = ["manual"],
+    tests = CLION_TESTS,
+)
+
+# all the tests that CI runs, in one JVM, used by TeamCity
+test_suite(
+    name = "pluginTests.clion_test",
+    tags = ["manual"],
+    tests = [":pluginTests.clion_ci_test"],
+)
 
 # all projcet test targets of this, slower and only supposed to run manually atm
 test_suite(

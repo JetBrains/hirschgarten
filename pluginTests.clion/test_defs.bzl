@@ -112,14 +112,11 @@ def clion_plugin_test(test, deps = [], data = [], env = {}, **kwargs):
         env: The environment of the test.
     """
 
-    if not test.endswith(".kt"):
-        fail("The test must be the name of a Kotlin file in %s: %s" % (_TESTS_DIR, test))
-
     _check_compile_deps("CC_TEST_DEPS", CC_TEST_DEPS)
     _check_compile_deps("The test " + test, deps)
 
-    name = test.removesuffix(".kt")
-    lib = name + "_lib"
+    name = _test_name(test)
+    lib = _lib_name(test)
 
     jvm_library(
         name = lib,
@@ -137,3 +134,48 @@ def clion_plugin_test(test, deps = [], data = [], env = {}, **kwargs):
         runtime_deps = [lib],
         **kwargs
     )
+
+def clion_plugin_ci_test(name, tests, **kwargs):
+    """Declares one test target that runs the libraries of several `clion_plugin_test` files in one JVM.
+
+    Each test JVM starts and stops the IDE application and the Rider backend, and CI runs test targets one at a time
+    (`test:ci --local_test_jobs=1`). One JVM for all the files saves CI 13-18 minutes against one JVM for each file.
+    The libraries stay separate jars: the test runner scans each jar of this package on the class path.
+
+    Args:
+        name: The name of the test target.
+        tests: The Kotlin files in `tests/` that have a `clion_plugin_test`, for example `CcCoptsTest.kt`.
+        **kwargs: The other attributes of the `jps_test`, for example `tags`.
+    """
+
+    jps_test(
+        name = name,
+        data = all_test_dep_targets,
+        env_inherit = ["RESHARPER_HOST_BIN"],
+        runtime_deps = [_lib_name(test) for test in tests],
+        **kwargs
+    )
+
+def check_all_tests_listed(tests, manual_tests):
+    """Fails if a Kotlin file in `tests/` is neither in `tests` nor in `manual_tests`.
+
+    CI runs only the files in `tests`. Without this check, a new test file with its own `clion_plugin_test` call
+    passes locally and never runs in CI.
+
+    Args:
+        tests: The Kotlin files in `tests/` that CI runs.
+        manual_tests: The Kotlin files in `tests/` that only run manually.
+    """
+
+    files = sorted([file.removeprefix(_TESTS_DIR) for file in native.glob([_TESTS_DIR + "*.kt"])])
+    listed = sorted(tests + manual_tests)
+    if files != listed:
+        fail("Add each file in %s to CLION_TESTS or to the manual tests in BUILD.bazel. Files: %s, listed: %s" % (_TESTS_DIR, files, listed))
+
+def _test_name(test):
+    if not test.endswith(".kt"):
+        fail("The test must be the name of a Kotlin file in %s: %s" % (_TESTS_DIR, test))
+    return test.removesuffix(".kt")
+
+def _lib_name(test):
+    return _test_name(test) + "_lib"
