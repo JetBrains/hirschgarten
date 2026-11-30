@@ -8,8 +8,8 @@ import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.project.getProjectDataPath
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
-import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.Deferred
@@ -17,8 +17,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.h2.mvstore.MVMap
+import org.h2.mvstore.MVStore
+import org.h2.mvstore.type.IntegerDataType
+import org.h2.mvstore.type.StringDataType
 import org.jetbrains.bazel.commons.BzlmodRepoMapping
 import org.jetbrains.bazel.commons.LanguageClass
 import org.jetbrains.bazel.commons.RepoMappingDisabled
@@ -32,6 +37,7 @@ import org.jetbrains.bazel.sync.workspace.languages.jvm.JvmBuildTarget
 import org.jetbrains.bazel.sync.workspace.persistence.mvstore.PersistentWorkspaceSnapshotService
 import org.jetbrains.bazel.sync.workspace.snapshot.CommonWorkspaceSyncConfig
 import org.jetbrains.bazel.sync.workspace.snapshot.ExecutableTargetsIndex
+import org.jetbrains.bazel.sync.workspace.snapshot.File2TargetMapBuilder
 import org.jetbrains.bazel.sync.workspace.snapshot.FileToTargetMap
 import org.jetbrains.bazel.sync.workspace.snapshot.OutputLocationCollectionBuilder
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfiguration
@@ -49,11 +55,15 @@ import org.jetbrains.bsp.protocol.OutputLocationCollection
 import org.jetbrains.bsp.protocol.StringsCollection
 import org.jetbrains.bsp.protocol.copy
 import org.junit.jupiter.api.Test
+import java.io.IOException
 import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.createDirectories
-import kotlin.io.path.exists
+import kotlin.io.path.isDirectory
+import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.name
 import kotlin.time.Duration.Companion.seconds
 
 private val WORKSPACE_ROOT: Path = Path.of("/workspace")
@@ -65,7 +75,7 @@ class WorkspaceSnapshotServiceTest {
 
   private suspend fun <T> withProject(
     isNew: Boolean = false,
-    saveOnClose: Boolean = false,
+    saveOnClose: Boolean = true,
     action: suspend (Project) -> T,
   ): T {
     val projectDir = tempDir.resolve("project").createDirectories()
@@ -78,10 +88,15 @@ class WorkspaceSnapshotServiceTest {
                   ?: error("failed to open project")
     (project.service<WorkspaceSnapshotService>() as? WorkspaceSnapshotServiceImpl)?.forcePersistent = true
     try {
-      return action(project)
+      val result = action(project)
+      // update() does not write, and the close below does not save
+      if (saveOnClose) {
+        project.getService(WorkspaceSnapshotService::class.java).save()
+      }
+      return result
     }
     finally {
-      ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(project, save = saveOnClose)
+      ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(project, save = false)
     }
   }
 
@@ -165,7 +180,6 @@ class WorkspaceSnapshotServiceTest {
   }
 
   private fun assertSnapshotEquals(actual: WorkspaceSnapshot, expected: WorkspaceSnapshot) {
-    actual.metadata.version shouldBeGreaterThan WorkspaceSnapshot.EMPTY.metadata.version
     actual.workspaceName shouldBe expected.workspaceName
     actual.configurations shouldBe expected.configurations
     actual.syncConfigs shouldBe expected.syncConfigs
@@ -191,33 +205,102 @@ class WorkspaceSnapshotServiceTest {
   fun `snapshot survives project restarts and re-persist cycles`(): Unit = runBlocking {
     val expected = buildSnapshot()
 
-    withProject(isNew = true, saveOnClose = true) { project ->
+    withProject(isNew = true) { project ->
       project.getService(WorkspaceSnapshotService::class.java).update { expected to Unit }
     }
 
-    val firstReloadVersion = withProject(saveOnClose = true) { project ->
+    withProject { project ->
       val loaded = awaitLoadedSnapshot(project)
       assertSnapshotEquals(loaded, expected)
       project.getService(WorkspaceSnapshotService::class.java).update { it.copy(targets = expected.targets) to Unit }
-      loaded.metadata.version
     }
 
     withProject { project ->
       val restored = awaitLoadedSnapshot(project)
       assertSnapshotEquals(restored, expected)
-      restored.metadata.version shouldBeGreaterThan firstReloadVersion
     }
   }
 
   @Test
-  fun `stored snapshot is swapped to its persistent-backed twin`(): Unit = runBlocking {
+  fun `update publishes the snapshot in memory and the store publishes the snapshot of the file`(): Unit = runBlocking {
+    val expected = buildSnapshot()
+    val memoryReads = AtomicInteger()
+    val countingTargets = object : WorkspaceTargetMap by expected.targets {
+      override fun findTargetByKey(key: WorkspaceTargetKey): BuildTarget? {
+        memoryReads.incrementAndGet()
+        return expected.targets.findTargetByKey(key)
+      }
+    }
+    val updated = expected.copy(targets = countingTargets)
+
+    withProject(isNew = true) { project ->
+      val service = project.getService(WorkspaceSnapshotService::class.java)
+      val (published, _) = service.update { updated to Unit }
+
+      (published === updated) shouldBe true
+
+      service.save()
+      val stored = service.currentSnapshot()
+      (stored === published) shouldBe false
+      assertSnapshotEquals(stored, expected)
+      memoryReads.get() shouldBe 0
+
+      // the first snapshot still reads from memory
+      published.targets.findTargetByKey(key("@//pkg0:target")).shouldNotBeNull()
+      memoryReads.get() shouldBe 1
+    }
+  }
+
+  @Test
+  fun `writer stores a published snapshot without a save`(): Unit = runBlocking {
     val expected = buildSnapshot()
 
     withProject(isNew = true) { project ->
       val service = project.getService(WorkspaceSnapshotService::class.java)
-      service.update { expected to Unit }
-      val swapped = withTimeout(60.seconds) { service.snapshot.first { it.targets !is InMemoryWorkspaceTargetMap } }
-      assertSnapshotEquals(swapped, expected)
+      val (published, _) = service.update { expected to Unit }
+
+      val stored = withTimeout(60.seconds) { service.snapshot.first { it !== published } }
+      assertSnapshotEquals(stored, expected)
+      databaseFiles(project) shouldBe listOf("snapshot_db.data")
+    }
+  }
+
+  @Test
+  fun `updater that returns the same snapshot does not store`(): Unit = runBlocking {
+    withProject(isNew = true) { project ->
+      val service = project.getService(WorkspaceSnapshotService::class.java)
+      val (published, _) = service.update { it to Unit }
+      published shouldBe WorkspaceSnapshot.EMPTY
+      databaseFiles(project) shouldBe emptyList()
+    }
+  }
+
+  @Test
+  fun `a failed store keeps the published snapshot and the previous file`(): Unit = runBlocking {
+    val expected = buildSnapshot()
+
+    withProject(isNew = true) { project ->
+      project.getService(WorkspaceSnapshotService::class.java).update { expected to Unit }
+    }
+
+    withProject { project ->
+      val service = project.getService(WorkspaceSnapshotService::class.java)
+      val loaded = awaitLoadedSnapshot(project)
+      val failingTargets = object : WorkspaceTargetMap by expected.targets {
+        override fun allTargets(): Sequence<BuildTarget> = throw IOException("store failure")
+      }
+
+      val (published, _) = service.update { it.copy(targets = failingTargets, workspaceName = "failed") to Unit }
+      shouldThrow<IOException> { service.save() }
+      (service.currentSnapshot() === published) shouldBe true
+      assertSnapshotEquals(loaded, expected)
+
+      // the save at the end of withProject must not fail again
+      service.update { loaded to Unit }
+    }
+
+    withProject { project ->
+      assertSnapshotEquals(awaitLoadedSnapshot(project), expected)
     }
   }
 
@@ -225,7 +308,7 @@ class WorkspaceSnapshotServiceTest {
   fun `currentSnapshot awaits the initial load without any flow collector`(): Unit = runBlocking {
     val expected = buildSnapshot()
 
-    withProject(isNew = true, saveOnClose = true) { project ->
+    withProject(isNew = true) { project ->
       val service = project.getService(WorkspaceSnapshotService::class.java)
       withTimeout(60.seconds) { service.currentSnapshot() } shouldBe WorkspaceSnapshot.EMPTY
       service.update { expected to Unit }
@@ -242,7 +325,7 @@ class WorkspaceSnapshotServiceTest {
   fun `an update that changes, removes, and adds targets survives restart`(): Unit = runBlocking {
     val expected = buildSnapshot()
 
-    withProject(isNew = true, saveOnClose = true) { project ->
+    withProject(isNew = true) { project ->
       project.getService(WorkspaceSnapshotService::class.java).update { expected to Unit }
     }
 
@@ -254,7 +337,7 @@ class WorkspaceSnapshotServiceTest {
     val pkg0 = expected.targets.findTargetByKey(key("@//pkg0:target"))
     pkg0.shouldNotBeNull()
 
-    withProject(saveOnClose = true) { project ->
+    withProject { project ->
       val service = project.getService(WorkspaceSnapshotService::class.java)
       awaitLoadedSnapshot(project)
       service.update { snapshot ->
@@ -306,13 +389,13 @@ class WorkspaceSnapshotServiceTest {
       targets = InMemoryWorkspaceTargetMap(base.targets.allTargets().associateBy { it.key } + (changedKey to withExtraSource)),
     )
 
-    withProject(isNew = true, saveOnClose = true) { project ->
+    withProject(isNew = true) { project ->
       project.getService(WorkspaceSnapshotService::class.java).update { expected to Unit }
     }
 
     val changed = withExtraSource.copy(sources = baseTarget.sources)
     val reStoredTargets = expected.targets.allTargets().associateBy { it.key } + (changedKey to changed)
-    withProject(saveOnClose = true) { project ->
+    withProject { project ->
       val service = project.getService(WorkspaceSnapshotService::class.java)
       awaitLoadedSnapshot(project)
       service.update { snapshot ->
@@ -333,7 +416,7 @@ class WorkspaceSnapshotServiceTest {
     val storeStarted = CountDownLatch(1)
     val storeRelease = CountDownLatch(1)
     val expected = buildSnapshot()
-    // store() reads all targets under the store lock, block it there
+    // the store reads all targets under the store lock, block it there
     val blockingTargets = object : WorkspaceTargetMap by expected.targets {
       override fun allTargets(): Sequence<BuildTarget> {
         storeStarted.countDown()
@@ -351,7 +434,12 @@ class WorkspaceSnapshotServiceTest {
     (project.service<WorkspaceSnapshotService>() as? WorkspaceSnapshotServiceImpl)?.forcePersistent = true
     var close: Deferred<Boolean>? = null
     try {
-      project.getService(WorkspaceSnapshotService::class.java).update { expected.copy(targets = blockingTargets) to Unit }
+      // save() returns after store, so it runs beside the close
+      launch(Dispatchers.Default) {
+        val service = project.getService(WorkspaceSnapshotService::class.java)
+        service.update { expected.copy(targets = blockingTargets) to Unit }
+        service.save()
+      }
       storeStarted.await(60, TimeUnit.SECONDS) shouldBe true
 
       val closing = async(Dispatchers.Default) { ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(project, save = false) }
@@ -385,57 +473,88 @@ class WorkspaceSnapshotServiceTest {
     withProject(isNew = true) { project ->
       val service = project.getService(WorkspaceSnapshotService::class.java)
       service.save()
-      project.getProjectDataPath("snapshot_db.data").exists() shouldBe false
+      databaseFiles(project) shouldBe emptyList()
     }
   }
 
   @Test
-  fun `pending snapshot is flushed when the project closes with save`(): Unit = runBlocking {
+  fun `database is one file after repeated stores`(): Unit = runBlocking {
     val expected = buildSnapshot()
 
-    withProject(isNew = true, saveOnClose = true) { project ->
+    withProject(isNew = true) { project ->
       project.getService(WorkspaceSnapshotService::class.java).update { expected to Unit }
     }
 
-    withProject { project ->
-      assertSnapshotEquals(awaitLoadedSnapshot(project), expected)
-    }
-  }
-
-  @Test
-  fun `storing a snapshot backed by an older generation keeps all targets`(): Unit = runBlocking {
-    val expected = buildSnapshot()
-
-    withProject(isNew = true, saveOnClose = true) { project ->
-      project.getService(WorkspaceSnapshotService::class.java).update { expected to Unit }
-    }
-
-    withProject(saveOnClose = true) { project ->
-      val service = project.getService(WorkspaceSnapshotService::class.java)
-      val loaded = awaitLoadedSnapshot(project)
-
-      val (snapshot, _) = service.update { snapshot ->
-        val id = WorkspaceConfigurationId.of("abcdefg")
-        val config = WorkspaceConfiguration(
-          id = id,
-          summary = WorkspaceConfigurationSummary(
-            hash = "abcdefg123456789",
-            mnemonic = "darwin-arm64",
-            platformName = "macos",
-            cpu = "arm64",
-            isTool = false,
-          ),
-          fragments = listOf(),
-        )
-        snapshot.copy(configurations = snapshot.configurations + mapOf(id to config)) to Unit
+    for (n in 1..2) {
+      withProject { project ->
+        awaitLoadedSnapshot(project)
+        project.getService(WorkspaceSnapshotService::class.java).update { it.copy(workspaceName = "_main$n") to Unit }
       }
-      withTimeout(60.seconds) { service.snapshot.first { it !== snapshot && it !== loaded } }
-
-      service.update { loaded.copy(configurations = emptyMap()) to Unit }
     }
 
     withProject { project ->
       val restored = awaitLoadedSnapshot(project)
+      restored.workspaceName shouldBe "_main2"
+      for (n in 0 until 3) {
+        restored.targets.findTargetByKey(key("@//pkg$n:target")).shouldNotBeNull()
+      }
+      databaseFiles(project) shouldBe listOf("snapshot_db.data")
+    }
+  }
+
+  private fun databaseFiles(project: Project): List<String> {
+    val directory = project.getProjectDataPath("snapshot_db.data").parent
+    return if (directory.isDirectory()) directory.listDirectoryEntries("snapshot_db*").map { it.name }.sorted() else emptyList()
+  }
+
+  @Test
+  fun `an update that copies an older snapshot of the same file keeps all targets`(): Unit = runBlocking {
+    val expected = buildSnapshot()
+
+    withProject(isNew = true) { project ->
+      project.getService(WorkspaceSnapshotService::class.java).update { expected to Unit }
+    }
+
+    withProject { project ->
+      val service = project.getService(WorkspaceSnapshotService::class.java)
+      val loaded = awaitLoadedSnapshot(project)
+
+      service.update { snapshot -> snapshot.copy(workspaceName = "first") to Unit }
+      service.update { loaded.copy(workspaceName = "second") to Unit }
+    }
+
+    withProject { project ->
+      val restored = awaitLoadedSnapshot(project)
+      restored.workspaceName shouldBe "second"
+      for (n in 0 until 3) {
+        restored.targets.findTargetByKey(key("@//pkg$n:target")).shouldNotBeNull()
+      }
+    }
+  }
+
+  @Test
+  fun `an update that copies a snapshot of a replaced file is not stored`(): Unit = runBlocking {
+    val expected = buildSnapshot()
+
+    withProject(isNew = true) { project ->
+      project.getService(WorkspaceSnapshotService::class.java).update { expected to Unit }
+    }
+
+    withProject { project ->
+      val service = project.getService(WorkspaceSnapshotService::class.java)
+      val loaded = awaitLoadedSnapshot(project)
+
+      service.update { expected.copy(workspaceName = "new") to Unit }
+      service.save()
+      loaded.targets.findTargetByKey(key("@//pkg0:target")) shouldBe null
+
+      service.update { loaded.copy(workspaceName = "stale") to Unit }
+      service.currentSnapshot().workspaceName shouldBe "stale"
+    }
+
+    withProject { project ->
+      val restored = awaitLoadedSnapshot(project)
+      restored.workspaceName shouldBe "new"
       for (n in 0 until 3) {
         restored.targets.findTargetByKey(key("@//pkg$n:target")).shouldNotBeNull()
       }
@@ -489,11 +608,11 @@ class WorkspaceSnapshotServiceTest {
     val binLabel = key("@//app:bin").label
     val expected = binDependsOnLibSnapshot()
 
-    withProject(isNew = true, saveOnClose = true) { project ->
+    withProject(isNew = true) { project ->
       project.getService(WorkspaceSnapshotService::class.java).update { expected to Unit }
     }
 
-    withProject(saveOnClose = true) { project ->
+    withProject { project ->
       val restored = awaitLoadedSnapshot(project)
       restored.executableTargets.executableTargetsFor(libLabel).shouldContainExactly(binLabel)
 
@@ -537,7 +656,7 @@ class WorkspaceSnapshotServiceTest {
       metadata = WorkspaceSnapshotMetadata(version = 1),
     )
 
-    withProject(isNew = true, saveOnClose = true) { project ->
+    withProject(isNew = true) { project ->
       project.getService(WorkspaceSnapshotService::class.java).update { expected to Unit }
     }
 
@@ -553,7 +672,7 @@ class WorkspaceSnapshotServiceTest {
     val expected = binDependsOnLibSnapshot()
     val file = Path.of("/workspace/src/Extra.kt")
 
-    withProject(isNew = true, saveOnClose = true) { project ->
+    withProject(isNew = true) { project ->
       val service = project.getService(WorkspaceSnapshotService::class.java)
       service.update { expected to Unit }
       service.save()
@@ -573,6 +692,133 @@ class WorkspaceSnapshotServiceTest {
 
       restored.fileToTarget.removeMapping(file)
       restored.fileToTarget.getTargetsByFile(file) shouldBe emptyList()
+    }
+  }
+
+  @Test
+  fun `one save stores the file mapping updates of a snapshot in memory`(): Unit = runBlocking {
+    val binKey = key("@//app:bin")
+    val expected = binDependsOnLibSnapshot().copy(fileToTarget = File2TargetMapBuilder.build(mapOf()))
+    val file = Path.of("/workspace/src/Early.kt")
+
+    withProject(isNew = true, saveOnClose = false) { project ->
+      val service = project.getService(WorkspaceSnapshotService::class.java)
+      val (published, _) = service.update { expected to Unit }
+      published.fileToTarget.addMapping(file, listOf(binKey))
+      published.fileToTarget.getTargetsByFile(file).shouldContainExactly(binKey)
+
+      service.save()
+      val stored = service.currentSnapshot()
+      (stored === published) shouldBe false
+      stored.fileToTarget.getTargetsByFile(file).shouldContainExactly(binKey)
+    }
+
+    withProject { project ->
+      awaitLoadedSnapshot(project).fileToTarget.getTargetsByFile(file).shouldContainExactly(binKey)
+    }
+  }
+
+  @Test
+  fun `a file mapping update through the first snapshot after the store is not lost`(): Unit = runBlocking {
+    val libKey = key("@//lib:lib")
+    val expected = binDependsOnLibSnapshot().copy(fileToTarget = File2TargetMapBuilder.build(mapOf()))
+    val file = Path.of("/workspace/src/Late.kt")
+
+    withProject(isNew = true) { project ->
+      val service = project.getService(WorkspaceSnapshotService::class.java)
+      val (published, _) = service.update { expected to Unit }
+      service.save()
+
+      published.fileToTarget.addMapping(file, listOf(libKey))
+      service.currentSnapshot().fileToTarget.getTargetsByFile(file).shouldContainExactly(libKey)
+    }
+
+    withProject { project ->
+      awaitLoadedSnapshot(project).fileToTarget.getTargetsByFile(file).shouldContainExactly(libKey)
+    }
+  }
+
+  @Test
+  fun `a no-op update spanning a save preserves file membership on reopen`(): Unit = runBlocking {
+    val base = binDependsOnLibSnapshot()
+    val allowStore = CountDownLatch(1)
+    val gatedTargets = object : WorkspaceTargetMap by base.targets {
+      override fun allTargets(): Sequence<BuildTarget> {
+        check(allowStore.await(30, TimeUnit.SECONDS))
+        return base.targets.allTargets()
+      }
+    }
+    val memory = base.copy(targets = gatedTargets, fileToTarget = File2TargetMapBuilder.build(emptyMap()))
+    val file = Path.of("/workspace/src/Added.kt")
+    val owners = listOf(key("@//lib:lib"))
+
+    withProject(isNew = true) { project ->
+      val service = project.service<WorkspaceSnapshotService>()
+      service.update { memory to Unit }
+      try {
+        service.update { previous ->
+          (previous === memory) shouldBe true
+          previous.fileToTarget.addMapping(file, owners)
+          allowStore.countDown()
+          service.save()
+          service.currentSnapshot().fileToTarget.getTargetsByFile(file) shouldBe owners
+          previous to Unit
+        }
+      }
+      finally {
+        allowStore.countDown()
+      }
+    }
+
+    withProject { project ->
+      awaitLoadedSnapshot(project).fileToTarget.getTargetsByFile(file) shouldBe owners
+    }
+  }
+
+  @Test
+  fun `copy of the snapshot in memory keeps its file mapping updates after store`(): Unit = runBlocking {
+    val memory = binDependsOnLibSnapshot().copy(fileToTarget = File2TargetMapBuilder.build(emptyMap()))
+    val file = Path.of("/workspace/src/Copied.kt")
+    val owners = listOf(key("@//lib:lib"))
+
+    withProject(isNew = true) { project ->
+      val service = project.service<WorkspaceSnapshotService>()
+      val (published, _) = service.update { memory to Unit }
+      published.fileToTarget.addMapping(file, owners)
+      service.save()
+
+      service.update { memory.copy(workspaceName = "copy") to Unit }
+    }
+
+    withProject { project ->
+      val restored = awaitLoadedSnapshot(project)
+      restored.workspaceName shouldBe "copy"
+      restored.fileToTarget.getTargetsByFile(file) shouldBe owners
+    }
+  }
+
+  @Test
+  fun `reopen rejects published snapshot missing its string table`(): Unit = runBlocking {
+    lateinit var db: Path
+    withProject(isNew = true) { project ->
+      db = project.getProjectDataPath("snapshot_db.data")
+      project.service<WorkspaceSnapshotService>().update { buildSnapshot() to Unit }
+    }
+
+    MVStore.Builder().fileName(db.toString()).open().use { store ->
+      store.hasMap("meta") shouldBe true
+      store.hasMap("strings") shouldBe true
+      val strings = MVMap.Builder<Int, String>()
+        .keyType(IntegerDataType.INSTANCE)
+        .valueType(StringDataType.INSTANCE)
+        .singleWriter()
+      store.removeMap(store.openMap("strings", strings))
+      store.commit()
+    }
+
+    withProject(saveOnClose = false) { project ->
+      val loaded = project.service<WorkspaceSnapshotService>().currentSnapshot()
+      (loaded === WorkspaceSnapshot.EMPTY) shouldBe true
     }
   }
 }

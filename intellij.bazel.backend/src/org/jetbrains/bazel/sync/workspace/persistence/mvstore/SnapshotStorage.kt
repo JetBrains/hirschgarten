@@ -6,6 +6,7 @@ import com.esotericsoftware.kryo.kryo5.io.Output
 import com.esotericsoftware.kryo.kryo5.util.Pool
 import com.github.benmanes.caffeine.cache.Cache
 import com.github.benmanes.caffeine.cache.Caffeine
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.util.SlowOperations
 import com.intellij.util.io.CorruptedException
@@ -18,6 +19,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import org.h2.mvstore.MVMap
+import org.h2.mvstore.MVStore
+import org.h2.mvstore.type.ByteArrayDataType
 import org.h2.mvstore.type.DataType
 import org.h2.mvstore.type.IntegerDataType
 import org.h2.mvstore.type.LongDataType
@@ -30,15 +33,40 @@ import org.jetbrains.bsp.protocol.BuildTarget
 import org.jetbrains.bsp.protocol.BuildTargetData
 import org.jetbrains.bsp.protocol.BuildTargetInfo
 import org.jetbrains.bsp.protocol.data
-import java.lang.ref.WeakReference
+import java.io.IOException
 import java.nio.ByteBuffer
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.util.Arrays
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.io.path.deleteIfExists
+import kotlin.io.path.exists
+import kotlin.io.path.moveTo
+import kotlin.io.path.name
 
 private const val INITIAL_VALUE_BUFFER_SIZE = 8 * 1024
 private const val ENCODE_CHUNK_SIZE = 256
+private const val META_KEY = 0
+
+private const val ID_2_PARTIAL_TARGET_TABLE = "id2PartialTarget"
+private const val ID_2_TARGET_CONTENT_TABLE = "id2TargetContent"
+private const val ID_2_TARGET_DATA_TABLE = "id2TargetData"
+private const val FILE_2_KEY_IDS_TABLE = "file2KeyIds"
+private const val EXECUTABLES_TABLE = "executables"
+private const val STRINGS_TABLE = "strings"
+private const val REFS_TABLE = "refs"
+private const val META_TABLE = "meta"
+
+private val TABLE_NAMES = listOf(
+  ID_2_PARTIAL_TARGET_TABLE,
+  ID_2_TARGET_CONTENT_TABLE,
+  ID_2_TARGET_DATA_TABLE,
+  FILE_2_KEY_IDS_TABLE,
+  EXECUTABLES_TABLE,
+  STRINGS_TABLE,
+  REFS_TABLE,
+  META_TABLE,
+)
 
 // limit frame encoder threads to avoid lock contention on kryo instance pool
 private val ENCODE_DISPATCHER = Dispatchers.IO.limitedParallelism(KRYO_POOL_INSTANCES)
@@ -49,15 +77,17 @@ private val KRYO_OUTPUT_POOL: Pool<Output> =
   }
 
 /**
- * Storage is split into [SnapshotGeneration], each generation is set of MVStore maps
- * that together are used to reconstruct the original [BuildTarget], or only its [BuildTargetInfo],
+ * Storage is one MVStore file that holds exactly one snapshot.
+ * [SnapshotReader] gives the maps of the file, which together are used to reconstruct the original [BuildTarget],
+ * or only its [BuildTargetInfo].
  *
- * We must always keep previous snapshot generation in order to have fallback in case of update failure/cancellation,
- * this might cause storage file on disk be 2x larger than actual data, but the good news is that is barely impact read/write
- * performance - only larger file on disk.
+ * A store does not change the targets of the file in place. [createNext] gives a writer on a temporary file,
+ * and [publishNext] replaces the file with the temporary one.
+ * The previous file stays intact until that move, as the fallback for a failed or cancelled store.
+ * The move closes the previous [SnapshotReader], which then gives empty results.
  *
  * Storage maps are keyed by stable target integer ID, those IDs are calculated on each storage save from scratch
- * and saved to blob metadata, that allow for relatively fast traversals and insertions.
+ * and saved to the `meta` entry, that allow for relatively fast traversals and insertions.
  * Used maps work in "single writer" mode, that means we can access underlying B-Tree in faster way using [MVMap.append],
  * also for even bigger speedup we're always sorting keys before insertion to allow MVStore to predictibly write pages.
  *
@@ -79,19 +109,12 @@ class SnapshotStorage(
 ) {
   companion object {
     private val log = logger<SnapshotStorage>()
-
-    private val GENERATION_MAP_SUFFIXES =
-      listOf("id2PartialTarget", "id2TargetContent", "id2TargetData", "file2KeyIds", "executables", "strings", "refs")
-
-    private fun mapName(generation: Int, suffix: String) = "snapshot.g$generation.$suffix"
-
-    private fun generationOf(mapName: String): Int? =
-      if (mapName.startsWith("snapshot.g")) mapName.removePrefix("snapshot.g").substringBefore('.').toIntOrNull() else null
   }
 
-  private val store = createOrResetMvStore(log, dbFile)
-  private val openedMaps = ConcurrentHashMap<String, MVMap<*, *>>()
-  private val generationRefMap = ConcurrentHashMap<Int, MutableList<WeakReference<SnapshotGeneration>>>()
+  private val nextFile = dbFile.resolveSibling("${dbFile.name}.tmp")
+
+  private var current: SnapshotReader? = null
+  private var next: SnapshotReader? = null
 
   internal val allBuildTargetIds: IntList = kryo.universe.registrations
     .filter { !it.type.isInterface && BuildTargetData::class.java.isAssignableFrom(it.type) }
@@ -99,106 +122,99 @@ class SnapshotStorage(
     .sorted()
     .let { IntArrayList(it) }
 
-  val isClosed: Boolean
-    get() = store.isClosed
-
-  // safely check, we can consider generation valid only if all required maps are present
-  fun hasGeneration(generation: Int): Boolean = GENERATION_MAP_SUFFIXES.all { store.hasMap(mapName(generation, it)) }
-
-  fun openGeneration(generation: Int): SnapshotGeneration? {
-    if (!hasGeneration(generation)) {
-      dropGeneration(generation)
+  fun open(): SnapshotReader? {
+    if (!dbFile.exists()) {
       return null
     }
-    return try {
-      openGenerationMaps(generation)
+    var store: MVStore? = null
+    try {
+      store = openMvStore(log, dbFile)
+      // createReader() creates a missing table as an empty one, and such a file gives a snapshot that cannot decode its targets
+      val missingTables = TABLE_NAMES.filterNot(store::hasMap)
+      if (missingTables.isNotEmpty()) {
+        log.warn("Snapshot storage has no tables $missingTables")
+        store.closeImmediately()
+        return null
+      }
+      return createReader(store).also { current = it }
     }
     catch (e: Exception) {
-      log.warn("Cannot open snapshot generation $generation, the generation will be removed", e)
-      dropGeneration(generation)
-      null
+      rethrowControlFlowException(e)
+      // the next publish replaces the file
+      log.warn("Cannot open snapshot storage", e)
+      store?.closeImmediately()
+      return null
     }
   }
 
-  fun createGeneration(generation: Int): SnapshotGeneration {
-    dropGeneration(generation)
-    return openGenerationMaps(generation)
+  /**
+   * Returns writer of a new temporary file. [publishNext] makes this file the published one
+   */
+  fun createNext(): SnapshotReader {
+    // interrupted store can leave the temporary file
+    discardNext()
+    return createReader(openMvStore(log, nextFile)).also { next = it }
   }
 
-  fun sweepGenerationsExcept(keep: Set<Int>) {
-    val generations = store.mapNames.mapNotNullTo(HashSet()) { generationOf(it) }
-    for (generation in generations) {
-      // decide once per generation, a reference cleared in the middle must not split the generation
-      if (generation in keep || isGenerationReferenced(generation)) {
-        continue
-      }
-      dropGeneration(generation)
+  fun discardNext() {
+    next?.store?.closeImmediately()
+    next = null
+    try {
+      nextFile.deleteIfExists()
+    }
+    catch (e: IOException) {
+      log.warn("Cannot delete $nextFile", e)
     }
   }
 
-  private fun openGenerationMaps(generation: Int): SnapshotGeneration {
-    val handle = SnapshotGeneration(
-      generation = generation,
+  /**
+   * Replaces published file with file of [createNext], and returns reader of the new file.
+   * Reader of the previous file gives empty results after this call.
+   */
+  fun publishNext(): SnapshotReader {
+    val writer = checkNotNull(next) { "No snapshot to publish" }
+    writer.store.commit()
+    writer.store.close()
+    next = null
+    current?.store?.closeImmediately()
+    current = null
+    try {
+      nextFile.moveTo(dbFile, StandardCopyOption.ATOMIC_MOVE)
+    }
+    catch (_: AtomicMoveNotSupportedException) {
+      nextFile.moveTo(target = dbFile, overwrite = true)
+    }
+    return createReader(openMvStore(log, dbFile)).also { current = it }
+  }
+
+  private fun createReader(store: MVStore): SnapshotReader =
+    SnapshotReader(
       storage = this,
-      id2PartialTarget = openFrameMap(mapName(generation, "id2PartialTarget"), IntegerDataType.INSTANCE),
-      id2TargetContent = openFrameMap(mapName(generation, "id2TargetContent"), IntegerDataType.INSTANCE),
-      id2TargetData = openFrameMap(mapName(generation, "id2TargetData"), LongDataType.INSTANCE),
-      file2KeyIds = openMap(mapName(generation, "file2KeyIds"), LongDataType.INSTANCE, IntListDataType),
-      executables = openMap(mapName(generation, "executables"), IntegerDataType.INSTANCE, IntListDataType),
-      strings = openMap(mapName(generation, "strings"), IntegerDataType.INSTANCE, StringDataType.INSTANCE),
-      refs = openFrameMap(mapName(generation, "refs"), IntegerDataType.INSTANCE),
+      store = store,
+      id2PartialTarget = openFrameMap(store, ID_2_PARTIAL_TARGET_TABLE, IntegerDataType.INSTANCE),
+      id2TargetContent = openFrameMap(store, ID_2_TARGET_CONTENT_TABLE, IntegerDataType.INSTANCE),
+      id2TargetData = openFrameMap(store, ID_2_TARGET_DATA_TABLE, LongDataType.INSTANCE),
+      file2KeyIds = openMap(store, FILE_2_KEY_IDS_TABLE, LongDataType.INSTANCE, IntListDataType),
+      executables = openMap(store, EXECUTABLES_TABLE, IntegerDataType.INSTANCE, IntListDataType),
+      strings = openMap(store, STRINGS_TABLE, IntegerDataType.INSTANCE, StringDataType.INSTANCE),
+      refs = openFrameMap(store, REFS_TABLE, IntegerDataType.INSTANCE),
+      meta = openMap(store, META_TABLE, IntegerDataType.INSTANCE, ByteArrayDataType.INSTANCE),
     )
-    generationRefMap.computeIfAbsent(generation) { CopyOnWriteArrayList() }
-      .add(WeakReference(handle))
-    return handle
-  }
 
-  private fun dropGeneration(generation: Int) {
-    for (name in store.mapNames.toList()) {
-      if (generationOf(name) == generation) {
-        store.removeMap(openedMaps.remove(name) ?: openUnknownMap(name))
-      }
-    }
-    generationRefMap.remove(generation)
-  }
-
-  private fun isGenerationReferenced(generation: Int): Boolean {
-    val handles = generationRefMap[generation] ?: return false
-    handles.removeIf { it.get() == null }
-    if (handles.isEmpty()) {
-      generationRefMap.remove(generation, handles)
-      return false
-    }
-    return true
-  }
-
-  private fun openUnknownMap(name: String): MVMap<ByteArray, ByteArray> {
-    val builder = MVMap.Builder<ByteArray, ByteArray>()
-    builder.setKeyType(UnknownDataType)
-    builder.setValueType(UnknownDataType)
-    builder.singleWriter()
-    return store.openMap(name, builder)
-  }
-
-  fun compactFile(maxCompactTimeMillis: Int) {
-    store.compactFile(maxCompactTimeMillis)
-  }
-
-  fun rollback() {
-    store.rollback()
-  }
-
-  fun commit() {
-    store.commit()
-  }
-
+  /**
+   * Commits changes that were made in place to the published file.
+   */
   fun tryCommit() {
+    val store = current?.store ?: return
     if (store.hasUnsavedChanges()) {
       store.tryCommit()
     }
   }
 
   fun close() {
+    discardNext()
+    val store = current?.store ?: return
+    current = null
     try {
       store.close()
     }
@@ -259,7 +275,8 @@ class SnapshotStorage(
         }
         k.readClassAndObject(input)
       }
-    } catch (e: Throwable) {
+    }
+    catch (e: Throwable) {
       throw CorruptedException("Frame decode error", e)
     }
     // frames are encoded from non-null values only
@@ -269,29 +286,27 @@ class SnapshotStorage(
     return type.cast(obj)
   }
 
-  private fun <K> openFrameMap(name: String, keyType: DataType<K>): MVMap<K, ValueFrame> {
+  private fun <K> openFrameMap(store: MVStore, name: String, keyType: DataType<K>): MVMap<K, ValueFrame> {
     val builder = MVMap.Builder<K, ValueFrame>()
     builder.setKeyType(keyType)
     builder.setValueType(createFrameDataType())
     builder.singleWriter()
     return store.openMap(name, builder)
-      .also { openedMaps[name] = it }
   }
 
-  private fun <K, V> openMap(name: String, keyType: DataType<K>, valueType: DataType<V>): MVMap<K, V> {
+  private fun <K, V> openMap(store: MVStore, name: String, keyType: DataType<K>, valueType: DataType<V>): MVMap<K, V> {
     val builder = MVMap.Builder<K, V>()
     builder.setKeyType(keyType)
     builder.setValueType(valueType)
     builder.singleWriter()
     return store.openMap(name, builder)
-      .also { openedMaps[name] = it }
   }
 }
 
 @ApiStatus.Internal
-class SnapshotGeneration internal constructor(
-  val generation: Int,
+class SnapshotReader internal constructor(
   private val storage: SnapshotStorage,
+  internal val store: MVStore,
   private val id2PartialTarget: MVMap<Int, ValueFrame>,
   private val id2TargetContent: MVMap<Int, ValueFrame>,
 
@@ -301,21 +316,52 @@ class SnapshotGeneration internal constructor(
   private val executables: MVMap<Int, IntArrayList>,
   private val strings: MVMap<Int, String>,
   private val refs: MVMap<Int, ValueFrame>,
+  private val meta: MVMap<Int, ByteArray>,
 ) {
+  companion object {
+    private val logger = logger<SnapshotReader>()
+  }
+
   private val fullTargetCache: Cache<WorkspaceTargetKey, BuildTarget?> = Caffeine.newBuilder()
     .weakValues() // TODO: check if cleaning cache after sync is better
     .build()
 
-  // global generation string table, currently used for efficient serialization
+  // global string table of the file, currently used for efficient serialization
   // of paths and labels, which are very likely to duplicate across isolated targets
   // inside spread maps, due to MVStore `DataType` serialization separation (`ValueFrame`),
   // we can access this table on the fly while reading/writing objects
   private val stringTable = StringTableReader(strings)
 
-  // global generation object table, same idea as the string table but for objects of any type
+  // global object table of the file, same idea as the string table but for objects of any type
   private val refTable: RefTableReader = RefTableReader(refs) { frame -> decodeValue(frame, Any::class.java) }
 
-  internal fun isLive(): Boolean = !id2PartialTarget.isClosed
+  // false after the storage closes the file, on a publish of the next snapshot or on the storage close
+  internal fun isValid(): Boolean = !id2PartialTarget.isClosed
+
+  // publish can close backing file in the middle of a read, such read gives empty result
+  private inline fun <T> read(empty: T, block: () -> T): T {
+    if (!isValid()) {
+      return empty
+    }
+    try {
+      return block()
+    }
+    catch (e: Exception) {
+      rethrowControlFlowException(e)
+      if (isValid()) {
+        throw e
+      }
+
+      logger.error("Tried reading closed snapshot. Are you holding snapshot longer than needed?", e)
+      return empty
+    }
+  }
+
+  fun readMeta(): ByteArray? = read(empty = null) { meta[META_KEY] }
+
+  fun writeMeta(bytes: ByteArray) {
+    meta[META_KEY] = bytes
+  }
 
   private fun <T> decodeValue(frame: ValueFrame, type: Class<T>): T = storage.decodeFrame(frame, type, stringTable, refTable)
 
@@ -365,76 +411,68 @@ class SnapshotGeneration internal constructor(
     return composeTarget(decodeInfo(key, partialFrame), contentFrame) { typeId -> id2TargetData[BuildTargetPack.pack(keyId, typeId)] }
   }
 
-  fun findTargetInfo(partialSnapshot: PersistentWorkspaceSnapshot, key: WorkspaceTargetKey): BuildTargetInfo? {
-    if (!isLive()) {
-      return null
+  fun findTargetInfo(partialSnapshot: PersistentWorkspaceSnapshot, key: WorkspaceTargetKey): BuildTargetInfo? =
+    read(empty = null) {
+      fullTargetCache.getIfPresent(key)?.let { return it.info }
+      val keyId = partialSnapshot.keyId2Target.getReverseOrDefault(key, -1)
+      if (keyId < 0) {
+        return null
+      }
+      val partialFrame = id2PartialTarget[keyId] ?: return null
+      decodeInfo(key, partialFrame)
     }
-    fullTargetCache.getIfPresent(key)?.let { return it.info }
-    val keyId = partialSnapshot.keyId2Target.getReverseOrDefault(key, -1)
-    if (keyId < 0) {
-      return null
-    }
-    val partialFrame = id2PartialTarget[keyId] ?: return null
-    return decodeInfo(key, partialFrame)
-  }
 
   fun scanAllTargetInfos(partialSnapshot: PersistentWorkspaceSnapshot): Sequence<BuildTargetInfo> = sequence {
-    if (!isLive()) {
-      return@sequence
-    }
-    for ((keyId, partialFrame) in id2PartialTarget.entries) {
-      val key = partialSnapshot.keyId2Target.get(keyId) ?: continue
-      yield(decodeInfo(key, partialFrame))
+    read(empty = Unit) {
+      for ((keyId, partialFrame) in id2PartialTarget.entries) {
+        val key = partialSnapshot.keyId2Target.get(keyId) ?: continue
+        yield(decodeInfo(key, partialFrame))
+      }
     }
   }
 
   fun findOrLoadTarget(partialSnapshot: PersistentWorkspaceSnapshot, key: WorkspaceTargetKey): BuildTarget? {
     SlowOperations.assertSlowOperationsAreAllowed()
-    if (!isLive()) {
-      return null
-    }
-    return fullTargetCache.get(key) { loadTarget(partialSnapshot, it) }
+    return read(empty = null) { fullTargetCache.get(key) { loadTarget(partialSnapshot, it) } }
   }
 
   fun scanAllTargets(partialSnapshot: PersistentWorkspaceSnapshot): Sequence<BuildTarget> = sequence {
     SlowOperations.assertSlowOperationsAreAllowed()
-    if (!isLive()) {
-      return@sequence
-    }
-    val contentCursor = PeekingEntryCursor(id2TargetContent) { it.toLong() }
-    val dataCursor = PeekingEntryCursor(id2TargetData) { it }
+    read(empty = Unit) {
+      val contentCursor = PeekingEntryCursor(id2TargetContent) { it.toLong() }
+      val dataCursor = PeekingEntryCursor(id2TargetData) { it }
 
-    for ((keyId, partialFrame) in id2PartialTarget.entries) {
-      val key = partialSnapshot.keyId2Target.get(keyId) ?: continue
-      val contentFrame = contentCursor.advanceTo(keyId.toLong()) ?: continue
+      for ((keyId, partialFrame) in id2PartialTarget.entries) {
+        val key = partialSnapshot.keyId2Target.get(keyId) ?: continue
+        val contentFrame = contentCursor.advanceTo(keyId.toLong()) ?: continue
 
-      // composeTarget requests typeIds ascending and keyIds ascend across iterations, so the
-      // packed keys form one ascending pass over the data map, stale rows of skipped keyIds are
-      // discarded raw by the next advanceTo
-      val target = composeTarget(decodeInfo(key, partialFrame), contentFrame) { typeId ->
-        dataCursor.advanceTo(BuildTargetPack.pack(keyId, typeId))
+        // composeTarget requests typeIds ascending and keyIds ascend across iterations, so the
+        // packed keys form one ascending pass over the data map, stale rows of skipped keyIds are
+        // discarded raw by the next advanceTo
+        val target = composeTarget(decodeInfo(key, partialFrame), contentFrame) { typeId ->
+          dataCursor.advanceTo(BuildTargetPack.pack(keyId, typeId))
+        }
+        yield(target)
       }
-      yield(target)
     }
   }
 
   fun <T : BuildTargetData> findTargetData(partialSnapshot: PersistentWorkspaceSnapshot, key: WorkspaceTargetKey, type: Class<T>): T? {
     SlowOperations.assertSlowOperationsAreAllowed()
-    if (!isLive()) {
-      return null
+    return read(empty = null) {
+      fullTargetCache.getIfPresent(key)?.let { return it.data(type) }
+      val keyId = partialSnapshot.keyId2Target.getReverseOrDefault(key, -1)
+      if (keyId < 0) {
+        return null
+      }
+      val typeId = storage.kryo.universe.type2Id.getOrDefault(type, -1)
+      if (typeId < 0) {
+        // TODO: assert
+        return null
+      }
+      val frame = id2TargetData[BuildTargetPack.pack(keyId, typeId)] ?: return null
+      type.cast(decodeValue(frame, BuildTargetData::class.java))
     }
-    fullTargetCache.getIfPresent(key)?.let { return it.data(type) }
-    val keyId = partialSnapshot.keyId2Target.getReverseOrDefault(key, -1)
-    if (keyId < 0) {
-      return null
-    }
-    val typeId = storage.kryo.universe.type2Id.getOrDefault(type, -1)
-    if (typeId < 0) {
-      // TODO: assert
-      return null
-    }
-    val frame = id2TargetData[BuildTargetPack.pack(keyId, typeId)] ?: return null
-    return type.cast(decodeValue(frame, BuildTargetData::class.java))
   }
 
   @VisibleForTesting
@@ -550,16 +588,13 @@ class SnapshotGeneration internal constructor(
   }
 
   fun findTargetsByFile(partialSnapshot: PersistentWorkspaceSnapshot, file: Path): Sequence<WorkspaceTargetKey> {
-    if (!isLive()) {
-      return emptySequence()
-    }
-    return (file2KeyIds[hashFilePath(file)] ?: return emptySequence())
-      .asSequence()
-      .mapNotNull { partialSnapshot.keyId2Target.get(it) }
+    val keyIds = read(empty = null) { file2KeyIds[hashFilePath(file)] } ?: return emptySequence()
+    return keyIds.asSequence().mapNotNull { partialSnapshot.keyId2Target.get(it) }
   }
 
+  // a repeated flush of the same change must not make the store dirty
   fun putFileMapping(hash: Long, keyIds: IntArrayList) {
-    if (!isLive()) {
+    if (!isValid() || file2KeyIds[hash] == keyIds) {
       return
     }
     // in contrast, we're using put() here
@@ -567,16 +602,16 @@ class SnapshotGeneration internal constructor(
   }
 
   fun removeFileMapping(hash: Long) {
-    if (!isLive()) {
+    if (!isValid() || !file2KeyIds.containsKey(hash)) {
       return
     }
     file2KeyIds.remove(hash)
   }
 
-  fun fileCount(): Int = if (isLive()) file2KeyIds.size else 0
+  fun fileCount(): Int = read(empty = 0) { file2KeyIds.size }
 
   @VisibleForTesting
-  fun refCount(): Int = if (isLive()) refs.size else 0
+  fun refCount(): Int = read(empty = 0) { refs.size }
 
   // <label id> -> <list of label id>
   fun saveExecutableTargets(map: Int2ObjectMap<IntArrayList>) {
@@ -589,14 +624,11 @@ class SnapshotGeneration internal constructor(
   }
 
   fun findExecutableTargets(partialSnapshot: PersistentWorkspaceSnapshot, label: Label): List<Label> {
-    if (!isLive()) {
-      return listOf()
-    }
     val labelId = partialSnapshot.labelId2Label.getReverseOrDefault(label, -1)
     if (labelId < 0) {
       return listOf()
     }
-    val executables = executables[labelId] ?: return listOf()
+    val executables = read(empty = null) { executables[labelId] } ?: return listOf()
     val executableLabels = ArrayList<Label>(executables.size)
     for (n in executables.indices) {
       val executableLabel = partialSnapshot.labelId2Label[executables.getInt(n)] ?: continue

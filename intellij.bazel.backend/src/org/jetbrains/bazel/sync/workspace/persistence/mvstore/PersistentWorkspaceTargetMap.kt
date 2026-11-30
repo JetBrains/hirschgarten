@@ -6,18 +6,15 @@ import org.jetbrains.bsp.protocol.BuildTarget
 import org.jetbrains.bsp.protocol.BuildTargetData
 import org.jetbrains.bsp.protocol.BuildTargetInfo
 
-internal class PersistentWorkspaceTargetMap(
-  val partialSnapshot: PersistentWorkspaceSnapshot,
-  val generation: SnapshotGeneration,
-) : WorkspaceTargetMap {
-  override fun findTargetInfoByKey(key: WorkspaceTargetKey): BuildTargetInfo? = generation.findTargetInfo(partialSnapshot, key)
+internal class PersistentWorkspaceTargetMap(val source: SnapshotSource) : WorkspaceTargetMap {
+  override fun findTargetInfoByKey(key: WorkspaceTargetKey): BuildTargetInfo? = source.reader.findTargetInfo(source.partial, key)
 
-  override fun allTargetInfos(): Sequence<BuildTargetInfo> = generation.scanAllTargetInfos(partialSnapshot)
+  override fun allTargetInfos(): Sequence<BuildTargetInfo> = source.reader.scanAllTargetInfos(source.partial)
 
-  override fun findTargetByKey(key: WorkspaceTargetKey): BuildTarget? = generation.findOrLoadTarget(partialSnapshot, key)
+  override fun findTargetByKey(key: WorkspaceTargetKey): BuildTarget? = source.reader.findOrLoadTarget(source.partial, key)
 
-  override fun allTargets(): Sequence<BuildTarget> = generation.scanAllTargets(partialSnapshot)
+  override fun allTargets(): Sequence<BuildTarget> = source.reader.scanAllTargets(source.partial)
 
   override fun <T : BuildTargetData> findTargetData(key: WorkspaceTargetKey, type: Class<T>): T? =
-    generation.findTargetData(partialSnapshot, key, type)
+    source.reader.findTargetData(source.partial, key, type)
 }
