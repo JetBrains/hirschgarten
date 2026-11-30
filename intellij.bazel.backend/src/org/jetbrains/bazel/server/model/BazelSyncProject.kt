@@ -4,6 +4,7 @@ import com.google.devtools.intellij.aspect.Common.ArtifactLocation
 import com.google.devtools.build.lib.query2.proto.proto2api.Build.Target
 import com.google.devtools.intellij.ideinfo.IntellijIdeInfo
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.bazel.bazelrunner.ShowRepoResult
 import org.jetbrains.bazel.commons.BazelRelease
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfiguration
@@ -30,7 +31,8 @@ data class AspectSyncProject(
   val targetProtoPaths: Set<Path>,
 
   val rootTargets: Set<WorkspaceTargetKey>,
-  val configurations: Map<WorkspaceConfigurationId, WorkspaceConfiguration>
+  val configurations: Map<WorkspaceConfigurationId, WorkspaceConfiguration>,
+  val moduleDefinions: Map<String, ShowRepoResult?>
 ) {
   operator fun plus(project: AspectSyncProject): AspectSyncProject {
     if (workspaceRoot != project.workspaceRoot) {
