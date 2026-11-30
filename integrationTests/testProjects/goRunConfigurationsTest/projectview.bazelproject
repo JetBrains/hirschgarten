@@ -14,4 +14,3 @@ build_flags:
 debug_flags:
   --define=precedence_a=debug_flags
   --define=precedence_b=debug_flags
-  --compilation_mode=opt
