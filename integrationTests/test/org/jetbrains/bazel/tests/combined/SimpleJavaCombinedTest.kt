@@ -1,6 +1,5 @@
 package org.jetbrains.bazel.tests.combined
 
-import com.intellij.driver.client.Remote
 import com.intellij.driver.sdk.invokeAction
 import com.intellij.driver.sdk.step
 import com.intellij.driver.sdk.ui.UiText.Companion.asString
@@ -301,9 +300,4 @@ class SimpleJavaCombinedTest : IdeStarterCombinedBaseTest() {
     }
   }
 
-}
-
-@Remote("com.intellij.openapi.vfs.VirtualFileManager")
-interface VirtualFileManager {
-  fun asyncRefresh(): Long
 }
