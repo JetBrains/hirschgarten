@@ -56,6 +56,8 @@
     <orderEntry type="module" module-name="intellij.java.jshell" scope="TEST" />
     <orderEntry type="module" module-name="intellij.tools.ide.metrics.collector" scope="TEST" />
     <orderEntry type="module" module-name="intellij.tools.ide.metrics.collector.starter" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.statistics" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.testFramework.teamCity" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.jackson" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.jackson.databind" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.jackson.module.kotlin" scope="TEST" />

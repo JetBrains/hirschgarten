@@ -3,18 +3,22 @@ package org.jetbrains.bazel.tests.performance
 import com.intellij.driver.sdk.step
 import com.intellij.driver.sdk.ui.components.common.ideFrame
 import com.intellij.ide.starter.driver.engine.runIdeWithDriver
+import com.intellij.ide.starter.extended.loadMetadataFromServer
 import com.intellij.ide.starter.extended.metrics.publishing.newIJPerfPublisher
+import com.intellij.ide.starter.extended.setupTestMetadataSchemeWithGroupsFromCode
 import com.intellij.ide.starter.ide.IDETestContext
 import com.intellij.ide.starter.junit5.PerformanceTest
+import com.intellij.ide.starter.models.TestCase
 import com.intellij.openapi.ui.playback.commands.AbstractCommand.CMD_PREFIX
 import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.TeamCityLogger
+import com.intellij.testFramework.TestApplicationManager
 import com.intellij.tools.ide.metrics.collector.OpenTelemetrySpanCollector
 import com.intellij.tools.ide.metrics.collector.metrics.MetricsSelectionStrategy
 import com.intellij.tools.ide.metrics.collector.metrics.PerformanceMetrics
 import com.intellij.tools.ide.metrics.collector.starter.collector.StarterTelemetryJsonMeterCollector
 import com.intellij.tools.ide.metrics.collector.starter.publishing.MetricsPublisher
-import com.intellij.tools.ide.metrics.collector.starter.publishing.publishOnlyProvidedMetrics
+import com.intellij.tools.ide.metrics.collector.starter.publishing.addProvidedMetricsCollector
 import com.intellij.tools.ide.metrics.collector.telemetry.SpanFilter
 import com.intellij.tools.ide.performanceTesting.commands.CommandChain
 import com.intellij.tools.ide.performanceTesting.commands.takeScreenshot
@@ -50,7 +54,7 @@ import kotlin.time.measureTimedValue
 
 /**
  * ```sh
- * bazel test //plugins/bazel/integrationTests:integrationTests_test --test_env=JB_TEST_FILTER=org.jetbrains.bazel.tests.performance.PerformanceTest --test_output=errors --nocache_test_results
+ * bazel test //plugins/bazel/integrationTests:integrationTests_test --test_env=JB_TEST_FILTER=org.jetbrains.bazel.tests.performance.PerformanceTest --jvmopt=-Didea.performance.tests=true --test_output=errors --nocache_test_results
  * ```
  */
 @PerformanceUnitTest
@@ -62,53 +66,64 @@ class PerformanceTest : IdeStarterBaseProjectTest() {
     val projectName = System.getenv("BAZEL_PERF_PROJECT_NAME") ?: "performance"
     return listOf(
       DynamicTest.dynamicTest("sync performance - $projectName") {
-        val context = createContext(projectName, IdeaBazelCases.withProject(getProjectInfoFromSystemProperties()))
-          .applyVMOptionsPatch { withXmx(11264) }
-        if (System.getProperty("bazel.ide.starter.test.prefetch.dependencies").toBoolean()) {
-          prefetchBazelDependencies(context)
-        }
-        val startResult =
-          try {
-            context
-              .runIdeWithDriver(runTimeout = timeout)
-              .useDriverAndCloseIde {
-                ideFrame {
-                  step("Collect performance metrics during Bazel sync") {
-                    execute { startRecordingMaxMemory() }
-                    execute { takeScreenshot("startSync") }
-                    execute { openBspToolWindow() }
-                    execute { takeScreenshot("openBspToolWindow") }
-                    execute { waitForBazelSync() }
-                    execute { recordMemory("bsp.used.after.sync.mb") }
-                    execute { stopRecordingMaxMemory() }
-                    execute { waitForSmartMode() }
-                    execute { recordMemory("bsp.used.after.indexing.mb") }
-                  }
-                  waitForIndicators(10.minutes)
-                }
-              }
-          }
-          finally {
-            copyIdeBazelLogs(context)
-          }
-
-        val spans = OpenTelemetrySpanCollector(SpanFilter.nameEquals("bsp.sync.project.ms")).collect(startResult.runContext.logsDir)
-
-        val meters =
-          StarterTelemetryJsonMeterCollector(MetricsSelectionStrategy.LATEST) {
-            it.name.startsWith("bsp.")
-          }.collect(startResult.runContext).map {
-            PerformanceMetrics.Metric.newCounter(it.id.name, it.value)
-          }
-
-        check(spans.size > 1) { "No spans received" }
-        check(meters.size > 1) { "No performance metrics received" }
-
-        MetricsPublisher.newIJPerfPublisher()
-          .configure { this.projectName = projectName }
-          .publishOnlyProvidedMetrics(startResult, spans + meters)
+        measureSync(projectName, IdeaBazelCases.withProject(getProjectInfoFromSystemProperties()))
       }
     )
+  }
+
+  private fun measureSync(projectName: String, case: TestCase<*>) {
+    // loadMetadataFromServer reads the product code from the application of the test JVM
+    TestApplicationManager.getInstance()
+    val context = createContext(projectName, case)
+      .applyVMOptionsPatch { withXmx(11264) }
+      .loadMetadataFromServer()
+      .setupTestMetadataSchemeWithGroupsFromCode()
+      .wipeEventLogDataDir()
+    if (System.getProperty("bazel.ide.starter.test.prefetch.dependencies").toBoolean()) {
+      prefetchBazelDependencies(context)
+    }
+    val startResult =
+      try {
+        context
+          .runIdeWithDriver(runTimeout = timeout)
+          .useDriverAndCloseIde {
+            ideFrame {
+              step("Collect performance metrics during Bazel sync") {
+                execute { startRecordingMaxMemory() }
+                execute { takeScreenshot("startSync") }
+                execute { openBspToolWindow() }
+                execute { takeScreenshot("openBspToolWindow") }
+                execute { waitForBazelSync() }
+                execute { recordMemory("bsp.used.after.sync.mb") }
+                execute { stopRecordingMaxMemory() }
+                execute { waitForSmartMode() }
+                execute { recordMemory("bsp.used.after.indexing.mb") }
+              }
+              waitForIndicators(10.minutes)
+            }
+          }
+      }
+      finally {
+        copyIdeBazelLogs(context)
+      }
+
+    val spans = OpenTelemetrySpanCollector(SpanFilter.nameEquals("bsp.sync.project.ms")).collect(startResult.runContext.logsDir)
+
+    val meters =
+      StarterTelemetryJsonMeterCollector(MetricsSelectionStrategy.LATEST) {
+        it.name.startsWith("bsp.")
+      }.collect(startResult.runContext).map {
+        PerformanceMetrics.Metric.newCounter(it.id.name, it.value)
+      }
+
+    check(spans.size > 1) { "No spans received" }
+    check(meters.size > 1) { "No performance metrics received" }
+
+    MetricsPublisher.newIJPerfPublisher()
+      .configure { this.projectName = projectName }
+      .addProvidedMetricsCollector(spans + meters)
+      .addMetricsCollector(BazelSyncFUSMetricsCollector())
+      .publish(startResult)
   }
 }
 
