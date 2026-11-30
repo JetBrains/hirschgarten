@@ -11,7 +11,7 @@ import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.languages.projectview.dropNoIde
 import org.jetbrains.bazel.progress.syncConsole
 import org.jetbrains.bazel.progress.withSubtask
-import org.jetbrains.bazel.server.BazelServerService
+import org.jetbrains.bazel.server.BazelServerFacade
 import org.jetbrains.bazel.server.bzlmod.extendRepoMapping
 import org.jetbrains.bazel.sync.workspace.BazelResolvedWorkspace
 import org.jetbrains.bsp.protocol.BuildTarget
@@ -24,60 +24,57 @@ import java.nio.file.Path
 
 @ApiStatus.Internal
 object BazelWorkspaceResolver {
-  suspend fun fetchPhasedWorkspace(project: Project, repoMapping: RepoMapping, taskId: TaskId): BazelResolvedWorkspace {
-    return BazelServerService.getInstance(project).connection.runWithServer(taskId) { server ->
-      val phasedSyncProject = server.workspaceBuildPhasedTargets(WorkspaceBuildTargetPhasedParams(taskId))
-      val phasedMapper = PhasedBazelProjectMapper(
-        bazelPathsResolver = server.bazelPathsResolver,
-        projectView = server.projectView,
-      )
-      val targets = phasedMapper.mapTargets(phasedSyncProject.modules)
-      BazelResolvedWorkspace(
-        workspaceName = null,
-        repoMapping = repoMapping,
-        rootTargets = targets.map { it.key }.toSet(),
-        targets = targets,
-        hasError = phasedSyncProject.hasError,
-        configurations = emptyMap(),
-      )
-    }
+  suspend fun fetchPhasedWorkspace(server: BazelServerFacade, repoMapping: RepoMapping, taskId: TaskId): BazelResolvedWorkspace {
+    val phasedSyncProject = server.workspaceBuildPhasedTargets(WorkspaceBuildTargetPhasedParams(taskId))
+    val phasedMapper = PhasedBazelProjectMapper(
+      bazelPathsResolver = server.bazelPathsResolver,
+      projectView = server.projectView,
+    )
+    val targets = phasedMapper.mapTargets(phasedSyncProject.modules)
+    return BazelResolvedWorkspace(
+      workspaceName = null,
+      repoMapping = repoMapping,
+      rootTargets = targets.map { it.key }.toSet(),
+      targets = targets,
+      hasError = phasedSyncProject.hasError,
+      configurations = emptyMap(),
+    )
   }
 
   suspend fun fetchAspectWorkspace(
     project: Project,
+    server: BazelServerFacade,
     repoMapping: RepoMapping,
     allKnownTargets: List<Label>?,
     build: Boolean,
     taskId: TaskId,
     selector: WorkspaceBuildTargetSelector,
   ): BazelResolvedWorkspace {
-    return BazelServerService.getInstance(project).connection.runWithServer(taskId) { server ->
-      reportIgnoredBazelBsp(project, taskId, server.bazelInfo.workspaceRoot)
+    reportIgnoredBazelBsp(project, taskId, server.bazelInfo.workspaceRoot)
 
-      val syncProject =
-        server.workspaceBuildTargets(WorkspaceBuildTargetParams(selector, build, allKnownTargets, repoMapping, taskId))
+    val syncProject =
+      server.workspaceBuildTargets(WorkspaceBuildTargetParams(selector, build, allKnownTargets, repoMapping, taskId))
 
-      val targets = project.syncConsole.withSubtask(
-        subtaskId = taskId.subTask("process_target_info"),
-        message = BazelBackendBundle.message("progress.title.process.workspace.targets"),
-      ) {
-        AspectBazelProjectMapper(project = project, server = server)
-          .mapTargets(targetInfoPaths = syncProject.targetProtoPaths, build = build, taskId = taskId)
-      }
-
-      reportImportedNoIdeTargets(project, taskId, targets, server.projectView.dropNoIde)
-
-      val extendedRepoMapping = extendRepoMapping(server, repoMapping, targets.map { it.id }, taskId, syncProject.moduleDefinions)
-
-      BazelResolvedWorkspace(
-        workspaceName = targets.firstOrNull()?.workspaceName ?: "_main",
-        repoMapping = extendedRepoMapping,
-        rootTargets = syncProject.rootTargets,
-        targets = targets,
-        hasError = syncProject.hasError,
-        configurations = syncProject.configurations,
-      )
+    val targets = project.syncConsole.withSubtask(
+      subtaskId = taskId.subTask("process_target_info"),
+      message = BazelBackendBundle.message("progress.title.process.workspace.targets"),
+    ) {
+      AspectBazelProjectMapper(project = project, server = server)
+        .mapTargets(targetInfoPaths = syncProject.targetProtoPaths, build = build, taskId = taskId)
     }
+
+    reportImportedNoIdeTargets(project, taskId, targets, server.projectView.dropNoIde)
+
+    val extendedRepoMapping = extendRepoMapping(server, repoMapping, targets.map { it.id }, taskId, syncProject.moduleDefinions)
+
+    return BazelResolvedWorkspace(
+      workspaceName = targets.firstOrNull()?.workspaceName ?: "_main",
+      repoMapping = extendedRepoMapping,
+      rootTargets = syncProject.rootTargets,
+      targets = targets,
+      hasError = syncProject.hasError,
+      configurations = syncProject.configurations,
+    )
   }
 
   private fun reportImportedNoIdeTargets(

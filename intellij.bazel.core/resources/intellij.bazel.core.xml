@@ -315,6 +315,10 @@
       serviceImplementation="org.jetbrains.bazel.server.connection.BazelServerServiceImpl"
       serviceInterface="org.jetbrains.bazel.server.BazelServerService"
     />
+    <projectService
+      serviceImplementation="org.jetbrains.bazel.server.connection.BazelInfoServiceImpl"
+      serviceInterface="org.jetbrains.bazel.bazelrunner.BazelInfoService"
+    />
 
     <consoleFilterProvider implementation="org.jetbrains.bazel.ui.console.BazelBuildTargetConsoleFilterProvider"/>
 

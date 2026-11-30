@@ -30,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.action.saveAllFiles
+import org.jetbrains.bazel.bazelrunner.BazelInfoService
 import org.jetbrains.bazel.commons.constants.Constants
 import org.jetbrains.bazel.config.BazelBackendBundle
 import org.jetbrains.bazel.config.rootDir
@@ -45,6 +46,7 @@ import org.jetbrains.bazel.progress.withSubtask
 import org.jetbrains.bazel.run.task.BazelBuildTaskListener
 import org.jetbrains.bazel.server.BazelServerFacade
 import org.jetbrains.bazel.server.BazelServerService
+import org.jetbrains.bazel.sync.BazelOutFileHardLinksState
 import org.jetbrains.bazel.sync.ProjectPostSyncHook
 import org.jetbrains.bazel.sync.ProjectPreSyncHook
 import org.jetbrains.bazel.sync.ProjectSyncAbortException
@@ -323,7 +325,9 @@ class ProjectSyncTask(
     try {
       executePreSyncHooks(progressReporter, taskId)
 
-      return BazelServerService.getInstance(project).connection.runWithServer(taskId) { server ->
+      val connection = BazelServerService.getInstance(project).connection
+      val bazelInfo = BazelInfoService.getInstance(project).resolveBazelInfo(taskId)
+      return connection.runWithServer(taskId, bazelInfo) { server ->
         server.withOutFileHardLinksSync(projectModelUpdated = { shouldUpdateProjectModel && syncScope is ProjectSyncScope.Full }) {
           server.bazelInfo.release.deprecated()?.let { deprecated ->
             project.syncConsole.addDiagnosticMessage(
@@ -493,6 +497,7 @@ class ProjectSyncTask(
     }
     finally {
       outFileHardLinks.onAfterSync(projectModelUpdated())
+      BazelOutFileHardLinksState.getInstance(project).allHardLinksCreatedSuccessfully = outFileHardLinks.allHardLinksCreatedSuccessfully
     }
   }
 
