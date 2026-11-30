@@ -115,6 +115,9 @@
     <orderEntry type="module" module-name="intellij.platform.projectModel.impl" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.junit4" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.execution" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.bazel.testFramework" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.bazel.integration.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.scratch.plugin" scope="TEST" />
   </component>
+  <component name="TestModuleProperties" production-module="intellij.bazel.integration.testFramework" />
 </module>

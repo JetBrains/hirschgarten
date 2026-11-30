@@ -80,6 +80,7 @@
     <orderEntry type="module" module-name="intellij.clion.test.catch.core" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.scratch.plugin" scope="TEST" />
     <orderEntry type="module" module-name="intellij.cidr.lang.base" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.bazel.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.bazel.runfiles" scope="TEST" />
   </component>
 </module>
