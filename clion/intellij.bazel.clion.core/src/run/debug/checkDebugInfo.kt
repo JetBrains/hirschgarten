@@ -1,6 +1,7 @@
 package org.jetbrains.bazel.clion.run.debug
 
-import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.CcDebugInfo
+import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.ActionInfo
+import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.CompilationMode
 import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.PlatformInfo
 import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.TargetIdeInfo
 import com.intellij.build.events.MessageEvent
@@ -29,7 +30,7 @@ private val GCC_DEBUG_LEVEL_FLAG = Regex("-g(\\d|gdb\\d?|dwarf(-\\d)?|lldb|sce|d
 @ApiStatus.Internal
 class CcDebugInfoCheck(private val ctx: CcDebugContext, private val compilers: List<CcCompilerInfo>) {
 
-  data class Issue(val label: Label, val action: CcDebugInfo.Action, val compilationMode: CcDebugInfo.CompilationMode) {
+  data class Issue(val label: Label, val action: ActionInfo, val compilationMode: CompilationMode) {
 
     override fun toString(): @NlsSafe String {
       return "$label (${action.mnemonic}, ${compilationMode.name.lowercase()}): ${action.argumentsList.joinToString(" ")}"
@@ -39,11 +40,11 @@ class CcDebugInfoCheck(private val ctx: CcDebugContext, private val compilers: L
   data class Result(val issues: List<Issue>) {
 
     /** Returns true if `--compilation_mode=dbg` might add the missing debug info. */
-    val isFixableByCompilationMode: Boolean get() = issues.all { it.compilationMode != CcDebugInfo.CompilationMode.DBG }
+    val isFixableByCompilationMode: Boolean get() = issues.all { it.compilationMode != CompilationMode.DBG }
   }
 
   /** Returns null if no toolchain of the last sync uses the executable of the action. */
-  private fun resolveCompilerKind(action: CcDebugInfo.Action): OCCompilerKind? {
+  private fun resolveCompilerKind(action: ActionInfo): OCCompilerKind? {
     val executable = action.argumentsList.firstOrNull() ?: return null
 
     return compilers.firstNotNullOfOrNull {
@@ -108,7 +109,7 @@ fun checkCcDebugInfo(targets: Collection<TargetIdeInfo>): CcDebugInfoCheck.Resul
 
 @VisibleForTesting
 @ApiStatus.Internal
-fun CcDebugInfo.Action.hasCompileDebugInfo(compilerKind: OCCompilerKind?): Boolean = when {
+fun ActionInfo.hasCompileDebugInfo(compilerKind: OCCompilerKind?): Boolean = when {
   compilerKind.hasAnyId(GNU_COMPILERS) -> {
     hasGccDebugInfo(argumentsList)
   }
@@ -148,7 +149,7 @@ private fun String.toMsvcOption(): String {
 
 @VisibleForTesting
 @ApiStatus.Internal
-fun CcDebugInfo.Action.hasLinkDebugInfo(compilerKind: OCCompilerKind?, os: OS): Boolean = when {
+fun ActionInfo.hasLinkDebugInfo(compilerKind: OCCompilerKind?, os: OS): Boolean = when {
   compilerKind.hasAnyId(GNU_COMPILERS) && os == OS.macOS -> {
     // on macOS the binary refers to the object files, and lldb finds them only with a relative path
     !hasStripFlag(argumentsList) && argumentsList.any { it.contains("-oso_prefix,") }
@@ -178,11 +179,11 @@ private fun hasMsvcDebugLinkFlag(arguments: List<String>): Boolean {
   return last == "/DEBUG" || last == "/DEBUG:FULL"
 }
 
-private fun TargetIdeInfo.compileActions(): List<CcDebugInfo.Action> {
+private fun TargetIdeInfo.compileActions(): List<ActionInfo> {
   return if (hasCcDebugInfo()) ccDebugInfo.compileActionsList else emptyList()
 }
 
-private fun TargetIdeInfo.linkActions(): List<CcDebugInfo.Action> {
+private fun TargetIdeInfo.linkActions(): List<ActionInfo> {
   return if (hasCcDebugInfo()) ccDebugInfo.linkActionsList else emptyList()
 }
 
@@ -194,6 +195,6 @@ private fun TargetIdeInfo.os(): OS = when (platformInfo.os) {
   else -> OS.CURRENT
 }
 
-private fun TargetIdeInfo.compilationMode(): CcDebugInfo.CompilationMode {
-  return ccDebugInfo?.compilationMode ?: CcDebugInfo.CompilationMode.UNRECOGNIZED
+private fun TargetIdeInfo.compilationMode(): CompilationMode {
+  return ccDebugInfo?.compilationMode ?: CompilationMode.UNRECOGNIZED
 }

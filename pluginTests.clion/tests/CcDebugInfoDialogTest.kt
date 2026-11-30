@@ -1,6 +1,6 @@
 package org.jetbrains.bazel.clion
 
-import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.CcDebugInfo.CompilationMode
+import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.CompilationMode
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.jetbrains.cidr.execution.CidrExecutionFixture
 import org.assertj.core.api.Assertions.assertThat

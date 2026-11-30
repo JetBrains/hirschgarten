@@ -1,6 +1,6 @@
 package org.jetbrains.bazel.clion.run.debug
 
-import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.CcDebugInfo
+import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.CompilationMode
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.project.Project
@@ -80,7 +80,7 @@ fun buildCcDebugInfoRequest(
 
   // a transition can set the compilation mode of a target, thus one build can mix the modes
   val withoutDbg = result.issues
-    .filter { it.compilationMode == CcDebugInfo.CompilationMode.FASTBUILD || it.compilationMode == CcDebugInfo.CompilationMode.OPT }
+    .filter { it.compilationMode == CompilationMode.FASTBUILD || it.compilationMode == CompilationMode.OPT }
     .map { it.label }
     .distinct()
 
