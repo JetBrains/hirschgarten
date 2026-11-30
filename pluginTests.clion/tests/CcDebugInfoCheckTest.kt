@@ -1,7 +1,8 @@
 package org.jetbrains.bazel.clion
 
+import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.ActionInfo
 import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.CcDebugInfo
-import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.CcDebugInfo.CompilationMode
+import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.CompilationMode
 import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.PlatformInfo
 import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.TargetIdeInfo
 import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.TargetKey
@@ -291,7 +292,7 @@ class CcDebugInfoCheckTest {
 
   @Test
   fun testActionWithoutArguments() {
-    val action = CcDebugInfo.Action.newBuilder().setMnemonic("CppCompile").build()
+    val action = ActionInfo.newBuilder().setMnemonic("CppCompile").build()
 
     val (_, result) = check(CcCompilerKind.GCC, target(MAIN, compile = listOf(action)))
 
@@ -358,16 +359,16 @@ class CcDebugInfoCheckTest {
   }
 }
 
-private fun compileAction(vararg arguments: String, executable: String = CC): CcDebugInfo.Action {
+private fun compileAction(vararg arguments: String, executable: String = CC): ActionInfo {
   return action("CppCompile", executable, arguments.asList())
 }
 
-private fun linkAction(vararg arguments: String, executable: String = CC): CcDebugInfo.Action {
+private fun linkAction(vararg arguments: String, executable: String = CC): ActionInfo {
   return action("CppLink", executable, arguments.asList())
 }
 
-private fun action(mnemonic: String, executable: String, arguments: List<String>): CcDebugInfo.Action {
-  return CcDebugInfo.Action.newBuilder()
+private fun action(mnemonic: String, executable: String, arguments: List<String>): ActionInfo {
+  return ActionInfo.newBuilder()
     .setMnemonic(mnemonic)
     .addArguments(executable)
     .addAllArguments(arguments)
@@ -391,8 +392,8 @@ private fun compiler(path: String, kind: OCCompilerKind): CcCompilerInfo {
 
 private fun target(
   label: Label,
-  compile: List<CcDebugInfo.Action> = emptyList(),
-  link: List<CcDebugInfo.Action> = emptyList(),
+  compile: List<ActionInfo> = emptyList(),
+  link: List<ActionInfo> = emptyList(),
   mode: CompilationMode = CompilationMode.FASTBUILD,
   os: PlatformInfo.OS = PlatformInfo.OS.LINUX,
 ): TargetIdeInfo {

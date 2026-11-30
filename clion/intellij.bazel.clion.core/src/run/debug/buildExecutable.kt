@@ -1,7 +1,7 @@
 package org.jetbrains.bazel.clion.run.debug
 
 import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.TargetIdeInfo
-import com.intellij.aspect.lib.INTELLIJ_CC_DEBUG_ASPECT
+import com.intellij.aspect.lib.INTELLIJ_DEBUG_ASPECT
 import com.intellij.aspect.lib.OutputGroups
 import com.intellij.aspect.lib.readTargetFromFile
 import com.intellij.build.events.MessageEvent
@@ -40,7 +40,7 @@ internal class CcDebugBuildResult(
   val targets: List<TargetIdeInfo>,
 )
 
-/** Returns the target that the `intellij_cc_debug_aspect` reported for the label. */
+/** Returns the target that the `intellij_debug_aspect` reported for the label. */
 internal fun Collection<TargetIdeInfo>.findDebugTarget(label: Label): TargetIdeInfo? {
   // it's very unlikely that the main target exists under two configurations here
   return firstOrNull { it.label() == label }
@@ -48,7 +48,7 @@ internal fun Collection<TargetIdeInfo>.findDebugTarget(label: Label): TargetIdeI
 
 /**
  * Builds the target and writes the run script with one `bazel run --script_path`. The same command
- * also runs the `intellij_cc_debug_aspect`, if the last sync deployed it.
+ * also runs the `intellij_debug_aspect`, if the last sync deployed it.
  */
 @Throws(ExecutionException::class)
 context(ctx: CcDebugContext)
@@ -144,13 +144,13 @@ context(ctx: CcDebugContext)
 private suspend fun isCcDebugAspectDeployed(): Boolean {
   val path = ctx.project.rootDir.toNioPath()
     .resolve(Constants.DOT_BAZELBSP_DIR_NAME)
-    .resolve(INTELLIJ_CC_DEBUG_ASPECT.location.file)
+    .resolve(INTELLIJ_DEBUG_ASPECT.location.file)
 
   return withContext(Dispatchers.IO) { Files.exists(path) }
 }
 
 private fun ccDebugAspectParams(): List<String> = listOf(
-  BazelFlag.aspect(resolveAspectLabel(INTELLIJ_CC_DEBUG_ASPECT.location.toString())),
+  BazelFlag.aspect(resolveAspectLabel(INTELLIJ_DEBUG_ASPECT.location.toString())),
   // keep the default outputs, otherwise bazel does not build the executable
   BazelFlag.outputGroups(listOf("+${OutputGroups.INFO.groupName}", "+${OutputGroups.DEBUG.groupName}")),
 )

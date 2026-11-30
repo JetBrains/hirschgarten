@@ -1,7 +1,7 @@
 package org.jetbrains.bazel.clion
 
-import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.CcDebugInfo
-import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.CcDebugInfo.CompilationMode
+import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.ActionInfo
+import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.CompilationMode
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.CoroutineStart
@@ -98,7 +98,7 @@ private fun result(vararg issues: Pair<Label, CompilationMode>): CcDebugInfoChec
   return CcDebugInfoCheck.Result(issues.map { (label, mode) -> CcDebugInfoCheck.Issue(label, ACTION, mode) })
 }
 
-private val ACTION: CcDebugInfo.Action = CcDebugInfo.Action.newBuilder()
+private val ACTION: ActionInfo = ActionInfo.newBuilder()
   .setMnemonic("CppCompile")
   .addArguments("/usr/bin/cc")
   .addArguments("-O2")
