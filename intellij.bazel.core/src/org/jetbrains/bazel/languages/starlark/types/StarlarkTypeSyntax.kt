@@ -5,6 +5,7 @@ import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiFile
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.bazel.commons.BazelRelease
 import org.jetbrains.bazel.commons.StarlarkTypeSemantics
 import org.jetbrains.bazel.label.Apparent
 import org.jetbrains.bazel.label.Canonical
@@ -16,6 +17,35 @@ import org.jetbrains.bazel.languages.starlark.repomapping.findContainingBazelRep
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot
 import org.jetbrains.bazel.sync.workspace.snapshot.hasCommonSyncConfig
 import org.jetbrains.bazel.sync.workspace.snapshot.safeWorkspaceSnapshotOrNull
+
+@ApiStatus.Internal
+sealed interface StarlarkTypeSyntaxSupportStatus {
+  data object Enabled : StarlarkTypeSyntaxSupportStatus
+
+  data object NotBzlFile : StarlarkTypeSyntaxSupportStatus
+
+  data class UnsupportedRelease(val release: BazelRelease) : StarlarkTypeSyntaxSupportStatus
+
+  data object SyntaxFlagOff : StarlarkTypeSyntaxSupportStatus
+
+  data object PathNotAllowed : StarlarkTypeSyntaxSupportStatus
+
+  companion object {
+
+    fun of(file: VirtualFile, project: Project): StarlarkTypeSyntaxSupportStatus {
+      if (file.extension != "bzl") return NotBzlFile
+      val snapshot = project.safeWorkspaceSnapshotOrNull?.takeIf { it.hasCommonSyncConfig }
+      val semantics = starlarkTypeSemantics(snapshot)
+      val release = snapshot?.bazelInfo?.release
+      return when {
+        semantics.isTypeSyntaxAllowed(project, file) -> Enabled
+        semantics.isTypeSyntaxEnabled -> PathNotAllowed
+        StarlarkTypeSemantics.isDisabled(release) -> UnsupportedRelease(release)
+        else -> SyntaxFlagOff
+      }
+    }
+  }
+}
 
 @ApiStatus.Internal
 fun PsiFile.isStarlarkTypeSyntaxEnabled(project: Project): Boolean {
