@@ -3,14 +3,18 @@ package org.jetbrains.bazel.tests.golang
 import com.intellij.driver.client.Driver
 import com.intellij.driver.sdk.step
 import com.intellij.driver.sdk.ui.components.UiComponent.Companion.waitFound
+import com.intellij.driver.sdk.ui.components.common.IdeaFrameUI
 import com.intellij.driver.sdk.ui.components.common.ideFrame
 import com.intellij.driver.sdk.ui.components.common.toolwindows.debugToolWindow
+import com.intellij.driver.sdk.ui.components.elements.button
+import com.intellij.driver.sdk.ui.components.elements.dialog
 import com.intellij.driver.sdk.ui.components.elements.popup
 import com.intellij.ide.starter.ide.IDETestContext
 import com.intellij.tools.ide.performanceTesting.commands.openFile
 import com.intellij.tools.ide.performanceTesting.commands.removeAllBreakpoints
 import com.intellij.tools.ide.performanceTesting.commands.runConfiguration
 import com.intellij.tools.ide.performanceTesting.commands.setBreakpoint
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.base.execute
 import org.jetbrains.bazel.data.BazelProjectConfigurer
 import org.jetbrains.bazel.data.GoLandBazelCases
@@ -53,6 +57,8 @@ internal class GoRunConfigurationsTest : IdeStarterCombinedBaseTest() {
 
         step("Run with debug") { x { byAccessibleName("Debug '//:main_binary'") }.click() }
 
+        acceptDebugInfoDialog()
+
         step("Wait for run config to finish") {
           consoleView.waitFound(timeout = 3.minutes)
           consoleView.waitContainsText("Execution finished", timeout = 3.minutes)
@@ -67,7 +73,7 @@ internal class GoRunConfigurationsTest : IdeStarterCombinedBaseTest() {
           consoleView.waitContainsText("Flag precedence: a=debug_flags b=run_configuration", timeout = 5.seconds)
         }
 
-        step("Check that the forced --compilation_mode=dbg overrides --compilation_mode=opt from debug_flags") {
+        step("Check that the rebuild uses --compilation_mode=dbg") {
           consoleView.waitContainsText("Compilation mode: dbg", timeout = 5.seconds)
         }
       }
@@ -202,5 +208,15 @@ internal class GoRunConfigurationsTest : IdeStarterCombinedBaseTest() {
       takeScreenshot("goDebug${name}Results")
     }
     execute { removeAllBreakpoints() }
+  }
+}
+
+@ApiStatus.Internal
+fun IdeaFrameUI.acceptDebugInfoDialog() {
+  step("Set the compilation mode to dbg in the debug info dialog") {
+    dialog(title = "No Debug Info") {
+      waitFound(timeout = 3.minutes)
+      button("Set Compilation Mode to dbg").click()
+    }
   }
 }

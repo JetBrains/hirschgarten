@@ -58,6 +58,7 @@ internal class GoRunConfigurationsSymlinkPrefixTest : IdeStarterBaseProjectTest(
             clickRunGutterOnLine(0)
             popup().waitOneContainsText("Debug '//lib:lib_test'").click()
           }
+          acceptDebugInfoDialog()
           step("Debugger stops at all breakpoints") {
             repeat(2) { i ->
               waitForDebuggerPausedAt("TestAdd", "TestSubtract")
