@@ -93,6 +93,7 @@ jvm_library(
         "//aspect-sdk:libraries-bazel-aspect-sdk",
         "//java/intellij.bazel.java.common:bazel-java-common",
         "//misc/intellij.bazel.sh:bazel-sh",
+        "//pluginTests/testFramework",
     ],
 )
 

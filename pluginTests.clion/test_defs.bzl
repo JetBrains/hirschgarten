@@ -66,6 +66,7 @@ CC_TEST_DEPS = [
     "//CIDR/clion-test-catch/core",
     "@community//platform/scratch/plugin",
     "//CIDR/cidr-lang-base",
+    "//plugins/bazel/pluginTests/testFramework",
     "@community//platform/bazel-runfiles",
 ]
 

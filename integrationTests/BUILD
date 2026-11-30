@@ -17,7 +17,7 @@ kt_integration_test_suite(
     runtime_deps = INTELLIJ_RUNTIME_DEPS,
     deps = [
         "//commons/src/main/kotlin/org/jetbrains/bazel/commons",
-        "//integrationTests/compat/hirschgarten",
+        "//integrationTests/testFramework",
         "//plugin-bazel",
         "//pluginTests:test_fixtures",
     ] + INTELLIJ_DEPS,
