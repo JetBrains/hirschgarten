@@ -18,6 +18,7 @@ import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceE
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStarExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkSubscriptionExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkTupleExpression
+import org.jetbrains.bazel.languages.starlark.psi.expressions.unwrapParentheses
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAssignmentStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAugAssignmentStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkForStatement
@@ -35,7 +36,7 @@ class StarlarkInvalidAssignmentTargetInspection : LocalInspectionTool() {
 
     override fun visitAugAssignmentStatement(node: StarlarkAugAssignmentStatement) {
       val lhs = node.leftHandSide() ?: return
-      val target = unwrapParentheses(lhs)
+      val target = lhs.unwrapParentheses()
       if (target is StarlarkTupleExpression || target is StarlarkListLiteralExpression) {
         holder.registerProblem(lhs, StarlarkBundle.message("inspection.description.assignment.target.augmented.sequence"))
         return
@@ -60,8 +61,8 @@ class StarlarkInvalidAssignmentTargetInspection : LocalInspectionTool() {
         is StarlarkSubscriptionExpression,
         is StarlarkReferenceExpression -> null
         is StarlarkParenthesizedExpression -> {
-          val inner = target.childrenOfType<StarlarkBaseElement>().singleOrNull()
-          if (inner != null) firstInvalidTarget(inner) else target
+          val inner = target.unwrapParentheses()
+          if (inner != target) firstInvalidTarget(inner) else target
         }
 
         is StarlarkTupleExpression,
@@ -76,14 +77,6 @@ class StarlarkInvalidAssignmentTargetInspection : LocalInspectionTool() {
 
         else -> target
       }
-
-    private fun unwrapParentheses(element: PsiElement): PsiElement {
-      var current = element
-      while (current is StarlarkParenthesizedExpression) {
-        current = current.childrenOfType<StarlarkBaseElement>().singleOrNull() ?: return current
-      }
-      return current
-    }
 
     /**
      * A starred target is valid only as an element of a tuple or a list, so only its operand is checked here.
