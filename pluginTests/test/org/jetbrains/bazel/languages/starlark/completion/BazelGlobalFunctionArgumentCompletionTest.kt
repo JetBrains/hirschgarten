@@ -3,7 +3,6 @@ package org.jetbrains.bazel.languages.starlark.completion
 import com.intellij.testFramework.runInEdtAndWait
 import io.kotest.matchers.collections.shouldContainAll
 import org.jetbrains.bazel.commons.BazelRelease
-import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunctions
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
 import org.jetbrains.bazel.test.framework.completeBasicLookupStrings
@@ -22,11 +21,7 @@ class BazelGlobalFunctionArgumentCompletionTest {
 
     val lookups = myFixture.completeBasicLookupStrings()
 
-    val expectedArgNames =
-      BazelGlobalFunctions.moduleGlobalFunctions(myFixture.project)["module"]!!
-        .params
-        .filter { it.name.contains('a') }
-        .map { it.name }
+    val expectedArgNames = setOf("compatibility_level", "repo_name", "bazel_compatibility")
     lookups shouldContainAll expectedArgNames
   }
 
@@ -37,11 +32,7 @@ class BazelGlobalFunctionArgumentCompletionTest {
 
     val lookups = myFixture.completeBasicLookupStrings()
 
-    val expectedArgNames =
-      BazelGlobalFunctions.moduleGlobalFunctions(myFixture.project)["module"]!!
-        .params
-        .filter { it.name.contains('a') && it.name != "name" }
-        .map { it.name }
+    val expectedArgNames = setOf("compatibility_level", "repo_name", "bazel_compatibility")
     lookups shouldContainAll expectedArgNames
   }
 

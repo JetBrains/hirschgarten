@@ -16,13 +16,11 @@ import com.intellij.psi.util.findParentOfType
 import com.intellij.util.PlatformIcons
 import com.intellij.util.ProcessingContext
 import org.jetbrains.bazel.languages.bazelrc.completion.letIf
-import org.jetbrains.bazel.languages.starlark.bazel.BazelFileType
 import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunction
 import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunctionParameter
 import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunctions
 import org.jetbrains.bazel.languages.starlark.bazel.hasNameOrAlias
 import org.jetbrains.bazel.languages.starlark.completion.lookups.StarlarkNamedLookupElement
-import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkArgumentExpression
@@ -39,25 +37,14 @@ internal class StarlarkArgumentCompletionContributor : CompletionContributor() {
 }
 
 private object StarlarkArgumentCompletionProvider : CompletionProvider<CompletionParameters>() {
-  private fun fileTypeToGlobalFunctions(file: StarlarkFile): Map<String, BazelGlobalFunction> {
-    val project = file.project
-    return when (file.getBazelFileType()) {
-      BazelFileType.EXTENSION -> BazelGlobalFunctions.extensionGlobalFunctions(project)
-      BazelFileType.BUILD -> BazelGlobalFunctions.buildGlobalFunctions(project)
-      BazelFileType.MODULE -> BazelGlobalFunctions.moduleGlobalFunctions(project)
-      BazelFileType.WORKSPACE -> BazelGlobalFunctions.moduleGlobalFunctions(project)
-    } + BazelGlobalFunctions.starlarkGlobalFunctions(project)
-  }
 
   override fun addCompletions(
     parameters: CompletionParameters,
     context: ProcessingContext,
     result: CompletionResultSet,
   ) {
-    val file = parameters.originalFile as? StarlarkFile ?: return
-    val starlarkCallExpression = parameters.position.findParentOfType<StarlarkCallExpression>()
-    val functionName = starlarkCallExpression?.firstChild?.text ?: return
-    val globalFunction = fileTypeToGlobalFunctions(file)[functionName]
+    val starlarkCallExpression = parameters.position.findParentOfType<StarlarkCallExpression>() ?: return
+    val globalFunction = BazelGlobalFunctions.by(starlarkCallExpression)
 
     if (globalFunction != null) {
       val argumentList = (starlarkCallExpression.lastChild as StarlarkArgumentList).getArgumentNames()

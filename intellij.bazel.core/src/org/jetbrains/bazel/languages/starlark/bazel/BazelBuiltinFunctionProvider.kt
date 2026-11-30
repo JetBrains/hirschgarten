@@ -40,9 +40,14 @@ import kotlin.io.path.Path
 internal class BazelBuiltinFunctionProvider : StarlarkGlobalFunctionProvider {
 
   @Volatile
-  private var cached: Pair<SemVer, List<BazelGlobalFunction>>? = null
+  private var cached: BuiltinFunctions? = null
 
-  override fun functions(project: Project): List<BazelGlobalFunction> {
+  override fun functions(project: Project): List<BazelGlobalFunction> = builtinFunctions(project)?.functions.orEmpty()
+
+  override fun functions(project: Project, name: String): List<BazelGlobalFunction> =
+    builtinFunctions(project)?.functionsByName[name].orEmpty()
+
+  private fun builtinFunctions(project: Project): BuiltinFunctions? {
     // Only a synced snapshot has a real release. Before the first sync, the fallbacks apply.
     val snapshot = project.service<WorkspaceSnapshotService>().snapshot.value
     val syncedRelease = snapshot.bazelInfo.release.takeIf { snapshot.hasCommonSyncConfig }
@@ -54,19 +59,26 @@ internal class BazelBuiltinFunctionProvider : StarlarkGlobalFunctionProvider {
         .lastOrNull { it <= currentVersion }
         ?: BUILTIN_AVAILABLE_VERSIONS.firstOrNull() // version too old, use earliest
     }
-    return selectedVersion?.let { loadBuiltinFunctions(it) } ?: emptyList()
+    return selectedVersion?.let { loadBuiltinFunctions(it) }
   }
 
-  private fun loadBuiltinFunctions(version: SemVer): List<BazelGlobalFunction> = synchronized(this) {
-    cached?.let { (v, fns) -> if (v == version) return@synchronized fns }
+  private fun loadBuiltinFunctions(version: SemVer): BuiltinFunctions? = synchronized(this) {
+    cached?.let { if (it.version == version) return@synchronized it }
     val path = "/bazelSignatures/builtins/builtins@$version.json"
-    val stream = javaClass.getResourceAsStream(path) ?: return@synchronized emptyList()
-    val functions = stream.use { Gson().fromJson(it.bufferedReader(), bazelGlobalFunctionListTypeToken) }
-    cached = version to functions
-    return@synchronized functions
+    val stream = javaClass.getResourceAsStream(path) ?: return@synchronized null
+    val functions: List<BazelGlobalFunction> = stream.use { Gson().fromJson(it.bufferedReader(), bazelGlobalFunctionListTypeToken) }
+    val loaded = BuiltinFunctions(version, functions, functions.groupBy { it.name })
+    cached = loaded
+    return@synchronized loaded
   }
 
   private val bazelGlobalFunctionListTypeToken = object : TypeToken<List<BazelGlobalFunction>>() {}
+
+  private class BuiltinFunctions(
+    val version: SemVer,
+    val functions: List<BazelGlobalFunction>,
+    val functionsByName: Map<String, List<BazelGlobalFunction>>,
+  )
 }
 
 private fun BazelRelease?.orFromBazelVersionFileIn(

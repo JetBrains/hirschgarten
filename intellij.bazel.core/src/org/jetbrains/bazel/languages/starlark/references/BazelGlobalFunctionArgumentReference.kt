@@ -23,8 +23,7 @@ internal class BazelGlobalFunctionArgumentReference(val element: StarlarkNamedAr
     val argumentList = element.parent ?: return emptyList()
     val callExpression = argumentList.parent as? StarlarkCallExpression ?: return emptyList()
     val argumentName = element.getName() ?: return emptyList()
-    val functionName = callExpression.getCalledFunctionName() ?: return emptyList()
-    val function = BazelGlobalFunctions.getFunctionByName(functionName, element.project) ?: return emptyList()
+    val function = BazelGlobalFunctions.by(callExpression) ?: return emptyList()
     val arg = function.params.find { it.hasNameOrAlias(argumentName) } ?: return emptyList()
     return listOf(BazelGlobalFunctionArgumentDocumentationSymbol(arg, element.project))
   }

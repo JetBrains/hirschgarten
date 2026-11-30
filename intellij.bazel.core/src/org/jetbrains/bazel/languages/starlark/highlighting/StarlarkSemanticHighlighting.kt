@@ -10,7 +10,7 @@ import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.Starlark
 import org.jetbrains.bazel.languages.starlark.psi.expressions.isBazelFileTopLevelCall
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDeclaration
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkTypeParameter
-import org.jetbrains.bazel.languages.starlark.psi.isInTypeExpression
+import org.jetbrains.bazel.languages.starlark.utils.isInTypeExpression
 
 /**
  * Resolves the semantic highlighting color for a Starlark leaf token.

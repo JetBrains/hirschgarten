@@ -26,13 +26,13 @@ import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkCallable
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDeclaration
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkParameterList
 import org.jetbrains.bazel.languages.starlark.psi.isBinding
-import org.jetbrains.bazel.languages.starlark.psi.isInTypeExpression
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkBindingStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkForStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkLoadStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkLoadValue
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkNamedLoadValue
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkStringLoadValue
+import org.jetbrains.bazel.languages.starlark.utils.isInTypeExpression
 
 @ApiStatus.Internal
 class StarlarkVariableUsageInspection : LocalInspectionTool() {
@@ -48,7 +48,7 @@ class StarlarkVariableUsageInspection : LocalInspectionTool() {
     override fun visitFile(psiFile: PsiFile) {
       val file = psiFile as? StarlarkFile ?: return
       scopeIndex = StarlarkScopeIndex.getOrBuild(file)
-      knownGlobalNames = BazelGlobalFunctions.globalFunctions(file.project).keys
+      knownGlobalNames = BazelGlobalFunctions.all(at = psiFile).keys
       collectReferences(file).forEach(::checkReference)
     }
 

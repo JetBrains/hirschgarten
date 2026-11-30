@@ -51,8 +51,7 @@ class StarlarkGlobalFunctionInfoProvider : StarlarkFunctionInfoProvider {
     if (call.parent?.parent !is StarlarkFile) return null
     if (call.resolvesToValidTarget()) return null
 
-    val functionName = call.firstChild?.text ?: return null
-    val function = BazelGlobalFunctions.getFunctionByName(functionName, call.project) ?: return null
+    val function = BazelGlobalFunctions.by(call = call, ignoreEnv = true) ?: return null
     val params = function.params.map {
       StarlarkFuncParam(it.name, it.positional, it.named, it.required, it.isVarArgs(), it.isKwArgs(), it.aliases)
     }

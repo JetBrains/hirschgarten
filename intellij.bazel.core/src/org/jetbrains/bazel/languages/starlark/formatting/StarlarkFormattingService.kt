@@ -117,6 +117,8 @@ internal class StarlarkFormattingService : AsyncDocumentFormattingService() {
       BazelFileType.EXTENSION -> "bzl"
       BazelFileType.MODULE -> "module"
       BazelFileType.WORKSPACE -> "workspace"
+      BazelFileType.REPO -> "repo"
+      BazelFileType.VENDOR -> "vendor"
     }
 
   override fun getNotificationGroupId(): String = NOTIFICATION_GROUP_ID

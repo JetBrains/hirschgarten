@@ -11,19 +11,16 @@ import com.intellij.codeInsight.completion.InsertionContext
 import com.intellij.codeInsight.completion.util.ParenthesesInsertHandler
 import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.codeInsight.lookup.LookupElementBuilder
-import com.intellij.openapi.project.Project
 import com.intellij.patterns.PatternCondition
 import com.intellij.patterns.PlatformPatterns.psiComment
 import com.intellij.patterns.PlatformPatterns.psiElement
-import com.intellij.patterns.PlatformPatterns.psiFile
+import com.intellij.psi.PsiElement
 import com.intellij.util.PlatformIcons
 import com.intellij.util.ProcessingContext
 import org.jetbrains.bazel.languages.starlark.StarlarkLanguage
-import org.jetbrains.bazel.languages.starlark.bazel.BazelFileType
 import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunction
 import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunctions
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
-import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
 import org.jetbrains.bazel.languages.starlark.psi.isBinding
@@ -31,34 +28,8 @@ import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkExpressionS
 
 internal class BazelGlobalFunctionCompletionContributor : CompletionContributor() {
   init {
-    extend(CompletionType.BASIC, globalFunctionCompletionElement(), StarlarkFunctionCompletionProvider)
-    extend(
-      CompletionType.BASIC,
-      fileSpecificFunctionCompletionElement(BazelFileType.EXTENSION),
-      BazelBzlFunctionCompletionProvider,
-    )
-    extend(
-      CompletionType.BASIC,
-      fileSpecificFunctionCompletionElement(BazelFileType.BUILD),
-      BazelBuildFunctionCompletionProvider,
-    )
-    extend(
-      CompletionType.BASIC,
-      fileSpecificFunctionCompletionElement(BazelFileType.MODULE),
-      BazelModuleFunctionCompletionProvider,
-    )
-    extend(
-      CompletionType.BASIC,
-      fileSpecificFunctionCompletionElement(BazelFileType.WORKSPACE),
-      BazelWorkspaceFunctionCompletionProvider,
-    )
+    extend(CompletionType.BASIC, globalFunctionCompletionElement(), BazelFunctionCompletionProvider())
   }
-
-  private fun fileSpecificFunctionCompletionElement(bazelFileType: BazelFileType) = globalFunctionCompletionElement()
-    .inFile(
-      psiFile(StarlarkFile::class.java)
-        .with(bazelFileTypeCondition(bazelFileType)),
-    )
 
   private fun globalFunctionCompletionElement() =
     psiElement()
@@ -67,11 +38,6 @@ internal class BazelGlobalFunctionCompletionContributor : CompletionContributor(
       .andNot(psiElement().withParent(psiElement(StarlarkReferenceExpression::class.java).with(bindingCondition)))
       .andNot(psiComment())
       .andNot(psiElement().afterLeaf(psiElement(StarlarkTokenTypes.DOT)))
-
-  private fun bazelFileTypeCondition(bazelFileType: BazelFileType) =
-    object : PatternCondition<StarlarkFile>("withBazelFileType") {
-      override fun accepts(file: StarlarkFile, context: ProcessingContext): Boolean = file.getBazelFileType() == bazelFileType
-    }
 }
 
 // A new name in a target position is no call of a global function.
@@ -80,19 +46,18 @@ private val bindingCondition =
     override fun accepts(reference: StarlarkReferenceExpression, context: ProcessingContext): Boolean = reference.isBinding()
   }
 
-private abstract class BazelFunctionCompletionProvider : CompletionProvider<CompletionParameters>() {
+private class BazelFunctionCompletionProvider : CompletionProvider<CompletionParameters>() {
 
   override fun addCompletions(
     parameters: CompletionParameters,
     context: ProcessingContext,
     result: CompletionResultSet,
   ) {
-    val project = parameters.editor.project ?: return
     if (parameters.isInStatementPosition()) {
-      getFunctions(project).forEach { result.addElement(functionLookupElement(it)) }
+      getFunctions(parameters.position).forEach { result.addElement(functionLookupElement(it)) }
       return
     }
-    getFunctions(project)
+    getFunctions(parameters.position)
       .filter { it.returnType != null }
       .forEach { result.addElement(functionLookupElement(it)) }
   }
@@ -104,7 +69,9 @@ private abstract class BazelFunctionCompletionProvider : CompletionProvider<Comp
       else -> false
     }
 
-  protected abstract fun getFunctions(project: Project): Collection<BazelGlobalFunction>
+  private fun getFunctions(at: PsiElement) = BazelGlobalFunctions
+    .all(at)
+    .values
 
   private fun functionLookupElement(function: BazelGlobalFunction): LookupElement =
     LookupElementBuilder
@@ -140,34 +107,4 @@ private object ListLiteralArgumentInsertHandler : InsertHandler<LookupElement> {
     }
     AutoPopupController.getInstance(context.project).scheduleAutoPopup(editor)
   }
-}
-
-private object StarlarkFunctionCompletionProvider : BazelFunctionCompletionProvider() {
-  override fun getFunctions(project: Project): Collection<BazelGlobalFunction> = BazelGlobalFunctions
-    .starlarkGlobalFunctions(project)
-    .values
-}
-
-private object BazelBzlFunctionCompletionProvider : BazelFunctionCompletionProvider() {
-  override fun getFunctions(project: Project): Collection<BazelGlobalFunction> = BazelGlobalFunctions
-    .extensionGlobalFunctions(project)
-    .values
-}
-
-private object BazelBuildFunctionCompletionProvider : BazelFunctionCompletionProvider() {
-  override fun getFunctions(project: Project): Collection<BazelGlobalFunction> = BazelGlobalFunctions
-    .buildGlobalFunctions(project)
-    .values
-}
-
-private object BazelModuleFunctionCompletionProvider : BazelFunctionCompletionProvider() {
-  override fun getFunctions(project: Project): Collection<BazelGlobalFunction> = BazelGlobalFunctions
-    .moduleGlobalFunctions(project)
-    .values
-}
-
-private object BazelWorkspaceFunctionCompletionProvider : BazelFunctionCompletionProvider() {
-  override fun getFunctions(project: Project): Collection<BazelGlobalFunction> = BazelGlobalFunctions
-    .moduleGlobalFunctions(project)
-    .values
 }

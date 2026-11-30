@@ -8,6 +8,8 @@ enum class BazelFileType {
   EXTENSION,
   MODULE,
   WORKSPACE,
+  REPO,
+  VENDOR
   ;
 
   companion object {
@@ -20,6 +22,8 @@ enum class BazelFileType {
         "MODULE.bazel" to MODULE,
         "WORKSPACE.bazel" to WORKSPACE,
         "WORKSPACE" to WORKSPACE,
+        "REPO.bazel" to REPO,
+        "VENDOR.bazel" to VENDOR
       )
   }
 }

@@ -12,7 +12,8 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.jetbrains.bazel.commons.BazelRelease
 import org.jetbrains.bazel.test.framework.BazelTestApplication
-import org.jetbrains.bazel.test.framework.testproject.testBazelProjectFixture
+import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
+import org.jetbrains.bazel.test.framework.testBazel
 import org.jetbrains.bazel.test.framework.testproject.sync
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.DynamicTest.dynamicTest
@@ -20,21 +21,26 @@ import org.junit.jupiter.api.TestFactory
 
 @BazelTestApplication
 class BazelGlobalFunctionsTest {
+  private val fixture by bazelCodeInsightFixture()
 
-  companion object {
-    private val testBazel by testBazelProjectFixture()
-  }
-
-  // All tests share one project, so each test sets the release that it checks.
   private fun functionsFor(release: BazelRelease): Map<String, BazelGlobalFunction> {
-    setBazelReleaseVersion(release)
-    return BazelGlobalFunctions.globalFunctions(testBazel.project)
+    fixture.testBazel.sync { release(release) }
+    val buildFile = fixture.addFileToProject("BUILD.bazel", """""")
+    val moduleFile = fixture.addFileToProject("MODULE.bazel", """""")
+    val bzlFile = fixture.addFileToProject("test.bzl", """""")
+    val vendorFile = fixture.addFileToProject("VENDOR.bazel", """""")
+    val repoFile = fixture.addFileToProject("REPO.bazel", """""")
+    val files = listOf(buildFile, moduleFile, bzlFile, vendorFile, repoFile)
+    return files
+      .flatMap { BazelGlobalFunctions.all(it).values }
+      .associateBy { it.name }
   }
+
+  private fun findFunction(name: String, release: BazelRelease = latestRelease): BazelGlobalFunction? =
+    functionsFor(release)[name]
 
   private fun getFunction(name: String, release: BazelRelease = latestRelease): BazelGlobalFunction =
-    functionsFor(release)[name] ?: error("Function '$name' not found for Bazel $release")
-
-  private fun setBazelReleaseVersion(release: BazelRelease) = testBazel.sync { release(release) }
+    findFunction(name, release) ?: error("Function '$name' not found for Bazel $release")
 
   @TestFactory
   fun `builtin functions should be present across all versions`(): List<DynamicTest> {
@@ -47,8 +53,7 @@ class BazelGlobalFunctionsTest {
     return builtinFunctionNames.flatMap { name ->
       majorVersions.map { version ->
         dynamicTest("$version: $name") {
-          setBazelReleaseVersion(version)
-          BazelGlobalFunctions.getFunctionByName(name, testBazel.project) shouldNotBe null
+          findFunction(name, version) shouldNotBe null
         }
       }
     }
@@ -65,8 +70,7 @@ class BazelGlobalFunctionsTest {
     return ruleNames.flatMap { name ->
       majorVersions.map { version ->
         dynamicTest("$version: $name") {
-          setBazelReleaseVersion(version)
-          BazelGlobalFunctions.getFunctionByName(name, testBazel.project) shouldNotBe null
+          findFunction(name, version) shouldNotBe null
         }
       }
     }
@@ -98,9 +102,7 @@ class BazelGlobalFunctionsTest {
           addPresenceTest(func.name, builtinVersions[builtinVersions.indexOf(removedVersion) - 1])
           add(
             dynamicTest("$removedVersion: ${func.name} is absent") {
-              setBazelReleaseVersion(removedVersion.toBazelRelease())
-              BazelGlobalFunctions.getFunctionByName(func.name, testBazel.project)
-                ?.let { error("Function '${func.name}' should not exist for Bazel $removedVersion") }
+              findFunction(func.name, removedVersion.toBazelRelease())?.let { error("Function '${func.name}' should not exist for Bazel $removedVersion") }
             },
           )
         }
@@ -293,8 +295,7 @@ class BazelGlobalFunctionsTest {
   private fun MutableList<DynamicTest>.addPresenceTest(funcName: String, version: String) {
     add(
       dynamicTest("$version: $funcName is present") {
-        setBazelReleaseVersion(version.toBazelRelease())
-        BazelGlobalFunctions.getFunctionByName(funcName, testBazel.project)
+        findFunction(funcName, version.toBazelRelease())
         ?: error("Function '$funcName' not found for Bazel $version")
       },
     )
@@ -305,8 +306,7 @@ class BazelGlobalFunctionsTest {
     if (prevIndex < 0) return
     val previousVersion = builtinVersions[prevIndex]
     val test = dynamicTest("$previousVersion: $funcName is absent") {
-      setBazelReleaseVersion(previousVersion.toBazelRelease())
-      BazelGlobalFunctions.getFunctionByName(funcName, testBazel.project)
+      findFunction(funcName, previousVersion.toBazelRelease())
         ?.let { error("Function '$funcName' should not exist for Bazel $previousVersion") }
     }
     add(test)

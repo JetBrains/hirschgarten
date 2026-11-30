@@ -2,13 +2,19 @@ package org.jetbrains.bazel.languages.starlark.completion
 
 import com.intellij.testFramework.runInEdtAndWait
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldNotContainAnyOf
 import org.jetbrains.bazel.commons.BazelRelease
+import org.jetbrains.bazel.commons.StarlarkTypeSemantics
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
 import org.jetbrains.bazel.test.framework.completeBasicLookupStrings
+import org.jetbrains.bazel.test.framework.testBazel
+import org.jetbrains.bazel.test.framework.testproject.sync
+import org.jetbrains.bazel.test.framework.testproject.writeFile
 import org.junit.jupiter.api.Test
 
 @BazelTestApplication
@@ -23,6 +29,46 @@ class BazelGlobalFunctionCompletionContributorTest {
     val lookups = myFixture.completeBasicLookupStrings()
 
     lookups shouldContainExactlyInAnyOrder listOf("max", "exec_group", "module_extension", "exec_transition", "ktlint_fix")
+  }
+
+  @Test
+  fun `should complete cast in a bzl file under an allowed path`() {
+    myFixture.testBazel.writeFile("typed/BUILD")
+    myFixture.testBazel.sync {
+      release(BazelRelease(9, 1))
+      starlarkTypes(StarlarkTypeSemantics.default(BazelRelease(9, 1)).copy(typesAllowedPaths = listOf("//typed")))
+    }
+    myFixture.configureFromExistingVirtualFile(myFixture.testBazel.writeFile("typed/defs.bzl", ""))
+    myFixture.type("c")
+
+    val lookups = myFixture.completeBasicLookupStrings()
+
+    lookups shouldContain "cast"
+  }
+
+  @Test
+  fun `should not complete cast outside the allowed paths`() {
+    myFixture.testBazel.writeFile("untyped/BUILD")
+    myFixture.testBazel.sync {
+      release(BazelRelease(9, 1))
+      starlarkTypes(StarlarkTypeSemantics.default(BazelRelease(9, 1)).copy(typesAllowedPaths = listOf("//typed")))
+    }
+    myFixture.configureFromExistingVirtualFile(myFixture.testBazel.writeFile("untyped/defs.bzl", ""))
+    myFixture.type("c")
+
+    val lookups = myFixture.completeBasicLookupStrings()
+
+    lookups shouldNotContain "cast"
+  }
+
+  @Test
+  fun `should not complete cast in a BUILD file`() {
+    myFixture.configureByText("BUILD", "")
+    myFixture.type("c")
+
+    val lookups = myFixture.completeBasicLookupStrings()
+
+    lookups shouldNotContain "cast"
   }
 
   @Test
