@@ -8,6 +8,7 @@ import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.languages.projectview.ProjectView
 import org.jetbrains.bazel.languages.projectview.bazelBinary
 import org.jetbrains.bazel.languages.projectview.buildFlags
+import org.jetbrains.bazel.sync.BazelEnvironmentService
 import org.jetbrains.bazel.workspace.BazelExecutableProvider
 import org.jetbrains.bsp.protocol.BazelTaskEventsHandler
 import org.jetbrains.bsp.protocol.BazelTaskLogger
@@ -38,6 +39,17 @@ class BazelRunner(
       val bazelBinary: Path =
         projectView.bazelBinary?.let { workspaceRoot.resolve(it) } ?: BazelExecutableProvider.computeBazelExecutableOrFail(project)
       return BazelRunner(taskEventsHandler, workspaceRoot, bazelProcessLauncher, bazelBinary)
+    }
+
+    suspend fun create(
+      project: Project,
+      taskEventsHandler: BazelTaskEventsHandler?,
+      workspaceRoot: Path,
+      projectView: ProjectView,
+    ): BazelRunner {
+      val bazelProcessLauncher = BazelProcessLauncherProvider.getInstance()
+        .createBazelProcessLauncher(workspaceRoot, BazelEnvironmentService.getInstance(project).getEnvironment())
+      return create(project, taskEventsHandler, workspaceRoot, bazelProcessLauncher, projectView)
     }
   }
 

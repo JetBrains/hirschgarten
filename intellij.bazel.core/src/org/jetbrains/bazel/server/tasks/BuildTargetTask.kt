@@ -20,6 +20,7 @@ import org.jetbrains.bazel.progress.TaskConsole
 import org.jetbrains.bazel.run.task.BazelBuildTaskListener
 import org.jetbrains.bazel.server.BazelServerFacade
 import org.jetbrains.bazel.server.connection
+import org.jetbrains.bazel.sync.BazelOutFileHardLinksState
 import org.jetbrains.bazel.taskEvents.BazelTaskEventsService
 import org.jetbrains.bsp.protocol.CompileParams
 import org.jetbrains.bsp.protocol.TaskGroupId
@@ -49,12 +50,12 @@ suspend fun runBuildTargetTask(
   try {
     saveAllFiles()
     return withBackgroundProgress(project, BazelPluginBundle.message("background.progress.building.targets")) {
-      // some languages require running `bazel build` with additional flags before debugging. e.g., python, c++
-      // when this happens, isDebug should be set to true, and flags from "debug_flags" section of the project view file will be added
-      val debugFlags = if (isDebug) project.connection.runWithServer { it.projectView.debugFlags } else listOf()
       val taskGroupId = TaskGroupId("build-" + Random.nextBytes(8).toHexString())
       val taskId = taskGroupId.task("build-${project.name}-${Random.nextBytes(8).toHexString()}")
       project.connection.runWithServer(taskId) { server ->
+        // some languages require running `bazel build` with additional flags before debugging. e.g., python, c++
+        // when this happens, isDebug should be set to true, and flags from "debug_flags" section of the project view file will be added
+        val debugFlags = if (isDebug) server.projectView.debugFlags else listOf()
         val buildConsole = ConsoleService.getInstance(project).buildConsole
         BazelTaskEventsService.getInstance(project).saveListener(taskGroupId, BazelBuildTaskListener(buildConsole))
         val status = try {
@@ -73,7 +74,8 @@ suspend fun runBuildTargetTask(
         // That can lead to long UI freezes, which is why asyncRefresh() is now deprecated in IJ platform.
         // On the other hand, BazelOutFileHardLinks handles VFS refresh granularly:
         // only on project sync, and only for changed Bazel outputs that are used in the current project.
-        if (!server.outFileHardLinks.allHardLinksCreatedSuccessfully) {
+        if (!server.outFileHardLinks.allHardLinksCreatedSuccessfully ||
+            !BazelOutFileHardLinksState.getInstance(project).allHardLinksCreatedSuccessfully) {
           VirtualFileManager.getInstance().asyncRefresh()
         }
         status

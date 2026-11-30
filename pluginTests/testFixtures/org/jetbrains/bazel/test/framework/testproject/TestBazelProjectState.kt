@@ -12,6 +12,7 @@ import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.refreshVfs
 import com.intellij.testFramework.registerOrReplaceServiceInstance
+import org.jetbrains.bazel.bazelrunner.BazelInfoService
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.config.rootDir
 import org.jetbrains.bazel.languages.projectview.projectView
@@ -102,6 +103,7 @@ fun TestBazelProject.clearSnapshot() {
 
 fun TestBazelProject.buildServer(server: BazelServerFacade = layoutBuildServer(bazelInfo)) {
   project.registerOrReplaceServiceInstance(BazelServerService::class.java, MockBuildServerService(server), lifetime)
+  project.registerOrReplaceServiceInstance(BazelInfoService::class.java, MockBazelInfoService(server), lifetime)
 }
 
 private fun layoutBuildServer(layout: BazelInfo): BazelServerFacade =
@@ -109,10 +111,18 @@ private fun layoutBuildServer(layout: BazelInfo): BazelServerFacade =
     override val bazelInfo: BazelInfo = layout
   }
 
+private class MockBazelInfoService(private val server: BazelServerFacade) : BazelInfoService {
+  override suspend fun resolveBazelInfo(taskId: TaskId?): BazelInfo = server.bazelInfo
+}
+
 private class MockBuildServerService(server: BazelServerFacade) : BazelServerService {
   override val connection: BazelServerConnection =
     object : BazelServerConnection {
-      override suspend fun <T> runWithServer(taskId: TaskId?, task: suspend (server: BazelServerFacade) -> T): T = task(server)
+      override suspend fun <T> runWithServer(
+        taskId: TaskId?,
+        bazelInfo: BazelInfo?,
+        task: suspend (server: BazelServerFacade) -> T,
+      ): T = task(server)
     }
 }
 

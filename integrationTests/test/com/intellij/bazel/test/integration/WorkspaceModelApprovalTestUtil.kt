@@ -19,6 +19,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import org.jetbrains.bazel.bazelrunner.BazelInfoService
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.commons.BazelPathsResolver
 import org.jetbrains.bazel.config.rootDir
@@ -124,18 +125,20 @@ internal suspend fun doWorkspaceModelTest(
 ) {
   val taskId = TaskGroupId.EMPTY.task("main")
   val server = BazelServerService.getInstance(project).connection
-  val repoMapping = server.runWithServer(taskId) { it.workspaceRepoMapping(taskId) }
-  val resolvedWorkspace = BazelWorkspaceResolver.fetchAspectWorkspace(
-    project = project,
-    repoMapping = repoMapping,
-    allKnownTargets = null,
-    build = false,
-    taskId = taskId,
-    selector = WorkspaceBuildTargetSelector.AllTargets,
-  )
+  val bazelInfo = BazelInfoService.getInstance(project).resolveBazelInfo(taskId)
+  val resolvedWorkspace = server.runWithServer(taskId, bazelInfo) { bazelServer ->
+    BazelWorkspaceResolver.fetchAspectWorkspace(
+      project = project,
+      server = bazelServer,
+      repoMapping = bazelServer.workspaceRepoMapping(taskId),
+      allKnownTargets = null,
+      build = false,
+      taskId = taskId,
+      selector = WorkspaceBuildTargetSelector.AllTargets,
+    )
+  }
   resolvedWorkspace.targets.shouldNotBeEmpty()
 
-  val bazelInfo = server.runWithServer { it.bazelInfo }
   val workspaceSnapshot = WorkspaceSnapshotBuilder.build(
     project = project,
     projectView = ProjectView.EMPTY,
@@ -162,8 +165,7 @@ internal suspend fun doWorkspaceModelTest(
     helper.invoke(reporter, workspaceSnapshot, taskId)
   }
 
-  val relativizeDirsOrder =
-    server.runWithServer { listOf(it.bazelInfo.execRoot, it.bazelInfo.outputBase, it.bazelInfo.bazelBin, project.rootDir.toNioPath()) }
+  val relativizeDirsOrder = listOf(bazelInfo.execRoot, bazelInfo.outputBase, bazelInfo.bazelBin, project.rootDir.toNioPath())
 
   val expected = testData.expectedWorkspaceModelFile
   val actual = builder.toSnapshot().toApprovalTestString(project) { uri ->

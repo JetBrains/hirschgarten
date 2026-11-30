@@ -98,13 +98,14 @@ class SyncWorkspaceUpdater(private val project: Project) {
   private suspend fun resolveWorkspace(context: SyncWorkspaceContext, repoMapping: RepoMapping, selector: WorkspaceBuildTargetSelector) =
     when (context.phase) {
       SyncPhase.FIRST -> BazelWorkspaceResolver.fetchPhasedWorkspace(
-        project = project,
+        server = context.server,
         repoMapping = repoMapping,
         taskId = context.taskId,
       )
 
       SyncPhase.SECOND -> BazelWorkspaceResolver.fetchAspectWorkspace(
         project = project,
+        server = context.server,
         repoMapping = repoMapping,
         allKnownTargets = context.allKnownTargets,
         build = context.buildProject,
