@@ -23,6 +23,7 @@ import org.jetbrains.bazel.languages.starlark.repomapping.toShortString
 import org.jetbrains.bazel.sync.workspace.DefaultOutputLocationResolver
 import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotService
 import org.jetbrains.bazel.sync.workspace.snapshot.CommonWorkspaceSyncConfig
+import org.jetbrains.bazel.sync.workspace.snapshot.TARGET_KEY_COMPARATOR
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceAspectIds
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
@@ -42,18 +43,19 @@ class CachedSnapshotView(val snapshot: WorkspaceSnapshot) {
   val outputLocationResolver: OutputLocationResolver
 
   init {
-    val allTargetInfos = snapshot.targets.allTargetInfos().toList()
-    // precompute label -> key map for compatibility purposes
-    val label2Key = HashMap<Label, WorkspaceTargetKey>(allTargetInfos.size)
-    for (targetInfo in allTargetInfos) {
-      // TODO: keep this heuristic until UX features are aware of full target key
-      val keyIsPlain = targetInfo.key.aspectIds == WorkspaceAspectIds.EMPTY
-      if (label2Key[targetInfo.label] == null || keyIsPlain) {
-        label2Key[targetInfo.label] = targetInfo.key
+    val rootTargets = snapshot.targetGraph.rootTargets.toHashSet()
+    this.label2Key = snapshot.targets.allTargetInfos()
+      .groupBy { it.key.label }
+      .map { (label, targets) ->
+        // prioritize top-level targets, otherwise pick first target
+        val target = targets.asSequence()
+                       .map { it.key }
+                       .sortedWith(TARGET_KEY_COMPARATOR)
+                       .firstOrNull { target -> target in rootTargets } ?: targets.first().key
+        return@map label to target
       }
-    }
-    this.label2Key = label2Key
-    outputLocationResolver = DefaultOutputLocationResolver.createExecrootResolving(snapshot.bazelInfo)
+      .toMap()
+    this.outputLocationResolver = DefaultOutputLocationResolver.createExecrootResolving(snapshot.bazelInfo)
   }
 
   private val target2Info: Map<WorkspaceTargetKey, BuildTargetInfo> =
