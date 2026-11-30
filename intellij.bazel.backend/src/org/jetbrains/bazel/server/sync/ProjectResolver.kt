@@ -204,9 +204,6 @@ class ProjectResolver(
       val aspects = listOf(INTELLIJ_ASPECT.location.toString())
       val taskLogger = taskEventsHandler.asLogger(taskId)
       val outputGroups = mutableListOf(OutputGroups.INFO.groupName)
-      if (BazelFeatureFlags.isSyncRequestSourcesEnabled) {
-        outputGroups.add(OutputGroups.SYNC.groupName)
-      }
       if (build) {
         outputGroups.add(OutputGroups.BUILD.groupName)
       }
