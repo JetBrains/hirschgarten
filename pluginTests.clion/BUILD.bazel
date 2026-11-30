@@ -1,5 +1,5 @@
 load("@rules_jvm//:jvm.bzl", "jvm_library")
-load(":test_defs.bzl", "CC_TEST_DEPS", "CC_TEST_RUNTIME_DEPS", "check_all_tests_listed", "clion_plugin_ci_test", "clion_plugin_test")
+load(":test_defs.bzl", "CC_TEST_DEPS", "CC_TEST_RUNTIME_DEPS", "clion_plugin_test")
 
 # The CLion tests run only with Bazel. See README.md. Iml file only exists for code insight.
 ### skip generation section `build intellij.bazel.pluginTests.clion`
@@ -18,76 +18,68 @@ jvm_library(
     deps = CC_TEST_DEPS,
 )
 
-# The test files that CI runs. Each file has its own test target for local runs, and CI runs them all in one JVM.
-CLION_TESTS = [
-    "ArmToolchainTest.kt",
-    "BazelCLionSmokeTest.kt",
-    "CatchTestSupportTest.kt",
-    "CcCompilerSettingsTest.kt",
-    "CcCoptsTest.kt",
-    "CcDebugInfoCheckTest.kt",
-    "CcDebugInfoDialogTest.kt",
-    "CcDebugInfoPromptTest.kt",
-    "CcDebugTargetInfoTest.kt",
-    "CcDebugTest.kt",
-    "CcEquivalenceClassesTest.kt",
-    "CcFileToTargetMapTest.kt",
-    "CcForcedRunHandlerTest.kt",
-    "CcHeaderLanguageTest.kt",
-    "CcHeaderOwnershipTest.kt",
-    "CcImportTest.kt",
-    "CcLocalToolchainTest.kt",
-    "CcGeneratedToolchainTest.kt",
-    "CcResyncTest.kt",
-    "CcNewFileTest.kt",
-    "CcResolveConfigurationDisplayNameProviderTest.kt",
-    "CcRunConfigurationProducerTest.kt",
-    "CcDebugSessionChooserTest.kt",
-    "CcTestExplorationTest.kt",
-    "CcTestTreeTest.kt",
-    "CcToolchainMapTest.kt",
-    "CcUnresolvedImportCheckerTest.kt",
-    "ClionBazelFixtureTimeoutTest.kt",
-    "ExecutionTest.kt",
-    "ForeignCCTest.kt",
-    "GeneratedSourcesTest.kt",
-    "GoogleTestSupportTest.kt",
-    "GutterTest.kt",
-    "HardlinkIncludeDirsTest.kt",
-    "LlvmToolchainTest.kt",
-    "MixedImportTest.kt",
-    "MSVCEnvironmentUtilTest.kt",
-    "TargetCompatibleTest.kt",
-    "TransitionTest.kt",
-    "VirtualIncludesTest.kt",
-]
+# All the tests that CI runs, in one JVM: each test JVM starts and stops the IDE and the Rider backend.
+# Add each new file in `tests/` here, or to its own `manual` target below.
+clion_plugin_test(
+    name = "pluginTests.clion_test",
+    srcs = [
+        "tests/ArmToolchainTest.kt",
+        "tests/BazelCLionSmokeTest.kt",
+        "tests/CatchTestSupportTest.kt",
+        "tests/CcCompilerSettingsTest.kt",
+        "tests/CcCoptsTest.kt",
+        "tests/CcDebugInfoCheckTest.kt",
+        "tests/CcDebugInfoDialogTest.kt",
+        "tests/CcDebugInfoPromptTest.kt",
+        "tests/CcDebugSessionChooserTest.kt",
+        "tests/CcDebugTargetInfoTest.kt",
+        "tests/CcDebugTest.kt",
+        "tests/CcEquivalenceClassesTest.kt",
+        "tests/CcFileToTargetMapTest.kt",
+        "tests/CcForcedRunHandlerTest.kt",
+        "tests/CcGeneratedToolchainTest.kt",
+        "tests/CcHeaderLanguageTest.kt",
+        "tests/CcHeaderOwnershipTest.kt",
+        "tests/CcImportTest.kt",
+        "tests/CcLocalToolchainTest.kt",
+        "tests/CcNewFileTest.kt",
+        "tests/CcResolveConfigurationDisplayNameProviderTest.kt",
+        "tests/CcResyncTest.kt",
+        "tests/CcRunConfigurationProducerTest.kt",
+        "tests/CcTestExplorationTest.kt",
+        "tests/CcTestTreeTest.kt",
+        "tests/CcToolchainMapTest.kt",
+        "tests/CcUnresolvedImportCheckerTest.kt",
+        "tests/ClionBazelFixtureTimeoutTest.kt",
+        "tests/ExecutionTest.kt",
+        "tests/ForeignCCTest.kt",
+        "tests/GeneratedSourcesTest.kt",
+        "tests/GoogleTestSupportTest.kt",
+        "tests/GutterTest.kt",
+        "tests/HardlinkIncludeDirsTest.kt",
+        "tests/LlvmToolchainTest.kt",
+        "tests/MSVCEnvironmentUtilTest.kt",
+        "tests/MixedImportTest.kt",
+        "tests/TargetCompatibleTest.kt",
+        "tests/TransitionTest.kt",
+        "tests/VirtualIncludesTest.kt",
+    ],
+)
 
-[clion_plugin_test(test = test) for test in CLION_TESTS]
+# The production target of the JPS module. The module has no production code, but `build/bazel-targets.json` expects its jar.
+jvm_library(
+    name = "pluginTests.clion",
+    srcs = [],
+    module_name = "intellij.bazel.pluginTests.clion",
+    visibility = ["//visibility:public"],
+)
 
 clion_plugin_test(
+    name = "WorkerdTest",
+    srcs = ["tests/WorkerdTest.kt"],
     data = ["@cc_test_project_cloudflare_workerd//:archive"],
     tags = ["manual"],
     target_compatible_with = ["@platforms//os:linux"],
-    test = "WorkerdTest.kt",
-)
-
-check_all_tests_listed(
-    manual_tests = ["WorkerdTest.kt"],
-    tests = CLION_TESTS,
-)
-
-# `manual` on the CI target and its suite keeps `:all` and `/...` from running each test twice
-clion_plugin_ci_test(
-    name = "pluginTests.clion_ci_test",
-    tags = ["manual"],
-    tests = CLION_TESTS,
-)
-
-# all the tests that CI runs, in one JVM, used by TeamCity
-test_suite(
-    name = "pluginTests.clion_test",
-    tags = ["manual"],
-    tests = [":pluginTests.clion_ci_test"],
 )
 
 # all projcet test targets of this, slower and only supposed to run manually atm
