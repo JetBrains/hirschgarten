@@ -76,7 +76,7 @@ internal class StarlarkReferenceSupportImpl : StarlarkReferenceSupport {
   override fun getOwnReferences(element: StarlarkCallExpression): Collection<PsiSymbolReference> {
     with(element) {
       val name = getCalledFunctionName() ?: return emptyList()
-      val function = BazelGlobalFunctions.getFunctionByName(name, project) ?: return emptyList()
+      val function = BazelGlobalFunctions.by(element) ?: return emptyList()
       return listOfNotNull(
         BazelGlobalFunctionReference(this, function),
         getCalledExpression()?.reference?.let { PsiSymbolService.getInstance().asSymbolReference(it) },

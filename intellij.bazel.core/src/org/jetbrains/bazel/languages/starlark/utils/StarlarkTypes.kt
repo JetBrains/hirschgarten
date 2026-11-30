@@ -1,8 +1,11 @@
-package org.jetbrains.bazel.languages.starlark.psi
+package org.jetbrains.bazel.languages.starlark.utils
 
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.parents
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunctions
+import org.jetbrains.bazel.languages.starlark.bazel.StarlarkTypeCheckFunctions
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeAnnotation
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkArgumentExpression
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkTypeParameter
@@ -24,10 +27,7 @@ fun PsiElement.isInTypeExpression(): Boolean = parents(withSelf = false)
 private fun PsiElement.isTypeArgument(): Boolean {
   if (this !is StarlarkArgumentExpression) return false
   val call = parent?.parent as? StarlarkCallExpression ?: return false
-  val typeArgumentIndex = when (call.getCalledFunctionName()) {
-    "cast" -> 0
-    "isinstance" -> 1
-    else -> return false
-  }
-  return call.getArgumentList()?.getArguments()?.getOrNull(typeArgumentIndex) == this
+  val func = BazelGlobalFunctions.by(call) ?: return false
+  val typeParamIndex = StarlarkTypeCheckFunctions.indexOfTypeParamOrNull(func) ?: return false
+  return call.getArgumentList()?.getArguments()?.getOrNull(typeParamIndex) == this
 }

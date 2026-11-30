@@ -25,6 +25,30 @@ class StarlarkVariableUsageInspectionTest {
   }
 
   @Test
+  fun `cast call in a typed file should not be highlighted`() {
+    myFixture.testBazel.sync { release(BazelRelease(9)) }
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      x = cast(int, 1)
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun `cast call in a file without type syntax should be highlighted`() {
+    val descriptionUndefinedCast = StarlarkBundle.message("inspection.description.variable.undefined", "cast")
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      x = <error descr="$descriptionUndefinedCast">cast</error>(int, 1)
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
   fun `local variable referenced before assignment should be highlighted`() {
     myFixture.configureByText(
       "test.bzl",

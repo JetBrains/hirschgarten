@@ -3,6 +3,7 @@ package org.jetbrains.bazel.languages.starlark.bazel
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VirtualFile
 
 /**
  * Provides external Bazel rule signatures for Starlark code completion and documentation.
@@ -48,7 +49,11 @@ internal class BazelStardocFunctionProvider : StarlarkGlobalFunctionProvider {
 
   private val cachedFunctions by lazy { loadStardocFunctions() }
 
+  private val cachedFunctionsByName by lazy { cachedFunctions.groupBy { it.name } }
+
   override fun functions(project: Project): List<BazelGlobalFunction> = cachedFunctions
+
+  override fun functions(project: Project, name: String): List<BazelGlobalFunction> = cachedFunctionsByName[name].orEmpty()
 
   private fun loadStardocFunctions(): List<BazelGlobalFunction> {
     val cls = this::class.java

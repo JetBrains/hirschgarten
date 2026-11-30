@@ -3,7 +3,11 @@ package org.jetbrains.bazel.languages.starlark.bazel
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.externalSystem.autolink.mapExtensionSafe
 import com.intellij.openapi.project.Project
+import com.intellij.psi.PsiElement
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
+import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.types.isStarlarkTypeSyntaxEnabled
 
 @ApiStatus.Internal
 enum class Environment {
@@ -12,6 +16,20 @@ enum class Environment {
   MODULE,
   REPO,
   VENDOR,
+  ;
+
+  companion object {
+    fun from(psi: PsiElement): Environment? {
+      val file = psi.containingFile as? StarlarkFile ?: return null
+      return when (file.getBazelFileType()) {
+        BazelFileType.BUILD -> BUILD
+        BazelFileType.EXTENSION -> BZL
+        BazelFileType.MODULE, BazelFileType.WORKSPACE -> MODULE
+        BazelFileType.REPO -> REPO
+        BazelFileType.VENDOR -> VENDOR
+      }
+    }
+  }
 }
 
 @ApiStatus.Internal
@@ -49,6 +67,8 @@ interface StarlarkGlobalFunctionProvider {
 
   fun functions(project: Project): List<BazelGlobalFunction>
 
+  fun functions(project: Project, name: String): List<BazelGlobalFunction> = functions(project).filter { it.name == name }
+
   companion object {
     val extensionPoint = ExtensionPointName<StarlarkGlobalFunctionProvider>("org.jetbrains.bazel.starlarkGlobalFunctionProvider")
   }
@@ -60,24 +80,42 @@ class BazelGlobalFunctions {
     // These properties read from the extension point dynamically to support test isolation.
     // Extension points can be masked/replaced during tests, so caching the initial value
     // would cause subsequent tests to see stale data.
-    fun globalFunctions(project: Project): Map<String, BazelGlobalFunction> =
+    fun all(at: PsiElement): Map<String, BazelGlobalFunction> =
       StarlarkGlobalFunctionProvider.extensionPoint
-        .mapExtensionSafe { it.functions(project) }
+        .mapExtensionSafe { it.functions(at.project) }
         .flatten()
+        .filterAvailableAt(at)
         .associateBy { it.name }
 
-    internal fun buildGlobalFunctions(project: Project): Map<String, BazelGlobalFunction> =
-      globalFunctions(project).filter { it.value.environment.contains(Environment.BUILD) }
+    /** With [ignoreEnv], it returns a function of another environment when the file environment has no function with [name]. */
+    fun by(name: String, at: PsiElement, ignoreEnv: Boolean = false): BazelGlobalFunction? {
+      val functions = StarlarkGlobalFunctionProvider.extensionPoint
+        .mapExtensionSafe { it.functions(at.project, name) }
+        .flatten()
+      val available = functions.filterAvailableAt(at).firstOrNull()
+      if (available != null || !ignoreEnv) return available
+      return functions.filterAvailableAt(at, ignoreEnv = true).firstOrNull()
+    }
 
-    fun moduleGlobalFunctions(project: Project): Map<String, BazelGlobalFunction> =
-      globalFunctions(project).filter { it.value.environment.contains(Environment.MODULE) }
-
-    internal fun extensionGlobalFunctions(project: Project): Map<String, BazelGlobalFunction> =
-      globalFunctions(project).filter { it.value.environment.contains(Environment.BZL) }
-
-    internal fun starlarkGlobalFunctions(project: Project): Map<String, BazelGlobalFunction> =
-      globalFunctions(project).filter { it.value.environment.containsAll(Environment.entries) }
-
-    fun getFunctionByName(name: String, project: Project): BazelGlobalFunction? = globalFunctions(project)[name]
+    fun by(
+      call: StarlarkCallExpression,
+      ignoreEnv: Boolean = false,
+    ): BazelGlobalFunction? = call.getCalledFunctionName()
+      ?.let { by(it, call, ignoreEnv) }
   }
+}
+
+private fun List<BazelGlobalFunction>.filterAvailableAt(at: PsiElement, ignoreEnv: Boolean = false): List<BazelGlobalFunction> {
+  val environment = Environment.from(at)
+  return filter {
+    it.isMatchingEnv(environment, ignoreEnv) && it.isAllowedTypeCheckFunction(at)
+  }
+}
+
+private fun BazelGlobalFunction.isMatchingEnv(environment: Environment?, ignoreEnv: Boolean): Boolean {
+  return ignoreEnv || environment != null && environment in this.environment
+}
+
+private fun BazelGlobalFunction.isAllowedTypeCheckFunction(at: PsiElement): Boolean {
+  return this !in StarlarkTypeCheckFunctions.all || at.containingFile.isStarlarkTypeSyntaxEnabled(at.project)
 }

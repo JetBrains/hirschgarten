@@ -12,9 +12,9 @@ import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElement
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkNamedElement
-import org.jetbrains.bazel.languages.starlark.psi.isValueName
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.types.isStarlarkTypeCheckingEnabled
+import org.jetbrains.bazel.languages.starlark.utils.isValueName
 
 internal class StarlarkRenamePsiElementProcessor : RenamePsiElementProcessor() {
 

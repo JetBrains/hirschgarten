@@ -14,14 +14,14 @@ import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDecl
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkParameter
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkParameterList
 import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkTypeParameter
-import org.jetbrains.bazel.languages.starlark.psi.isInTypeExpression
-import org.jetbrains.bazel.languages.starlark.psi.isValueName
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkBindingStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkForStatement
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkStatementContainer
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkStatementList
 import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkTypeAliasStatement
 import org.jetbrains.bazel.languages.starlark.types.isStarlarkTypeAliasValue
+import org.jetbrains.bazel.languages.starlark.utils.isInTypeExpression
+import org.jetbrains.bazel.languages.starlark.utils.isValueName
 
 internal object SearchUtils {
   /**
