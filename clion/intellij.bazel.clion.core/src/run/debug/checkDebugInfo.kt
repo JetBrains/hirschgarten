@@ -4,8 +4,7 @@ import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.ActionInfo
 import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.CompilationMode
 import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.PlatformInfo
 import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.TargetIdeInfo
-import com.intellij.build.events.MessageEvent
-import com.intellij.openapi.util.NlsSafe
+import com.intellij.openapi.project.Project
 import com.intellij.util.system.LowLevelLocalMachineAccess
 import com.intellij.util.system.OS
 import com.jetbrains.cidr.lang.workspace.compiler.OCCompilerId
@@ -14,11 +13,11 @@ import com.jetbrains.cidr.lang.workspace.compiler.hasAnyId
 import com.jetbrains.cidr.lang.workspace.compiler.hasId
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
-import org.jetbrains.bazel.clion.BazelCLionCoreBundle
 import org.jetbrains.bazel.clion.workspace.CcCompilerInfo
 import org.jetbrains.bazel.clion.workspace.CcCompilerInfoService
-import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.label.label
+import org.jetbrains.bazel.run.debugInfo.DebugInfoCheckResult
+import org.jetbrains.bazel.run.debugInfo.DebugInfoIssue
 
 private val MSVC_DEBUG_INFO_FLAGS = setOf("/Z7", "/Zi", "/ZI")
 
@@ -28,20 +27,7 @@ private val GNU_COMPILERS = setOf(OCCompilerId.GCC, OCCompilerId.CLANG, OCCompil
 private val GCC_DEBUG_LEVEL_FLAG = Regex("-g(\\d|gdb\\d?|dwarf(-\\d)?|lldb|sce|dbx|line-tables-only|line-directives-only)?")
 
 @ApiStatus.Internal
-class CcDebugInfoCheck(private val ctx: CcDebugContext, private val compilers: List<CcCompilerInfo>) {
-
-  data class Issue(val label: Label, val action: ActionInfo, val compilationMode: CompilationMode) {
-
-    override fun toString(): @NlsSafe String {
-      return "$label (${action.mnemonic}, ${compilationMode.name.lowercase()}): ${action.argumentsList.joinToString(" ")}"
-    }
-  }
-
-  data class Result(val issues: List<Issue>) {
-
-    /** Returns true if `--compilation_mode=dbg` might add the missing debug info. */
-    val isFixableByCompilationMode: Boolean get() = issues.all { it.compilationMode != CompilationMode.DBG }
-  }
+class CcDebugInfoCheck(private val compilers: List<CcCompilerInfo>) {
 
   /** Returns null if no toolchain of the last sync uses the executable of the action. */
   private fun resolveCompilerKind(action: ActionInfo): OCCompilerKind? {
@@ -65,46 +51,27 @@ class CcDebugInfoCheck(private val ctx: CcDebugContext, private val compilers: L
            ?: target.linkActions().firstNotNullOfOrNull(::resolveCompilerKind)
   }
 
-  /** Reports the issues as one warning. */
-  fun check(targets: Collection<TargetIdeInfo>): Result {
-    val result = findDebugInfoIssues(targets)
-    if (result.issues.isNotEmpty()) reportIssues(result)
-
-    return result
-  }
-
-  private fun findDebugInfoIssues(targets: Collection<TargetIdeInfo>): Result {
+  fun check(targets: Collection<TargetIdeInfo>): DebugInfoCheckResult {
     val compileIssues = targets.asSequence().flatMap { target ->
       target.compileActions()
         .filter { !it.hasCompileDebugInfo(resolveCompilerKind(it)) }
-        .map { Issue(target.label(), it, target.compilationMode()) }
+        .map { DebugInfoIssue(target.label(), it, target.compilationMode()) }
     }
 
     val linkIssues = targets.asSequence().flatMap { target ->
       target.linkActions()
         .filter { !it.hasLinkDebugInfo(resolveLinkerKind(target), target.os()) }
-        .map { Issue(target.label(), it, target.compilationMode()) }
+        .map { DebugInfoIssue(target.label(), it, target.compilationMode()) }
     }
 
-    return Result((compileIssues + linkIssues).toList())
-  }
-
-  private fun reportIssues(result: Result) {
-    val targetCount = result.issues.map { it.label }.distinct().size
-
-    ctx.reportEvent(
-      severity = MessageEvent.Kind.WARNING,
-      message = BazelCLionCoreBundle.message("debug.warning.no.debug.info", targetCount),
-      description = result.issues.joinToString("\n"),
-    )
+    return DebugInfoCheckResult((compileIssues + linkIssues).toList())
   }
 }
 
 @ApiStatus.Internal
-context(ctx: CcDebugContext)
-fun checkCcDebugInfo(targets: Collection<TargetIdeInfo>): CcDebugInfoCheck.Result {
-  val compilers = CcCompilerInfoService.getInstance(ctx.project).all().values.toList()
-  return CcDebugInfoCheck(ctx, compilers).check(targets)
+fun checkCcDebugInfo(project: Project, targets: Collection<TargetIdeInfo>): DebugInfoCheckResult {
+  val compilers = CcCompilerInfoService.getInstance(project).all().values.toList()
+  return CcDebugInfoCheck(compilers).check(targets)
 }
 
 @VisibleForTesting

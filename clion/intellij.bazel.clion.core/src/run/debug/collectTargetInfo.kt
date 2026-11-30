@@ -1,13 +1,15 @@
 package org.jetbrains.bazel.clion.run.debug
 
 import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.TargetIdeInfo
-import com.intellij.build.events.MessageEvent
 import com.intellij.execution.ExecutionException
 import com.intellij.openapi.components.service
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.bazel.clion.BazelCLionCoreBundle
 import org.jetbrains.bazel.commons.RepoMapping
+import org.jetbrains.bazel.label.Label
+import org.jetbrains.bazel.label.label
+import org.jetbrains.bazel.run.debugInfo.DebugPreparationContext
 import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotService
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfigurationId
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot
@@ -27,7 +29,7 @@ data class CcDebugTargetInfo(
  * @param reportUnknownConfiguration false skips the warning for a configuration that the snapshot does not contain
  */
 @Throws(ExecutionException::class)
-context(ctx: CcDebugContext)
+context(ctx: DebugPreparationContext)
 internal suspend fun collectTargetInfo(
   targets: Collection<TargetIdeInfo>,
   reportUnknownConfiguration: Boolean,
@@ -49,7 +51,7 @@ internal suspend fun collectTargetInfo(
  */
 @VisibleForTesting
 @ApiStatus.Internal
-context(ctx: CcDebugContext)
+context(ctx: DebugPreparationContext)
 fun findSnapshotTarget(
   snapshot: WorkspaceSnapshot,
   targets: Collection<TargetIdeInfo>?,
@@ -67,11 +69,16 @@ fun findSnapshotTarget(
   val fallback = candidates.firstOrNull() ?: return null
   if (!reportUnknownConfiguration) return fallback
 
-  ctx.reportEvent(
-    severity = MessageEvent.Kind.WARNING,
+  ctx.reportWarning(
     message = BazelCLionCoreBundle.message("debug.warning.target.configuration.unknown", ctx.label),
     description = BazelCLionCoreBundle.message("debug.warning.target.configuration.unknown.description", ctx.label),
   )
 
   return fallback
+}
+
+/** Returns the target that the `intellij_debug_aspect` reported for the label. */
+private fun Collection<TargetIdeInfo>.findDebugTarget(label: Label): TargetIdeInfo? {
+  // it's very unlikely that the main target exists under two configurations here
+  return firstOrNull { it.label() == label }
 }

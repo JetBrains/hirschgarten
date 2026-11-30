@@ -33,7 +33,6 @@ clion_plugin_test(
         "tests/CcCoptsTest.kt",
         "tests/CcDebugInfoCheckTest.kt",
         "tests/CcDebugInfoDialogTest.kt",
-        "tests/CcDebugInfoPromptTest.kt",
         "tests/CcDebugSessionChooserTest.kt",
         "tests/CcDebugTargetInfoTest.kt",
         "tests/CcDebugTest.kt",

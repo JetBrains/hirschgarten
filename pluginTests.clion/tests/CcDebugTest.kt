@@ -13,7 +13,6 @@ import com.jetbrains.cidr.execution.debugger.CidrDebuggingFixture.DebuggerState
 import com.jetbrains.cidr.execution.debugger.toggleBreakpoint
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.bazel.assertions.assertNotNull
-import org.jetbrains.bazel.clion.shared.run.debug.CcDebugInfoChoice
 import org.jetbrains.bazel.config.rootDir
 import org.jetbrains.bazel.fixtures.CcDebugTestApplication
 import org.jetbrains.bazel.fixtures.CcDebugger
@@ -24,6 +23,7 @@ import org.jetbrains.bazel.fixtures.clionBazelProjectFixture
 import org.jetbrains.bazel.fixtures.startCcDebugSession
 import org.jetbrains.bazel.isMacOS
 import org.jetbrains.bazel.isWindows
+import org.jetbrains.bazel.run.debugInfo.DebugInfoChoice
 import org.jetbrains.bazel.test.framework.BazelVersions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -104,7 +104,7 @@ abstract class CcDebugTest(debugger: CcDebugger, bazelVersion: String) {
   @Suppress("unused")
   private val debuggerFixture = ccDebuggerFixture(projectFixture, debugger)
 
-  private val debugInfoDialogFixture = ccDebugInfoDialogFixture(projectFixture, choice = CcDebugInfoChoice.DEBUG_ANYWAY)
+  private val debugInfoDialogFixture = ccDebugInfoDialogFixture(projectFixture, choice = DebugInfoChoice.DEBUG_ANYWAY)
 
   private val project by projectFixture
   private val debugInfoDialog by debugInfoDialogFixture

@@ -1,4 +1,4 @@
-package org.jetbrains.bazel.clion.run.debug
+package org.jetbrains.bazel.languages.projectview
 
 import com.intellij.execution.ExecutionException
 import com.intellij.openapi.application.EDT
@@ -11,20 +11,22 @@ import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.psi.PsiManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.action.saveAllFiles
-import org.jetbrains.bazel.clion.BazelCLionCoreBundle
-import org.jetbrains.bazel.languages.projectview.ProjectViewService
+import org.jetbrains.bazel.config.BazelPluginBundle
 import org.jetbrains.bazel.languages.projectview.psi.ProjectViewPsiFile
 import org.jetbrains.bazel.languages.projectview.psi.buildFlagsEndOffset
 import org.jetbrains.bazel.languages.projectview.psi.setCompilationMode
 
 /** Returns null if the project has no project view file. */
-internal suspend fun findProjectViewFile(project: Project): VirtualFile? {
+@ApiStatus.Internal
+suspend fun findProjectViewFile(project: Project): VirtualFile? {
   val path = ProjectViewService.getInstance(project).projectViewPath ?: return null
   return withContext(Dispatchers.IO) { VirtualFileManager.getInstance().refreshAndFindFileByNioPath(path) }
 }
 
-internal suspend fun openProjectViewAtBuildFlags(project: Project, file: VirtualFile) {
+@ApiStatus.Internal
+suspend fun openProjectViewAtBuildFlags(project: Project, file: VirtualFile) {
   val offset = readAction { findProjectViewPsi(project, file)?.buildFlagsEndOffset() } ?: 0
 
   withContext(Dispatchers.EDT) {
@@ -37,20 +39,19 @@ internal suspend fun openProjectViewAtBuildFlags(project: Project, file: Virtual
  * The server reads the new flags only after the reparse of the project view.
  */
 @Throws(ExecutionException::class)
-context(ctx: CcDebugContext)
-internal suspend fun setDbgCompilationMode() {
-  val file = findProjectViewFile(ctx.project)
-    ?: throw ExecutionException(BazelCLionCoreBundle.message("debug.error.project.view.not.found"))
+internal suspend fun setDbgCompilationMode(project: Project) {
+  val file = findProjectViewFile(project)
+    ?: throw ExecutionException(BazelPluginBundle.message("debug.error.project.view.not.found"))
 
-  writeCommandAction(ctx.project, BazelCLionCoreBundle.message("debug.info.command.set.compilation.mode")) {
-    val psi = findProjectViewPsi(ctx.project, file)
-      ?: throw ExecutionException(BazelCLionCoreBundle.message("debug.error.project.view.not.found"))
+  writeCommandAction(project, BazelPluginBundle.message("debug.info.command.set.compilation.mode")) {
+    val psi = findProjectViewPsi(project, file)
+      ?: throw ExecutionException(BazelPluginBundle.message("debug.error.project.view.not.found"))
 
     psi.setCompilationMode("dbg")
   }
 
   saveAllFiles()
-  ProjectViewService.getInstance(ctx.project).forceReparseCurrentProjectViewFiles()
+  ProjectViewService.getInstance(project).forceReparseCurrentProjectViewFiles()
 }
 
 private fun findProjectViewPsi(project: Project, file: VirtualFile): ProjectViewPsiFile? {
