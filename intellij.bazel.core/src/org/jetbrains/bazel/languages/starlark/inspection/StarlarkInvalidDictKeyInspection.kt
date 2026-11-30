@@ -18,11 +18,11 @@ import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkIntegerLit
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkKeyValueExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkListLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkNoneLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkParenthesizedExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkPrefixExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkTrueLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkTupleExpression
+import org.jetbrains.bazel.languages.starlark.psi.expressions.unwrapParentheses
 import org.jetbrains.bazel.languages.starlark.utils.StarlarkStringDecoder
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -61,19 +61,11 @@ class StarlarkInvalidDictKeyInspection : LocalInspectionTool() {
     }
 
     private fun isUnhashableLiteral(element: PsiElement): Boolean =
-      when (val expression = unwrapParenthesized(element)) {
+      when (val expression = element.unwrapParentheses()) {
         is StarlarkListLiteralExpression,
         is StarlarkDictLiteralExpression -> true
         is StarlarkTupleExpression -> tupleElements(expression).any(::isUnhashableLiteral)
         else -> false
-      }
-
-    private fun unwrapParenthesized(element: PsiElement): PsiElement =
-      when (element) {
-        is StarlarkParenthesizedExpression -> element.getTuple()
-          ?: element.children.firstOrNull { isExpression(it) }?.let(::unwrapParenthesized)
-          ?: element
-        else -> element
       }
 
     private fun tupleElements(tuple: StarlarkTupleExpression): Sequence<PsiElement> =
@@ -83,7 +75,7 @@ class StarlarkInvalidDictKeyInspection : LocalInspectionTool() {
       StarlarkTokenSets.EXPRESSIONS.contains(element.elementType)
 
     private fun staticDictKey(element: PsiElement): StaticDictKey? =
-      when (val expression = unwrapParenthesized(element)) {
+      when (val expression = element.unwrapParentheses()) {
         is StarlarkStringLiteralExpression -> StarlarkStringDecoder.decodeLiteral(expression.text)?.let(StaticDictKey::StringKey)
         is StarlarkIntegerLiteralExpression -> parseIntegerNumberLiteral(expression.text)?.let(StaticDictKey::NumberKey)
         is StarlarkFloatLiteralExpression -> parseFloatNumberLiteral(expression.text)?.let(StaticDictKey::NumberKey)
