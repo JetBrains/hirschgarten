@@ -168,6 +168,7 @@ internal suspend fun extendRepoMapping(
   repoMapping: RepoMapping,
   targetLabels: Collection<Label>,
   taskId: TaskId,
+  knownDefinitions: Map<String, ShowRepoResult?>,
 ): RepoMapping {
   return when (repoMapping) {
     is RepoMappingDisabled -> RepoMappingDisabled
@@ -181,8 +182,11 @@ internal suspend fun extendRepoMapping(
         .filter { !(repoMapping.nonLocalCanonicalRepoNames.contains(it.repoName)) }
         .filter { !(repoMapping.canonicalRepoNameToLocalPath.contains(it.repoName)) }
         .map { it.toString() }
+      val knownAbsolute = knownDefinitions.mapNotNull { it.value?.let { "@@${it.name}" to it}}.toMap()
+      val allKnownDefinition = knownDefinitions + knownAbsolute
+      val toQuery = needsPath.filter { it !in allKnownDefinition }
       val extraRepositoryDescriptions =
-        server.showRepos(needsPath, taskId).result
+        server.showRepos(toQuery, taskId).result + needsPath.mapNotNull { name -> allKnownDefinition[name]?.let { name to it} }.toMap()
       val extraPaths = extraRepositoryDescriptions.map { (name, description) ->
         when (description) {
           is ShowRepoResult.LocalRepository -> mapOf(description.name to Path(description.path))
