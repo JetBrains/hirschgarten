@@ -1,0 +1,53 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.bazel.integration.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+            "compat/ultimate/**/*.kt",
+            "compat/ultimate/**/*.java",
+            "compat/ultimate/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.bazel.integration.testFramework",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//tests/intellij.ide.starter.extended:ide-starter-extended",
+        "@community//libraries/junit6",
+        "@community//libraries/kodein-di-jvm",
+        "@community//tools/intellij.tools.ide.starter:ide-starter",
+        "@community//tools/intellij.tools.ide.starter.product.pycharm:ide-starter-product-pycharm",
+        "@community//tools/intellij.tools.ide.starter.product.idea.ultimate:ide-starter-product-idea-ultimate",
+        "@community//tools/intellij.tools.ide.starter.product.goland:ide-starter-product-goland",
+        "@community//tools/intellij.tools.ide.starter.product.clion:ide-starter-product-clion",
+        "@community//platform/remote-driver/model",
+        "@community//platform/util",
+        "@community//platform/testFramework/common",
+        "@community//platform/platform-impl/playback",
+        "@community//tools/intellij.tools.ide.starter.driver:ide-starter-driver",
+        "@community//libraries/kotlinx/coroutines/core",
+        "@community//platform/build-scripts/downloader",
+        "//plugins/bazel/intellij.bazel.commons:commons",
+        "//plugins/bazel/intellij.bazel.backend:backend",
+        "//plugins/bazel/intellij.bazel.core:core",
+        "//plugins/bazel/intellij.bazel.core.performancePlugin:core-performancePlugin",
+        "//plugins/bazel/pluginTests/testFramework",
+    ],
+)
+### auto-generated section `build intellij.bazel.integration.testFramework` end
+
+### auto-generated section `iml intellij.bazel.integration.testFramework` start
+jps_module(
+    name = "intellij.bazel.integration.testFramework",
+    resources = False,
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.bazel.integration.testFramework` end
