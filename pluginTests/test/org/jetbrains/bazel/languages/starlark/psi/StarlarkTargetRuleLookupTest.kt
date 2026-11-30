@@ -1,23 +1,26 @@
 package org.jetbrains.bazel.languages.starlark.psi
 
-import com.intellij.ide.actions.searcheverywhere.SearchEverywhereContributor
-import com.intellij.ide.actions.searcheverywhere.WeightedSearchEverywhereContributor
-import com.intellij.navigation.PsiElementNavigationItem
-import com.intellij.openapi.actionSystem.CommonDataKeys
-import com.intellij.openapi.actionSystem.impl.SimpleDataContext
+import com.intellij.ide.actions.searcheverywhere.PSIPresentationBgRendererWrapper
+import com.intellij.ide.vfs.rpcId
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.WriteCommandAction
-import com.intellij.openapi.progress.EmptyProgressIndicator
-import com.intellij.testFramework.TestActionEvent
+import com.intellij.openapi.util.Disposer
+import com.intellij.platform.searchEverywhere.SeFilterState
+import com.intellij.platform.searchEverywhere.SeItem
+import com.intellij.platform.searchEverywhere.SeParams
+import com.intellij.psi.PsiElement
 import com.intellij.testFramework.common.timeoutRunBlocking
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.bazel.searchEverywhere.SeLabelProvider
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
 import org.jetbrains.bazel.test.framework.testBazel
 import org.jetbrains.bazel.test.framework.testproject.javaLibrary
 import org.jetbrains.bazel.test.framework.testproject.sync
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
@@ -77,16 +80,14 @@ internal class StarlarkTargetRuleLookupTest {
   }
 
   @Test
-  @Suppress("DEPRECATION", "UNCHECKED_CAST")
   fun `search keeps the build file fallback for a macro target`(): Unit = timeoutRunBlocking {
     val file = withContext(Dispatchers.EDT) {
       myFixture.addFileToProject("BUILD", "macro(name = \"other_target\")") as StarlarkFile
     }
     myFixture.testBazel.sync { targets(javaLibrary("//:macro_target")) }
 
-    val found = mutableListOf<Any>()
-    searchContributor().fetchWeightedElements("macro_target", EmptyProgressIndicator()) { descriptor ->
-      found.add(requireNotNull((descriptor.item as PsiElementNavigationItem).targetElement))
+    val found = withLabelProvider { provider ->
+      provider.search("macro_target").map { requireNotNull(provider.getPsiElementForItem(it)) }
     }
 
     assertEquals(1, found.size)
@@ -95,14 +96,61 @@ internal class StarlarkTargetRuleLookupTest {
     }
   }
 
-  @Suppress("DEPRECATION", "UNCHECKED_CAST")
-  private fun searchContributor(): WeightedSearchEverywhereContributor<Any> {
-    val event = TestActionEvent.createTestEvent(
-      SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project).build(),
-    )
-    val factory = SearchEverywhereContributor.EP_NAME.extensionList.single {
-      it.javaClass.name == "org.jetbrains.bazel.ui.widgets.LabelSearchEverywhereContributor\$Factory"
+  @Test
+  fun `a label item gives its element to the preview`(): Unit = timeoutRunBlocking {
+    val file = withContext(Dispatchers.EDT) {
+      myFixture.addFileToProject("BUILD", "java_library(name = \"lib\")") as StarlarkFile
     }
-    return factory.createContributor(event) as WeightedSearchEverywhereContributor<Any>
+    myFixture.testBazel.sync { targets(javaLibrary("//:lib")) }
+
+    withLabelProvider { provider ->
+      val item = provider.search("lib").single()
+      val element: PsiElement = requireNotNull(provider.getPsiElementForItem(item))
+      withContext(Dispatchers.EDT) {
+        assertSame(file, element.containingFile)
+      }
+
+      val preview = requireNotNull(provider.getPreviewInfo(item, project)) { "a label item has a preview" }
+      assertEquals(file.virtualFile.rpcId(), preview.fileUrl)
+    }
+  }
+
+  @Test
+  fun `two macro targets of one build file are two items`(): Unit = timeoutRunBlocking {
+    val file = withContext(Dispatchers.EDT) {
+      myFixture.addFileToProject("BUILD", "macro(name = \"other_target\")") as StarlarkFile
+    }
+    myFixture.testBazel.sync { targets(javaLibrary("//:lib_a"), javaLibrary("//:lib_b")) }
+
+    withLabelProvider { provider ->
+      val items = provider.search("lib_")
+      assertEquals(2, items.size)
+      assertNotEquals(items[0].rawObject, items[1].rawObject)
+      readAction {
+        for (item in items) {
+          assertNull(PSIPresentationBgRendererWrapper.toPsi(item.rawObject), "a raw object is no PSI wrapper")
+          assertSame(file, PSIPresentationBgRendererWrapper.toPsi(item.rawObject, project))
+        }
+      }
+    }
+  }
+
+  private suspend fun <T> withLabelProvider(block: suspend (SeLabelProvider) -> T): T {
+    val provider = SeLabelProvider(project)
+    try {
+      return block(provider)
+    }
+    finally {
+      Disposer.dispose(provider)
+    }
+  }
+
+  private suspend fun SeLabelProvider.search(pattern: String): List<SeItem> {
+    val found = mutableListOf<SeItem>()
+    collectItems(SeParams(pattern, SeFilterState.Empty)) { item ->
+      found.add(item)
+      true
+    }
+    return found
   }
 }
