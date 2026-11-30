@@ -167,6 +167,7 @@
     <projectPostSyncHook implementation="org.jetbrains.bazel.languages.bazelversion.sync.BazelVersionFetchSyncHook"/>
     <projectPostSyncHook
       implementation="org.jetbrains.bazel.ui.notifications.BuildAndResyncOnUnresolvedImportNotificationsProvider$NotificationUpdateSyncHook"/>
+    <projectPostSyncHook implementation="org.jetbrains.bazel.languages.starlark.inspection.StarlarkHighlightingSyncHook"/>
 
     <runHandlerProvider
       implementation="org.jetbrains.bazel.run.handler.GenericRunHandlerProvider"
@@ -567,6 +568,21 @@
                      enabledByDefault="true"
                      level="ERROR"
                      implementationClass="org.jetbrains.bazel.languages.starlark.inspection.StarlarkAssignmentArityMismatchInspection"/>
+    <localInspection language="Starlark"
+                     key="inspection.display.name.starlark.invalid.type.syntax"
+                     groupPath="Bazel"
+                     groupKey="starlark.inspection.group.name"
+                     enabledByDefault="true"
+                     level="ERROR"
+                     implementationClass="org.jetbrains.bazel.languages.starlark.inspection.StarlarkInvalidTypeSyntaxInspection"/>
+
+    <localInspection language="Starlark"
+                     key="inspection.display.name.starlark.unavailable.type.syntax"
+                     groupPath="Bazel"
+                     groupKey="starlark.inspection.group.name"
+                     enabledByDefault="true"
+                     level="ERROR"
+                     implementationClass="org.jetbrains.bazel.languages.starlark.inspection.StarlarkUnavailableTypeSyntaxInspection"/>
 
     <completion.contributor
       implementationClass="org.jetbrains.bazel.languages.bazelquery.completion.BazelQueryCompletionContributor"
