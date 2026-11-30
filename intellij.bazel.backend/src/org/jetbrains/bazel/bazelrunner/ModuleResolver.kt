@@ -33,7 +33,7 @@ sealed interface ShowRepoResult {
 }
 
 @ApiStatus.Internal
-data class ResolvedModulesAndWarning(val result: Map<String, ShowRepoResult?>, val warnings: List<String>) {
+data class ResolvedModulesAndWarning(val result: Map<String, ShowRepoResult?>, val warnings: List<String>, val otherResults: Map<String, ShowRepoResult?> = emptyMap()) {
   class Builder(
     result: Map<String, ShowRepoResult?> = emptyMap(),
     warnings: List<String> = emptyList(),
@@ -281,7 +281,11 @@ class ModuleResolver(
    */
   private fun ResolvedModulesAndWarning.onlyRepositories(canonicalModuleNames: List<String>): ResolvedModulesAndWarning {
     val names = canonicalModuleNames.toSet()
-    return copy(result = result.filter { (key, repository) -> if (repository == null) key in names else "@@${repository.name}" in names })
+    val filteredResult = result.filter { (key, repository) -> if (repository == null) key in names else "@@${repository.name}" in names }
+    return copy(
+      result = filteredResult,
+      otherResults = (result + otherResults).filter { (key, _) -> key !in filteredResult}
+    )
   }
 
   private suspend fun resolveModulesIndividually(moduleNames: List<String>, bazelInfo: BazelInfo): ResolvedModulesAndWarning {
