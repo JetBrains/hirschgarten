@@ -67,7 +67,7 @@ object BazelWorkspaceResolver {
 
       reportImportedNoIdeTargets(project, taskId, targets, server.projectView.dropNoIde)
 
-      val extendedRepoMapping = extendRepoMapping(server, repoMapping, targets.map { it.id }, taskId)
+      val extendedRepoMapping = extendRepoMapping(server, repoMapping, targets.map { it.id }, taskId, syncProject.moduleDefinions)
 
       BazelResolvedWorkspace(
         workspaceName = targets.firstOrNull()?.workspaceName ?: "_main",
