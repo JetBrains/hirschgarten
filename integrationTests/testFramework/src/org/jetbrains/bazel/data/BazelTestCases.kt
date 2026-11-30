@@ -53,6 +53,8 @@ object CLionBazelCases : BaseBazelCasesParametrized(BazelTestContext.CLION)
 
 object DevKitBazelCases : BaseBazelCasesParametrized(BazelTestContext.IDEA_DEVKIT_PLUGIN)
 
+object CppPluginBazelCases : BaseBazelCasesParametrized(BazelTestContext.IDEA_CPP_PLUGIN)
+
 fun preCacheBazelisk(context: IDETestContext) {
   val systemBazelisk = listOf("/opt/homebrew/bin/bazelisk", "/usr/local/bin/bazelisk")
     .map { Path(it) }

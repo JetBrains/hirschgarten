@@ -53,13 +53,15 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTimedValue
 
 /**
+ * Measures the sync of the project that the `[Perf]` build type configures: its URL, commit, targets and build flags.
+ *
  * ```sh
  * bazel test //plugins/bazel/integrationTests:integrationTests_test --test_env=JB_TEST_FILTER=org.jetbrains.bazel.tests.performance.PerformanceTest --jvmopt=-Didea.performance.tests=true --test_output=errors --nocache_test_results
  * ```
  */
 @PerformanceUnitTest
 @PerformanceTest
-class PerformanceTest : IdeStarterBaseProjectTest() {
+class PerformanceTest : BazelSyncPerformanceTest() {
 
   @TestFactory
   fun `sync performance metrics should be collected during project import`(): List<DynamicTest> {
@@ -71,10 +73,24 @@ class PerformanceTest : IdeStarterBaseProjectTest() {
     )
   }
 
-  private fun measureSync(projectName: String, case: TestCase<*>) {
+}
+
+/** Runs a sync of one project in the IDE and publishes its spans, meters and FUS metrics to IJ Perf. */
+abstract class BazelSyncPerformanceTest : IdeStarterBaseProjectTest() {
+  /**
+   * @param requiredImporters the simple class names of the workspace importers that the sync must report.
+   *   The measurement fails without a duration of each, so it cannot pass without the work that it is for.
+   */
+  protected fun measureSync(
+    projectName: String,
+    case: TestCase<*>,
+    requiredImporters: List<String> = emptyList(),
+    configure: IDETestContext.() -> IDETestContext = { this },
+  ) {
     // loadMetadataFromServer reads the product code from the application of the test JVM
     TestApplicationManager.getInstance()
     val context = createContext(projectName, case)
+      .configure()
       .applyVMOptionsPatch { withXmx(11264) }
       .loadMetadataFromServer()
       .setupTestMetadataSchemeWithGroupsFromCode()
@@ -116,13 +132,17 @@ class PerformanceTest : IdeStarterBaseProjectTest() {
         PerformanceMetrics.Metric.newCounter(it.id.name, it.value)
       }
 
+    val syncMetrics = BazelSyncFUSMetricsCollector().collect(startResult.runContext)
+
     check(spans.size > 1) { "No spans received" }
     check(meters.size > 1) { "No performance metrics received" }
+    for (importer in requiredImporters) {
+      check(syncMetrics.any { it.id.name.endsWith(".importer.$importer") }) { "No duration of $importer in the FUS events of the sync" }
+    }
 
     MetricsPublisher.newIJPerfPublisher()
       .configure { this.projectName = projectName }
-      .addProvidedMetricsCollector(spans + meters)
-      .addMetricsCollector(BazelSyncFUSMetricsCollector())
+      .addProvidedMetricsCollector(spans + meters + syncMetrics)
       .publish(startResult)
   }
 }
