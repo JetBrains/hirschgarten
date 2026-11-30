@@ -21,15 +21,15 @@ import com.jetbrains.cidr.execution.debugger.backend.lldb.LLDBDriverConfiguratio
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.bazel.assertions.assertNotNull
 import org.jetbrains.bazel.assertions.findTarget
-import org.jetbrains.bazel.clion.run.debug.CcDebugInfoCheck
-import org.jetbrains.bazel.clion.run.debug.CcDebugInfoDialogTestHandler
 import org.jetbrains.bazel.clion.run.debug.CcDebugRunner
-import org.jetbrains.bazel.clion.run.debug.setCcDebugInfoDialogHandlerInTests
-import org.jetbrains.bazel.clion.shared.run.debug.CcDebugInfoChoice
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.run.RunHandlerProvider
 import org.jetbrains.bazel.run.config.BazelRunConfiguration
 import org.jetbrains.bazel.run.config.bazelRunConfigurationFactory
+import org.jetbrains.bazel.run.debugInfo.DebugInfoCheckResult
+import org.jetbrains.bazel.run.debugInfo.DebugInfoChoice
+import org.jetbrains.bazel.run.debugInfo.DebugInfoDialogTestHandler
+import org.jetbrains.bazel.run.debugInfo.setDebugInfoDialogHandlerInTests
 import java.io.File
 
 /** A bundled debugger of the IDE and its debug profile type. */
@@ -129,13 +129,13 @@ internal suspend fun Project.startCcDebugSession(label: String): CidrDebugSessio
 }
 
 /** Records each debug info dialog of the project and answers it with the [choice]. */
-internal class CcDebugInfoDialogFixture(private val choice: CcDebugInfoChoice) : CcDebugInfoDialogTestHandler {
+internal class CcDebugInfoDialogFixture(private val choice: DebugInfoChoice) : DebugInfoDialogTestHandler {
 
-  data class Request(val result: CcDebugInfoCheck.Result, val canUseDbg: Boolean)
+  data class Request(val result: DebugInfoCheckResult, val canUseDbg: Boolean)
 
   private val requests = mutableListOf<Request>()
 
-  override fun choose(result: CcDebugInfoCheck.Result, canUseDbg: Boolean): CcDebugInfoChoice {
+  override fun choose(result: DebugInfoCheckResult, canUseDbg: Boolean): DebugInfoChoice {
     synchronized(requests) { requests += Request(result, canUseDbg) }
     return choice
   }
@@ -149,14 +149,14 @@ internal class CcDebugInfoDialogFixture(private val choice: CcDebugInfoChoice) :
 /** Answers the debug info dialog of the project with the [choice]. */
 internal fun ccDebugInfoDialogFixture(
   projectFixture: TestFixture<Project>,
-  choice: CcDebugInfoChoice,
+  choice: DebugInfoChoice,
 ): TestFixture<CcDebugInfoDialogFixture> = testFixture {
   val project = projectFixture.init()
   val recorder = CcDebugInfoDialogFixture(choice)
 
-  setCcDebugInfoDialogHandlerInTests(project, recorder)
+  setDebugInfoDialogHandlerInTests(project, recorder)
 
   initialized(recorder) {
-    setCcDebugInfoDialogHandlerInTests(project, null)
+    setDebugInfoDialogHandlerInTests(project, null)
   }
 }

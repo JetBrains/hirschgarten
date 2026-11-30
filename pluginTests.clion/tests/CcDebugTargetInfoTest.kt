@@ -87,8 +87,7 @@ class CcDebugTargetInfoTest {
     // the lookup does not use the project, thus the default project is sufficient
     val project = ProjectManager.getInstance().defaultProject
 
-    val (ctx, result) = withTestDebugContext(project, label) { findSnapshotTarget(snapshot, debugTargets, reportUnknownConfiguration) }
-    ctx.events to result
+    withTestDebugContext(project, label) { findSnapshotTarget(snapshot, debugTargets, reportUnknownConfiguration) }
   }
 }
 

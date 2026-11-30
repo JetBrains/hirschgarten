@@ -1,11 +1,9 @@
-package org.jetbrains.bazel.clion.shared.run.debug
+package org.jetbrains.bazel.run.debugInfo
 
-import kotlinx.serialization.Serializable
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
-@Serializable
-enum class CcDebugInfoChoice {
+enum class DebugInfoChoice {
   OPEN_PROJECT_VIEW,
   USE_DBG,
   DEBUG_ANYWAY,

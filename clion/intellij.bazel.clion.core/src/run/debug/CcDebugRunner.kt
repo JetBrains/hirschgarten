@@ -1,9 +1,7 @@
 package org.jetbrains.bazel.clion.run.debug
 
-import com.intellij.build.events.impl.FailureResultImpl
 import com.intellij.cidr.debugger.profiles.CidrDebugProfileManager
 import com.intellij.execution.ExecutionException
-import com.intellij.execution.RunCanceledByUserException
 import com.intellij.execution.configurations.RunProfile
 import com.intellij.execution.configurations.RunProfileState
 import com.intellij.execution.configurations.RunnerSettings
@@ -16,30 +14,26 @@ import com.intellij.util.asSafely
 import com.jetbrains.cidr.cpp.execution.DebugProfileErrorWithCustomNotification
 import com.jetbrains.cidr.cpp.execution.showMissingDebugProfileNotification
 import com.jetbrains.cidr.execution.CidrRunner
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.NonNls
-import org.jetbrains.annotations.PropertyKey
 import org.jetbrains.bazel.clion.BazelCLionCoreBundle
 import org.jetbrains.bazel.clion.run.CcRunHandler
 import org.jetbrains.bazel.clion.run.CcTestHandler
 import org.jetbrains.bazel.clion.workspace.CcDebugSessionConfigurations
 import org.jetbrains.bazel.coroutines.BazelCoroutineService
-import org.jetbrains.bazel.label.Label
-import org.jetbrains.bazel.progress.ConsoleService
-import org.jetbrains.bazel.progress.TaskConsole
-import org.jetbrains.bazel.progress.withSubtask
+import org.jetbrains.bazel.run.commandLine.parseAsProgramArguments
 import org.jetbrains.bazel.run.config.BazelRunConfiguration
-import org.jetbrains.bazel.run.task.BazelBuildTaskListener
+import org.jetbrains.bazel.run.debugInfo.DebugPreparationContext
+import org.jetbrains.bazel.run.debugInfo.buildAndCheckDebugInfo
+import org.jetbrains.bazel.run.debugInfo.buildExecutable
+import org.jetbrains.bazel.run.debugInfo.checkDebugInfo
+import org.jetbrains.bazel.run.debugInfo.debugSubtask
+import org.jetbrains.bazel.run.debugInfo.withDebugPreparation
 import org.jetbrains.bazel.sync.status.isSyncInProgress
 import org.jetbrains.bazel.sync.workspace.snapshot.toWorkspaceTargetKey
-import org.jetbrains.bazel.taskEvents.BazelTaskEventsService
-import org.jetbrains.bsp.protocol.TaskGroupId
-import org.jetbrains.bsp.protocol.TaskId
 import org.jetbrains.concurrency.Promise
 import org.jetbrains.concurrency.toPromiseWithoutLogError
-import kotlin.random.Random
 
 class CcDebugRunner : AsyncProgramRunner<RunnerSettings>() {
 
@@ -69,95 +63,45 @@ class CcDebugRunner : AsyncProgramRunner<RunnerSettings>() {
     }
     ccState.debugProfile = debugProfile
 
-    val console = ConsoleService.getInstance(environment.project).buildConsole
-    val taskGroupId = TaskGroupId("cc-debug-${Random.nextBytes(8).toHexString()}")
-    val taskId = taskGroupId.task("debug")
-
-    val taskEvents = BazelTaskEventsService.getInstance(environment.project)
-    taskEvents.saveListener(taskGroupId, BazelBuildTaskListener(console))
-
     val deferred = BazelCoroutineService.getInstance(environment.project).startAsync {
-      prepareDebugSession(environment, ccState, label, console, taskId)
+      withDebugPreparation(environment.project, label, environment.runProfile.name) {
+        prepareDebugSession(ccState)
 
-      withContext(Dispatchers.EDT) {
-        CidrRunner.startDebugDescriptor(ccState, environment, false)
-      }
-    }
-
-    console.startTask(
-      taskId = taskId,
-      title = BazelCLionCoreBundle.message("debug.task.title"),
-      message = BazelCLionCoreBundle.message("debug.task.message", environment.runProfile.name),
-      cancelAction = { deferred.cancel() },
-    )
-
-    val promise = deferred.toPromiseWithoutLogError()
-    promise.onSuccess {
-      console.finishTask(taskId, BazelCLionCoreBundle.message("debug.task.status.done"))
-      taskEvents.removeListener(taskGroupId)
-    }
-    promise.onError {
-      when {
-        // the user can cancel in the console or in the debug info dialog.
-        it is CancellationException || it is RunCanceledByUserException -> {
-          console.finishTask(taskId, BazelCLionCoreBundle.message("debug.task.status.canceled"))
-        }
-        it is CcDebugBuildFailedException -> {
-          // The diagnostics are in the console, don't show the exception to the user
-          console.finishTask(taskId, BazelCLionCoreBundle.message("debug.task.status.failed"), FailureResultImpl())
-        }
-        else -> {
-          console.finishTask(taskId, BazelCLionCoreBundle.message("debug.task.status.failed"), FailureResultImpl(it))
+        withContext(Dispatchers.EDT) {
+          CidrRunner.startDebugDescriptor(ccState, environment, false)
         }
       }
-      taskEvents.removeListener(taskGroupId)
     }
 
-    return promise
+    return deferred.toPromiseWithoutLogError()
   }
 }
 
 @Throws(ExecutionException::class)
-private suspend fun prepareDebugSession(
-  environment: ExecutionEnvironment,
-  state: CcDebugCommandLineState,
-  label: Label,
-  console: TaskConsole,
-  taskId: TaskId,
-) {
-  suspend fun <T> subtask(
-    key: @PropertyKey(resourceBundle = BazelCLionCoreBundle.BUNDLE_FQN) String,
-    body: suspend context(CcDebugContext) () -> T,
-  ): T {
-    // the retry runs the same subtasks again, thus each run needs its own id
-    return console.withSubtask(taskId.uniqueSubTask(key), BazelCLionCoreBundle.message(key)) { subtaskId ->
-      val ctx = CcDebugContext.create(subtaskId, console, environment.project, label, state.bazelState)
-      body(ctx)
-    }
-  }
+context(ctx: DebugPreparationContext)
+private suspend fun prepareDebugSession(state: CcDebugCommandLineState) {
+  val (build, targetInfo) = buildAndCheckDebugInfo(
+    build = { rebuild ->
+      // the build comes first, because the debug aspect reports the configuration of the target
+      val build = buildExecutable(
+        rebuild = rebuild,
+        additionalBazelParams = parseAsProgramArguments(state.bazelState.additionalBazelParams),
+        arguments = parseAsProgramArguments(state.bazelState.programArguments),
+        environment = state.bazelState.env.envs,
+      )
 
-  suspend fun checkBuild(build: CcDebugBuildResult): CcDebugInfoCheck.Result? {
-    if (build.targets.isEmpty()) return null
-    return subtask("debug.task.check.debug.info") { checkCcDebugInfo(build.targets) }
-  }
+      // the last sync did not use dbg, thus the snapshot usually does not contain the configuration of the new build
+      val targetInfo = debugSubtask(BazelCLionCoreBundle.message("debug.task.discover.target")) {
+        collectTargetInfo(build.targets, reportUnknownConfiguration = !rebuild)
+      }
 
-  // the build comes first, because the debug aspect reports the configuration of the target
-  var build = subtask("debug.task.discover.execution.environment") { buildExecutable() }
-  var targetInfo = subtask("debug.task.discover.target") { collectTargetInfo(build.targets, reportUnknownConfiguration = true) }
-
-  val decision = resolveDebugInfoIssues(environment.project, label, checkBuild(build), allowRetry = true)
-
-  if (decision == CcDebugInfoDecision.RETRY_WITH_DBG) {
-    build = subtask("debug.task.rebuild") { setDbgCompilationMode(); buildExecutable() }
-
-    // the last sync did not use dbg, thus the snapshot usually does not contain the configuration of the new build
-    targetInfo = subtask("debug.task.discover.target") { collectTargetInfo(build.targets, reportUnknownConfiguration = false) }
-
-    resolveDebugInfoIssues(environment.project, label, checkBuild(build), allowRetry = false)
-  }
+      build to targetInfo
+    },
+    checkDebugInfo = { (build, _) -> checkDebugInfo(build.targets) { checkCcDebugInfo(ctx.project, it) } },
+  )
 
   val targets = listOf(targetInfo.target.key) + build.targets.map { it.key.toWorkspaceTargetKey() }
-  CcDebugSessionConfigurations.getInstance(environment.project).update(targets)
+  CcDebugSessionConfigurations.getInstance(ctx.project).update(targets)
 
   state.targetInfo = targetInfo
   state.executionInfo = build.executable

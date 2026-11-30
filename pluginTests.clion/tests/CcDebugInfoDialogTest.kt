@@ -4,7 +4,6 @@ import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.CompilationMode
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.jetbrains.cidr.execution.CidrExecutionFixture
 import org.assertj.core.api.Assertions.assertThat
-import org.jetbrains.bazel.clion.shared.run.debug.CcDebugInfoChoice
 import org.jetbrains.bazel.fixtures.CcDebugTestApplication
 import org.jetbrains.bazel.fixtures.CcDebugger
 import org.jetbrains.bazel.fixtures.EXECUTION_TIMEOUT
@@ -13,6 +12,7 @@ import org.jetbrains.bazel.fixtures.ccDebuggerFixture
 import org.jetbrains.bazel.fixtures.clionBazelProjectFixture
 import org.jetbrains.bazel.fixtures.startCcDebugSession
 import org.jetbrains.bazel.label.Label
+import org.jetbrains.bazel.run.debugInfo.DebugInfoChoice
 import org.jetbrains.bazel.test.framework.BazelVersions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -31,7 +31,7 @@ class CcDebugInfoDialogTest {
   @Suppress("unused")
   private val debuggerFixture = ccDebuggerFixture(projectFixture, CcDebugger.LLDB)
 
-  private val debugInfoDialogFixture = ccDebugInfoDialogFixture(projectFixture, choice = CcDebugInfoChoice.DEBUG_ANYWAY)
+  private val debugInfoDialogFixture = ccDebugInfoDialogFixture(projectFixture, choice = DebugInfoChoice.DEBUG_ANYWAY)
 
   private val project by projectFixture
   private val debugInfoDialog by debugInfoDialogFixture

@@ -8,6 +8,7 @@ import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.TargetIdeInfo
 import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.TargetKey
 import com.intellij.build.events.MessageEvent
 import com.intellij.openapi.project.ProjectManager
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.system.OS
 import com.jetbrains.cidr.lang.workspace.compiler.ClangClCompilerKind
@@ -19,9 +20,12 @@ import org.jetbrains.bazel.clion.run.debug.hasCompileDebugInfo
 import org.jetbrains.bazel.clion.run.debug.hasLinkDebugInfo
 import org.jetbrains.bazel.clion.workspace.CcCompilerInfo
 import org.jetbrains.bazel.clion.workspace.CcCompilerKind
-import org.jetbrains.bazel.fixtures.TestDebugContext
 import org.jetbrains.bazel.fixtures.TestEvent
+import org.jetbrains.bazel.fixtures.withTestDebugContext
 import org.jetbrains.bazel.label.Label
+import org.jetbrains.bazel.run.debugInfo.DebugInfoCheckResult
+import org.jetbrains.bazel.run.debugInfo.DebugInfoIssue
+import org.jetbrains.bazel.run.debugInfo.checkDebugInfo
 import org.jetbrains.bsp.protocol.OutputLocationCollection
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
@@ -247,8 +251,8 @@ class CcDebugInfoCheckTest {
 
   @Test
   fun testFixableByCompilationMode() {
-    fun result(vararg modes: CompilationMode): CcDebugInfoCheck.Result {
-      return CcDebugInfoCheck.Result(modes.map { CcDebugInfoCheck.Issue(MAIN, compileAction("-O2"), it) })
+    fun result(vararg modes: CompilationMode): DebugInfoCheckResult {
+      return DebugInfoCheckResult(modes.map { DebugInfoIssue(MAIN, compileAction("-O2"), it) })
     }
 
     assertThat(result(CompilationMode.FASTBUILD).isFixableByCompilationMode).isTrue()
@@ -347,15 +351,17 @@ class CcDebugInfoCheckTest {
     assertThat(result.issues).isEmpty()
   }
 
-  private fun check(compilerKind: OCCompilerKind, vararg targets: TargetIdeInfo): Pair<List<TestEvent>, CcDebugInfoCheck.Result> {
+  private fun check(compilerKind: OCCompilerKind, vararg targets: TargetIdeInfo): Pair<List<TestEvent>, DebugInfoCheckResult> {
     return check(listOf(compiler(CC, compilerKind)), *targets)
   }
 
-  private fun check(compilers: List<CcCompilerInfo>, vararg targets: TargetIdeInfo): Pair<List<TestEvent>, CcDebugInfoCheck.Result> {
-    // the check does not use the project, thus the default project is sufficient
-    val ctx = TestDebugContext(ProjectManager.getInstance().defaultProject, MAIN)
-    val result = CcDebugInfoCheck(ctx, compilers).check(targets.asList())
-    return ctx.events to result
+  private fun check(
+    compilers: List<CcCompilerInfo>,
+    vararg targets: TargetIdeInfo,
+  ): Pair<List<TestEvent>, DebugInfoCheckResult> = timeoutRunBlocking {
+    val project = ProjectManager.getInstance().defaultProject
+    val (events, result) = withTestDebugContext(project, MAIN) { checkDebugInfo(targets.asList(), CcDebugInfoCheck(compilers)::check) }
+    events to checkNotNull(result)
   }
 }
 

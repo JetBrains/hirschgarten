@@ -34,7 +34,6 @@ CC_TEST_DEPS = [
     "//plugins/bazel/intellij.bazel.languages:languages",
     "//plugins/bazel/clion/intellij.bazel.clion.common:bazel-clion-common",
     "//plugins/bazel/clion/intellij.bazel.clion.core:bazel-clion-core",
-    "//plugins/bazel/clion/intellij.bazel.clion.shared:bazel-clion-shared",
     "@community//libraries/junit6",
     "@community//libraries/junit6-params",
     "@community//platform/execution",
