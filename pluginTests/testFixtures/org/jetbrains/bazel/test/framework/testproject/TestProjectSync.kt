@@ -48,6 +48,7 @@ fun TestBazelProject.aspectSyncServer(vararg targets: TargetIdeInfo, hasError: B
         targetProtoPaths = protoPaths.toSet(),
         rootTargets = targets.mapTo(mutableSetOf()) { WorkspaceTargetKey(label = Label.parse(it.key.label)) },
         configurations = emptyMap(),
+        moduleDefinions = emptyMap(),
       ),
     ),
   )

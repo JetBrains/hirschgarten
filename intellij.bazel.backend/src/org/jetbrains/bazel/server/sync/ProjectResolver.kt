@@ -11,6 +11,7 @@ import kotlinx.coroutines.ensureActive
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.bazelrunner.BazelRunner
 import org.jetbrains.bazel.bazelrunner.ModuleResolver
+import org.jetbrains.bazel.bazelrunner.ShowRepoResult
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.commons.BazelPathsResolver
 import org.jetbrains.bazel.commons.BazelStatus
@@ -77,21 +78,24 @@ class ProjectResolver(
 
       val configurations = fetchConfigurationsFromAnalysisCache(projectView, bazelRunner, taskId)
         .onFailure { logger.warn("`bazel config` invocation failed, falling back to BEP configurations", it) }
-        .getOrElse { aspectResult.bepOutput.configurations.values } // fallback to BEP configurations
+        .getOrElse { aspectResult.result.bepOutput.configurations.values } // fallback to BEP configurations
 
-      val aspectOutputs = extractAspectOutputPaths(aspectResult)
-      val rootTargets = aspectResult.bepOutput.rootTargets()
+      val aspectOutputs = extractAspectOutputPaths(aspectResult.result)
+      val rootTargets = aspectResult.result.bepOutput.rootTargets()
 
       return@useWithScope AspectSyncProject(
         workspaceRoot = bazelInfo.workspaceRoot,
         bazelRelease = bazelInfo.release,
-        hasError = aspectResult.isFailure,
+        hasError = aspectResult.result.isFailure,
         rootTargets = rootTargets,
         configurations = configurations.associateBy { it.id },
         targetProtoPaths = aspectOutputs,
+        moduleDefinions = aspectResult.moduleDefinitions,
       )
     }
   }
+
+  private data class AspectResultAndModuleDefinitions(val result: BazelBspAspectsManagerResult, val moduleDefinitions: Map<String, ShowRepoResult?>)
 
   private suspend fun buildProjectWithAspectAndSetup(
     build: Boolean,
@@ -99,7 +103,7 @@ class ProjectResolver(
     allTargets: List<Label>?, /* all known targets, if any, from first phase */
     repoMapping: RepoMapping,
     taskId: TaskId,
-  ): BazelBspAspectsManagerResult {
+  ): AspectResultAndModuleDefinitions {
     val bazelExternalRulesetsQuery =
       BazelExternalRulesetsQueryImpl(
         taskId,
@@ -176,7 +180,7 @@ class ProjectResolver(
         )
       }
 
-    return buildAspectResult
+    return AspectResultAndModuleDefinitions(buildAspectResult, repoDefinitionsWithWarnings.result + repoDefinitionsWithWarnings.otherResults)
   }
 
   private suspend fun projectViewTargetsToSync(): TargetCollection =
