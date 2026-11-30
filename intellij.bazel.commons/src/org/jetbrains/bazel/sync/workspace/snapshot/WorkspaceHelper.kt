@@ -6,6 +6,15 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.label.Label
 
 @ApiStatus.Internal
+val TARGET_KEY_COMPARATOR: Comparator<WorkspaceTargetKey> = compareBy<WorkspaceTargetKey> { it.label }
+  .thenBy { it.configuration.shortChecksum }
+  .thenComparing { a, b -> compareAspectIds(a.aspectIds.ids, b.aspectIds.ids) }
+
+private fun compareAspectIds(a: List<String>, b: List<String>): Int =
+  a.asSequence().zip(b.asSequence(), String::compareTo)
+    .firstOrNull { it != 0 } ?: a.size.compareTo(b.size)
+
+@ApiStatus.Internal
 fun IntellijIdeInfo.TargetKey.toWorkspaceTargetKey(): WorkspaceTargetKey = WorkspaceTargetKey(
   label = Label.parse(this.label),
   configuration = WorkspaceConfigurationId.of(this.configuration),
