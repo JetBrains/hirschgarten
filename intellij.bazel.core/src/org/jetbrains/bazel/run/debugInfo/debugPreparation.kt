@@ -35,6 +35,7 @@ import org.jetbrains.bazel.progress.withSubtask
 import org.jetbrains.bazel.run.task.BazelBuildTaskListener
 import org.jetbrains.bazel.server.bsp.managers.resolveAspectLabel
 import org.jetbrains.bazel.server.connection
+import org.jetbrains.bazel.server.tasks.BazelBuildSound
 import org.jetbrains.bazel.server.tasks.ScriptPathBuildTargetTask
 import org.jetbrains.bazel.taskEvents.BazelTaskEventsService
 import org.jetbrains.bazel.utils.ExecutableInfo
@@ -189,7 +190,7 @@ private suspend fun buildScript(
       )
 
       saveAllFiles()
-      val result = server.buildTargetRun(params)
+      val result = BazelBuildSound().playForRun { server.buildTargetRun(params) }
       result.buildStatus to result.infoFiles
     }
 

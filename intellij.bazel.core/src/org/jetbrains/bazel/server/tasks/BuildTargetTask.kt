@@ -63,7 +63,9 @@ suspend fun runBuildTargetTask(
             Unit
           }
           runBuildConsoleTask(project, taskId, targetIds, redoAction = redoAction) {
-            buildTargetTask.build(server, targetIds, buildConsole, taskId, debugFlags)
+            BazelBuildSound().playForBuild {
+              buildTargetTask.build(server, targetIds, buildConsole, taskId, debugFlags)
+            }
           }
         }
         finally {
