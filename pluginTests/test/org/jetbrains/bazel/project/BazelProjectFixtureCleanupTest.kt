@@ -22,10 +22,13 @@ import org.jetbrains.bazel.progress.ConsoleService
 import org.jetbrains.bazel.sync.ProjectSyncOutcome
 import org.jetbrains.bazel.sync.ProjectSyncScope
 import org.jetbrains.bazel.sync.ProjectSyncService
+import org.jetbrains.bazel.test.framework.BazelRegistrySnapshot
 import org.jetbrains.bazel.test.framework.BazelTestApplication
+import org.jetbrains.bazel.test.framework.BazelTestCaches
 import org.jetbrains.bazel.test.framework.bazelProjectFixture
 import org.jetbrains.bazel.test.framework.writeProjectView
 import org.jetbrains.bsp.protocol.TaskId
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
@@ -112,4 +115,13 @@ internal class BazelProjectFixtureCleanupTest {
   }
 
   enum class FailureStage { CONFIGURE, SYNC }
+
+  companion object {
+    // The first download of the snapshot can take more time than the test timeout. A lifecycle method has no timeout.
+    @JvmStatic
+    @BeforeAll
+    fun downloadRegistrySnapshot() {
+      BazelRegistrySnapshot.registry(BazelTestCaches.testCacheRoot())
+    }
+  }
 }
