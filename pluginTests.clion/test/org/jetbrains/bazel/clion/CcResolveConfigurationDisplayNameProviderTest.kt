@@ -19,6 +19,7 @@ import org.jetbrains.bazel.fixtures.ccProject
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.project.BazelProjectFixtures.initializeBazelProject
 import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotService
+import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotServiceImpl
 import org.jetbrains.bazel.sync.workspace.snapshot.FileToTargetMap
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfigurationId
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
@@ -45,6 +46,8 @@ class CcResolveConfigurationDisplayNameProviderTest {
 
   @BeforeEach
   fun setUp(): Unit = timeoutRunBlocking {
+    // the persistent store republishes the snapshot with a file map of its targets, and this snapshot has no targets
+    (project.service<WorkspaceSnapshotService>() as WorkspaceSnapshotServiceImpl).isEphemeral = true
     initializeBazelProject(project, directory)
     files = (owners.keys + "a/unknown.cc").associateWith { createFile(it) }
     val fileToTarget = FakeFileToTargetMap(owners.mapKeys { files.getValue(it.key).toNioPath() })
