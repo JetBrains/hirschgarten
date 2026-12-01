@@ -28,6 +28,7 @@ import org.h2.mvstore.type.StringDataType
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.bazel.label.Label
+import org.jetbrains.bazel.sync.workspace.snapshot.FileHash
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
 import org.jetbrains.bsp.protocol.BuildTarget
 import org.jetbrains.bsp.protocol.BuildTargetData
@@ -588,8 +589,18 @@ class SnapshotReader internal constructor(
   }
 
   fun findTargetsByFile(partialSnapshot: PersistentWorkspaceSnapshot, file: Path): Sequence<WorkspaceTargetKey> {
-    val keyIds = read(empty = null) { file2KeyIds[hashFilePath(file)] } ?: return emptySequence()
+    val keyIds = read(empty = null) { file2KeyIds[FileHash(file).value] } ?: return emptySequence()
     return keyIds.asSequence().mapNotNull { partialSnapshot.keyId2Target.get(it) }
+  }
+
+  fun forEachFileMapping(partialSnapshot: PersistentWorkspaceSnapshot, action: (Long, List<WorkspaceTargetKey>) -> Unit) {
+    read(empty = Unit) {
+      val cursor = file2KeyIds.cursor(null)
+      while (cursor.hasNext()) {
+        val hash = cursor.next()
+        action(hash, cursor.value.mapNotNull { partialSnapshot.keyId2Target.get(it) })
+      }
+    }
   }
 
   // a repeated flush of the same change must not make the store dirty

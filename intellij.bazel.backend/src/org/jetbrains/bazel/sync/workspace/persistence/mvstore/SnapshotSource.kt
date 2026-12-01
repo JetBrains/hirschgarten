@@ -29,13 +29,7 @@ internal class SnapshotSource(
    */
   fun flush() {
     for ((hash, keys) in delta) {
-      val keyIds = IntArrayList(keys.size)
-      for (key in keys) {
-        val keyId = partial.keyId2Target.getReverseOrDefault(key, -1)
-        if (keyId > 0) {
-          keyIds.add(keyId)
-        }
-      }
+      val keyIds = partial.keyId2Target.convertToStableIds(keys)
       if (keyIds.isEmpty) {
         reader.removeFileMapping(hash)
       }
@@ -47,6 +41,17 @@ internal class SnapshotSource(
       }
     }
   }
+}
+
+internal fun Int2ObjectBiMap<WorkspaceTargetKey>.convertToStableIds(keys: List<WorkspaceTargetKey>): IntArrayList {
+  val keyIds = IntArrayList(keys.size)
+  for (key in keys) {
+    val keyId = getReverseOrDefault(key, -1)
+    if (keyId > 0) {
+      keyIds.add(keyId)
+    }
+  }
+  return keyIds
 }
 
 internal fun WorkspaceSnapshot.source(): SnapshotSource? = (targets as? PersistentWorkspaceTargetMap)?.source

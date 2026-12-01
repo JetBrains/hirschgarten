@@ -374,7 +374,7 @@ internal class PlainTargetBuilder {
     this.ruleType = ruleType
   }
 
-  fun configurationId(configurationId: String) {
+  fun configurationId(configurationId: String?) {
     this.configurationId = configurationId
   }
 

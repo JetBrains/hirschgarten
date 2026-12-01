@@ -20,6 +20,7 @@ import org.jetbrains.bazel.sync.workspace.DefaultOutputLocationResolver
 import org.jetbrains.bazel.sync.workspace.languages.jvm.JavaToolchainData
 import org.jetbrains.bazel.sync.workspace.languages.jvm.JvmBuildTarget
 import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceTypeContributor
+import org.jetbrains.bazel.sync.workspace.snapshot.FileHash
 import org.jetbrains.bazel.sync.workspace.snapshot.MissingGeneratedSources
 import org.jetbrains.bazel.sync.workspace.snapshot.OutputLocationCollectionBuilder
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshotMetadata
@@ -107,7 +108,7 @@ class SnapshotStorageTest {
       targets[targetKey] = raw
       writer.saveTarget(WorkspaceTargetToSave(keyId = keyId, target = raw))
       raw.sources.getOutputLocations().mapNotNull(outputResolver::resolve).forEach { file ->
-        hash2KeyIds.computeIfAbsent(hashFilePath(file)) { IntArrayList() }.add(keyId)
+        hash2KeyIds.computeIfAbsent(FileHash(file).value) { IntArrayList() }.add(keyId)
       }
     }
     writer.saveFileToTargetMap(hash2KeyIds)
@@ -156,9 +157,9 @@ class SnapshotStorageTest {
       labelId2Label[keyId] = targetKey.label
       targets[targetKey] = raw
       toSave += WorkspaceTargetToSave(keyId = keyId, target = raw)
-      raw.sources.getOutputLocations().mapNotNull(outputResolver::resolve).forEach { file ->
-        hash2KeyIds.computeIfAbsent(hashFilePath(file)) { IntArrayList() }.add(keyId)
-      }
+      raw.sources.getOutputLocations()
+        .mapNotNull(outputResolver::resolve)
+        .forEach { file -> hash2KeyIds.computeIfAbsent(FileHash(file).value) { IntArrayList() }.add(keyId) }
     }
     writer.saveTargets(toSave)
     writer.saveFileToTargetMap(hash2KeyIds)
@@ -621,7 +622,7 @@ class SnapshotStorageTest {
         }
         val state = saveAllBulk(storage.createNext(), count = 300)
         val current = storage.publishNext()
-        current.putFileMapping(hashFilePath(extraFile), IntArrayList(intArrayOf(1)))
+        current.putFileMapping(FileHash(extraFile).value, IntArrayList(intArrayOf(1)))
         storage.tryCommit()
         previous = state
       }
