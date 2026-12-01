@@ -19,13 +19,11 @@ import org.jetbrains.bazel.fixtures.ccProject
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.project.BazelProjectFixtures.initializeBazelProject
 import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotService
-import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotServiceImpl
-import org.jetbrains.bazel.sync.workspace.snapshot.FileToTargetMap
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfigurationId
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
+import org.jetbrains.bazel.test.framework.testproject.testProjectBazelInfo
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
 
@@ -46,12 +44,18 @@ class CcResolveConfigurationDisplayNameProviderTest {
 
   @BeforeEach
   fun setUp(): Unit = timeoutRunBlocking {
-    // the persistent store republishes the snapshot with a file map of its targets, and this snapshot has no targets
-    (project.service<WorkspaceSnapshotService>() as WorkspaceSnapshotServiceImpl).isEphemeral = true
     initializeBazelProject(project, directory)
     files = (owners.keys + "a/unknown.cc").associateWith { createFile(it) }
-    val fileToTarget = FakeFileToTargetMap(owners.mapKeys { files.getValue(it.key).toNioPath() })
-    project.service<WorkspaceSnapshotService>().update { ccProject { }.copy(fileToTarget = fileToTarget) to Unit }
+    val snapshot = ccProject(bazelInfo = testProjectBazelInfo(workspaceRoot = directory)) {
+      for (owner in owners.values.flatten().distinct()) {
+        plainTarget {
+          label(owner.label.toString())
+          configurationId(owner.configuration.shortChecksum)
+          srcs(*owners.filterValues { owner in it }.keys.toTypedArray())
+        }
+      }
+    }
+    project.service<WorkspaceSnapshotService>().update { snapshot to Unit }
 
     val model = OCWorkspace.getInstance(project).getModifiableModel(CC_CLIENT_KEY, true)
     try {
@@ -113,10 +117,3 @@ class CcResolveConfigurationDisplayNameProviderTest {
 }
 
 private fun key(label: String, configuration: String) = WorkspaceTargetKey(Label.parse(label), WorkspaceConfigurationId.of(configuration))
-
-private class FakeFileToTargetMap(private val targets: Map<Path, List<WorkspaceTargetKey>>) : FileToTargetMap {
-  override fun getTargetsByFile(path: Path): List<WorkspaceTargetKey> = targets[path].orEmpty()
-  override fun addMapping(path: Path, targets: List<WorkspaceTargetKey>) {}
-  override fun removeMapping(path: Path) {}
-  override val size: Int get() = targets.size
-}

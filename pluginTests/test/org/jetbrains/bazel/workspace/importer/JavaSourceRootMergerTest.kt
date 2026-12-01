@@ -9,10 +9,10 @@ import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import org.jetbrains.bazel.config.BazelFeatureFlags
 import org.jetbrains.bazel.label.Label
-import org.jetbrains.bazel.sync.workspace.snapshot.File2TargetMapBuilder
 import org.jetbrains.bazel.sync.workspace.snapshot.FileToTargetMap
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
 import org.jetbrains.bazel.test.framework.BazelTestApplication
+import org.jetbrains.bazel.test.framework.testproject.testFileToTargetMap
 import org.jetbrains.bazel.workspace.importer.SourceRootBuilder.ResolvedSourceRoot
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -192,7 +192,7 @@ internal class JavaSourceRootMergerTest {
     val sharedFile = file("pkg/a/Shared.java")
     val file2 = file("pkg/a/File2.java")
     val file3 = file("pkg/b/File3.java")
-    val fileToTargets = File2TargetMapBuilder.build(mapOf(sharedFile to listOf(targetKey("//pkg:t1"), targetKey("//pkg:t2"))))
+    val fileToTargets = testFileToTargetMap(mapOf(sharedFile to listOf(targetKey("//pkg:t1"), targetKey("//pkg:t2"))))
 
     merge(sourceRoot(sharedFile), sourceRoot(file2), sourceRoot(file3), fileToTargets = fileToTargets)
       .shouldContainExactlyInAnyOrder(sourceRoot(sharedFile), sourceRoot(file2), sourceRoot(packageRoot.resolve("b")))
@@ -201,7 +201,7 @@ internal class JavaSourceRootMergerTest {
   @Test
   fun `should not consider a source shared when it belongs to the same target several times`() {
     val file = file("pkg/src/File1.java")
-    val fileToTargets = File2TargetMapBuilder.build(mapOf(file to listOf(targetKey("//pkg:t1"), targetKey("//pkg:t1"))))
+    val fileToTargets = testFileToTargetMap(mapOf(file to listOf(targetKey("//pkg:t1"), targetKey("//pkg:t1"))))
 
     merge(sourceRoot(file), fileToTargets = fileToTargets)
       .shouldContainExactlyInAnyOrder(sourceRoot(packageRoot.resolve("src")))
@@ -243,7 +243,7 @@ internal class JavaSourceRootMergerTest {
     val sharedFile = file("pkg/src/Shared.java")
     val genFile1 = file("bazel-out/bin/pkg/Gen1.kt")
     val genFile2 = file("bazel-out/bin/pkg/Gen2.kt")
-    val fileToTargets = File2TargetMapBuilder.build(mapOf(sharedFile to listOf(targetKey("//pkg:t1"), targetKey("//pkg:t2"))))
+    val fileToTargets = testFileToTargetMap(mapOf(sharedFile to listOf(targetKey("//pkg:t1"), targetKey("//pkg:t2"))))
 
     merge(
       sourceRoot(sharedFile),
@@ -384,7 +384,7 @@ internal class JavaSourceRootMergerTest {
     val javaRoot = packageRoot.resolve("src/main/java")
     val file = file("pkg/src/main/java/com/example/File1.java")
     val script = file("pkg/src/main/java/tools/script.py")
-    val fileToTargets = File2TargetMapBuilder.build(mapOf(script to listOf(targetKey("//pkg:tools"))))
+    val fileToTargets = testFileToTargetMap(mapOf(script to listOf(targetKey("//pkg:tools"))))
 
     merge(sourceRoot(file), fileToTargets = fileToTargets)
       .shouldContainExactlyInAnyOrder(sourceRoot(javaRoot.resolve("com/example")))
@@ -395,7 +395,7 @@ internal class JavaSourceRootMergerTest {
     val javaRoot = packageRoot.resolve("src/main/java")
     val file1 = file("pkg/src/main/java/com/example/File1.java")
     val file2 = file("pkg/src/main/java/org/example/File2.java")
-    val fileToTargets = File2TargetMapBuilder.build(mapOf(file1 to listOf(targetKey("//pkg:t1")), file2 to listOf(targetKey("//pkg:t1"))))
+    val fileToTargets = testFileToTargetMap(mapOf(file1 to listOf(targetKey("//pkg:t1")), file2 to listOf(targetKey("//pkg:t1"))))
 
     merge(sourceRoot(file1), sourceRoot(file2), fileToTargets = fileToTargets)
       .shouldContainExactlyInAnyOrder(sourceRoot(javaRoot))

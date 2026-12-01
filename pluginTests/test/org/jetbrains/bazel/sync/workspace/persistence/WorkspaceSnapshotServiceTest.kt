@@ -49,6 +49,7 @@ import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetGraphBuilder
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
 import org.jetbrains.bazel.test.framework.target.TestBuildTarget
 import org.jetbrains.bazel.test.framework.testBazelInfo
+import org.jetbrains.bazel.test.framework.testproject.testFileToTargetMap
 import org.jetbrains.bsp.protocol.BuildTarget
 import org.jetbrains.bsp.protocol.OutputLocation
 import org.jetbrains.bsp.protocol.OutputLocationCollection
@@ -160,12 +161,14 @@ class WorkspaceSnapshotServiceTest {
       ),
       fileToTarget = FileToTargetMap.EMPTY,
       executableTargets = ExecutableTargetsIndex.EMPTY,
-      syncConfigs = listOf(CommonWorkspaceSyncConfig(
-        projectRootDir = Path.of("/workspace"),
-        projectName = "e2e",
-        importDepth = -1,
-        dotIdeaPath = null
-      )),
+      syncConfigs = listOf(
+        CommonWorkspaceSyncConfig(
+          projectRootDir = Path.of("/workspace"),
+          projectName = "e2e",
+          importDepth = -1,
+          dotIdeaPath = null,
+        ),
+      ),
       repoMapping = BzlmodRepoMapping(
         canonicalRepoNameToLocalPath = mapOf("rules_jvm~" to Path.of("/cache/rules_jvm")),
         apparentRepoNameToCanonicalName = mapOf("rules_jvm" to "rules_jvm~"),
@@ -176,7 +179,7 @@ class WorkspaceSnapshotServiceTest {
       metadata = WorkspaceSnapshotMetadata(
         version = 1,
       ),
-    )
+    ).let { it.copy(fileToTarget = File2TargetMapBuilder(it.bazelInfo, it.repoMapping).build(targets)) }
   }
 
   private fun assertSnapshotEquals(actual: WorkspaceSnapshot, expected: WorkspaceSnapshot) {
@@ -341,10 +344,10 @@ class WorkspaceSnapshotServiceTest {
       val service = project.getService(WorkspaceSnapshotService::class.java)
       awaitLoadedSnapshot(project)
       service.update { snapshot ->
+        val targets = listOf(pkg0, changed, added)
         snapshot.copy(
-          targets = InMemoryWorkspaceTargetMap(
-            mapOf(pkg0.key to pkg0, changedKey to changed, addedKey to added),
-          ),
+          targets = InMemoryWorkspaceTargetMap(targets.associateBy { it.key }),
+          fileToTarget = File2TargetMapBuilder(snapshot.bazelInfo, snapshot.repoMapping).build(targets),
         ) to Unit
       }
     }
@@ -385,8 +388,11 @@ class WorkspaceSnapshotServiceTest {
     val withExtraSource = baseTarget.copy(
       sources = sources("pkg1/Main.java", "shared/Shared.java", extraFile),
     )
+    val fileToTargetBuilder = File2TargetMapBuilder(base.bazelInfo, base.repoMapping)
+    val storedTargets = base.targets.allTargets().associateBy { it.key } + (changedKey to withExtraSource)
     val expected = base.copy(
-      targets = InMemoryWorkspaceTargetMap(base.targets.allTargets().associateBy { it.key } + (changedKey to withExtraSource)),
+      targets = InMemoryWorkspaceTargetMap(storedTargets),
+      fileToTarget = fileToTargetBuilder.build(storedTargets.values),
     )
 
     withProject(isNew = true) { project ->
@@ -394,12 +400,16 @@ class WorkspaceSnapshotServiceTest {
     }
 
     val changed = withExtraSource.copy(sources = baseTarget.sources)
-    val reStoredTargets = expected.targets.allTargets().associateBy { it.key } + (changedKey to changed)
+    val reStoredTargets = storedTargets + (changedKey to changed)
     withProject { project ->
       val service = project.getService(WorkspaceSnapshotService::class.java)
-      awaitLoadedSnapshot(project)
+      awaitLoadedSnapshot(project).fileToTarget
+        .getTargetsByFile(WORKSPACE_ROOT.resolve(extraFile)) shouldBe listOf(changedKey)
       service.update { snapshot ->
-        snapshot.copy(targets = InMemoryWorkspaceTargetMap(reStoredTargets)) to Unit
+        snapshot.copy(
+          targets = InMemoryWorkspaceTargetMap(reStoredTargets),
+          fileToTarget = fileToTargetBuilder.build(reStoredTargets.values),
+        ) to Unit
       }
     }
 
@@ -426,11 +436,14 @@ class WorkspaceSnapshotServiceTest {
     }
 
     val projectDir = tempDir.resolve("project").createDirectories()
-    val project = ProjectManagerEx.getInstanceEx().openProjectAsync(projectDir, OpenProjectTask {
-      isNewProject = true
-      runConfigurators = false
-      useDefaultProjectAsTemplate = false
-    }) ?: error("failed to open project")
+    val project = ProjectManagerEx.getInstanceEx().openProjectAsync(
+      projectDir,
+      OpenProjectTask {
+        isNewProject = true
+        runConfigurators = false
+        useDefaultProjectAsTemplate = false
+      },
+    ) ?: error("failed to open project")
     (project.service<WorkspaceSnapshotService>() as? WorkspaceSnapshotServiceImpl)?.forcePersistent = true
     var close: Deferred<Boolean>? = null
     try {
@@ -590,12 +603,14 @@ class WorkspaceSnapshotServiceTest {
       targetGraph = WorkspaceTargetGraphBuilder.build(rootTargets = setOf(binKey), targets = listOf(bin, lib)),
       fileToTarget = FileToTargetMap.EMPTY,
       executableTargets = ExecutableTargetsIndex.EMPTY,
-      syncConfigs = listOf(CommonWorkspaceSyncConfig(
-        projectRootDir = Path.of("/workspace"),
-        projectName = "e2e",
-        importDepth = -1,
-        dotIdeaPath = null
-      )),
+      syncConfigs = listOf(
+        CommonWorkspaceSyncConfig(
+          projectRootDir = Path.of("/workspace"),
+          projectName = "e2e",
+          importDepth = -1,
+          dotIdeaPath = null,
+        ),
+      ),
       repoMapping = RepoMappingDisabled,
       bazelInfo = testBazelInfo(workspaceRoot = WORKSPACE_ROOT),
       metadata = WorkspaceSnapshotMetadata(version = 1),
@@ -645,12 +660,14 @@ class WorkspaceSnapshotServiceTest {
       targetGraph = WorkspaceTargetGraphBuilder.build(rootTargets = setOf(binKey, binAltKey), targets = targets),
       fileToTarget = FileToTargetMap.EMPTY,
       executableTargets = ExecutableTargetsIndex.EMPTY,
-      syncConfigs = listOf(CommonWorkspaceSyncConfig(
-        projectRootDir = Path.of("/workspace"),
-        projectName = "e2e",
-        importDepth = -1,
-        dotIdeaPath = null
-      )),
+      syncConfigs = listOf(
+        CommonWorkspaceSyncConfig(
+          projectRootDir = Path.of("/workspace"),
+          projectName = "e2e",
+          importDepth = -1,
+          dotIdeaPath = null,
+        ),
+      ),
       repoMapping = RepoMappingDisabled,
       bazelInfo = testBazelInfo(workspaceRoot = WORKSPACE_ROOT),
       metadata = WorkspaceSnapshotMetadata(version = 1),
@@ -698,7 +715,7 @@ class WorkspaceSnapshotServiceTest {
   @Test
   fun `one save stores the file mapping updates of a snapshot in memory`(): Unit = runBlocking {
     val binKey = key("@//app:bin")
-    val expected = binDependsOnLibSnapshot().copy(fileToTarget = File2TargetMapBuilder.build(mapOf()))
+    val expected = binDependsOnLibSnapshot().copy(fileToTarget = testFileToTargetMap())
     val file = Path.of("/workspace/src/Early.kt")
 
     withProject(isNew = true, saveOnClose = false) { project ->
@@ -721,7 +738,7 @@ class WorkspaceSnapshotServiceTest {
   @Test
   fun `a file mapping update through the first snapshot after the store is not lost`(): Unit = runBlocking {
     val libKey = key("@//lib:lib")
-    val expected = binDependsOnLibSnapshot().copy(fileToTarget = File2TargetMapBuilder.build(mapOf()))
+    val expected = binDependsOnLibSnapshot().copy(fileToTarget = testFileToTargetMap())
     val file = Path.of("/workspace/src/Late.kt")
 
     withProject(isNew = true) { project ->
@@ -748,7 +765,7 @@ class WorkspaceSnapshotServiceTest {
         return base.targets.allTargets()
       }
     }
-    val memory = base.copy(targets = gatedTargets, fileToTarget = File2TargetMapBuilder.build(emptyMap()))
+    val memory = base.copy(targets = gatedTargets, fileToTarget = testFileToTargetMap())
     val file = Path.of("/workspace/src/Added.kt")
     val owners = listOf(key("@//lib:lib"))
 
@@ -777,7 +794,7 @@ class WorkspaceSnapshotServiceTest {
 
   @Test
   fun `copy of the snapshot in memory keeps its file mapping updates after store`(): Unit = runBlocking {
-    val memory = binDependsOnLibSnapshot().copy(fileToTarget = File2TargetMapBuilder.build(emptyMap()))
+    val memory = binDependsOnLibSnapshot().copy(fileToTarget = testFileToTargetMap())
     val file = Path.of("/workspace/src/Copied.kt")
     val owners = listOf(key("@//lib:lib"))
 

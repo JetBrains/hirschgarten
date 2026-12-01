@@ -24,9 +24,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.bazel.commons.getLocalRepositories
 import org.jetbrains.bazel.label.Label
-import org.jetbrains.bazel.sync.workspace.DefaultOutputLocationResolver
 import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotService
 import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotUpdater
 import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceTargetMap
@@ -38,7 +36,6 @@ import org.jetbrains.bazel.sync.workspace.snapshot.InMemoryFileToTargetMap
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
 import org.jetbrains.bsp.protocol.BuildTarget
-import org.jetbrains.bsp.protocol.declaredFiles
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
@@ -273,13 +270,9 @@ class PersistentWorkspaceSnapshotService(
   ): PersistentWorkspaceSnapshot {
     val keyId2Target = Int2ObjectBiMap<WorkspaceTargetKey>()
     val labelId2Label = Int2ObjectBiMap<Label>()
-    val hash2KeyIds = Long2ObjectOpenHashMap<IntArrayList>()
     val targetsToSave = ArrayList<WorkspaceTargetToSave>(allTargets.size)
     var nextKeyId = 1
     var nextLabelId = 1
-    // index only the declared files of the local workspace
-    val resolver = DefaultOutputLocationResolver.createLocalWorkspaceOnly(snapshot.bazelInfo, snapshot.repoMapping)
-    val localRepositories = snapshot.repoMapping.getLocalRepositories()
     for (raw in allTargets) {
       // setup global key/label IDs
       val key = raw.key
@@ -293,10 +286,14 @@ class PersistentWorkspaceSnapshotService(
 
       // prepare saved target
       targetsToSave += WorkspaceTargetToSave(keyId = keyId, target = raw)
+    }
 
-      raw.declaredFiles()
-        .mapNotNull { resolver.resolve(it, localRepositories) }
-        .forEach { file -> hash2KeyIds.computeIfAbsent(hashFilePath(file)) { IntArrayList() }.add(keyId) }
+    val hash2KeyIds = Long2ObjectOpenHashMap<IntArrayList>()
+    snapshot.fileToTarget.forEachMapping { file, keys ->
+      val keyIds = keyId2Target.convertToStableIds(keys)
+      if (!keyIds.isEmpty) {
+        hash2KeyIds.put(file.value, keyIds)
+      }
     }
 
     // targets are serialized in parallel on Dispatchers.Default, then appended
