@@ -1,5 +1,6 @@
 package org.jetbrains.bazel.bazelrunner
 
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.util.system.OS
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -19,7 +20,6 @@ import org.jetbrains.bazel.languages.projectview.TARGET_SHARD_SIZE_KEY
 import org.jetbrains.bazel.languages.projectview.targets
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.testproject.testBazelRunner
-import org.jetbrains.kotlin.cli.common.repl.replNormalizeLineBreaks
 import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Test
 import java.nio.file.Paths
@@ -111,7 +111,7 @@ class BazelRunnerBuilderTest {
     val targetPatternFileFlag = "--target_pattern_file="
     commandLine.last().startsWith(targetPatternFileFlag)
     val targetPatternFile = Paths.get(commandLine.last().removePrefix(targetPatternFileFlag))
-    targetPatternFile.readText().replNormalizeLineBreaks() shouldBe
+    StringUtil.convertLineSeparators(targetPatternFile.readText()) shouldBe
       """
       in1
       in2

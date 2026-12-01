@@ -2,7 +2,6 @@ package org.jetbrains.bazel.test.framework
 
 import com.intellij.openapi.application.PathManager
 import org.jetbrains.bazel.commons.BazelRelease
-import org.jetbrains.kotlin.incremental.createDirectory
 import java.io.File
 import java.net.URI
 import java.nio.file.Path
@@ -28,7 +27,7 @@ object BazelTestCaches {
   private fun testSettings(jvmToolchains: Boolean): List<String> {
     val bazelCachesPath: String = run {
       val testCaches = File(System.getProperty("user.home"), "bazel-test-temp")
-      testCaches.createDirectory()
+      testCaches.mkdirs()
       serializeBazelRcPath(testCaches.absolutePath)
     }
 
