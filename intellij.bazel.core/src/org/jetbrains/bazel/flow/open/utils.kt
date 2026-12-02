@@ -4,7 +4,8 @@ import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.ide.impl.ProjectUtil
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
-import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.fileEditor.workspace.EditorOpenRequest
+import com.intellij.openapi.fileEditor.workspace.EditorTabActivation
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.isFile
@@ -132,13 +133,7 @@ internal suspend fun openProjectViewInEditor(
   // README.md should still be the selected tab afterward
   val fileEditorManager = FileEditorManagerEx.getInstanceEx(project)
   withContext(Dispatchers.EDT) {
-    fileEditorManager.openFile(
-      file = file,
-      options = FileEditorOpenOptions(
-        selectAsCurrent = false,
-        requestFocus = false,
-      ),
-    )
+    fileEditorManager.openFile(EditorOpenRequest(file, EditorTabActivation.BACKGROUND))
   }
 }
 
