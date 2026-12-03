@@ -61,6 +61,7 @@
       apiInterface="org.jetbrains.bazel.clion.shared.run.debug.CcDebugInfoApi"
       implementationClass="org.jetbrains.bazel.clion.run.debug.CcDebugInfoApiImpl"
     />
+    <projectTaskRunner implementation="org.jetbrains.bazel.clion.run.CcRunConfigProjectTaskRunner"/>
   </extensions>
 
   <extensions defaultExtensionNs="org.jetbrains.bazel">
@@ -79,6 +80,7 @@
       implementation="org.jetbrains.bazel.clion.workspace.CcDebugSessionChooser"
       order="after com.jetbrains.cidr.lang.workspace.RunConfigurationBasedChooser, before Bazel.ccDirectoryBasedChooser"
     />
+    <buildConfigurationProvider implementation="org.jetbrains.bazel.clion.run.BazelBuildConfigurationProvider"/>
   </extensions>
 
   <actions resource-bundle="messages.BazelCLionCoreBundle">

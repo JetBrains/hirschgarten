@@ -2491,7 +2491,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val debugApp = Flag.Unknown("debugApp")
+  val debugApp = Flag.Void("debugApp")
 
   @Option(
     name = "debug_spawn_scheduler",
@@ -7591,7 +7591,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val experimentalSpawnScheduler = Flag.Unknown("experimentalSpawnScheduler")
+  val experimentalSpawnScheduler = Flag.Void("experimentalSpawnScheduler")
 
   @Option(
     name = "experimental_split_coverage_postprocessing",
@@ -8408,7 +8408,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val expungeAsync = Flag.Unknown("expungeAsync")
+  val expungeAsync = Flag.Void("expungeAsync")
 
   @Option(
     name = "extension_filter",
@@ -9430,7 +9430,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val hostJvmDebug = Flag.Unknown("hostJvmDebug")
+  val hostJvmDebug = Flag.Void("hostJvmDebug")
 
   @Option(
     name = "host_jvmopt",
@@ -12300,7 +12300,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val javaDebug = Flag.Unknown("javaDebug")
+  val javaDebug = Flag.Void("javaDebug")
 
   @Option(
     name = "java_deps",
@@ -12937,7 +12937,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val long = Flag.Unknown("long")
+  val long = Flag.Void("long")
 
   @Option(
     name = "ltobackendopt",
@@ -13395,7 +13395,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val noorderResults = Flag.Unknown("noorderResults")
+  val noorderResults = Flag.Void("noorderResults")
 
   @Option(
     name = "null",
@@ -13491,6 +13491,22 @@ internal object KnownFlags {
   @JvmField
   @Suppress("unused")
   val objccopt = Flag.Str("objccopt")
+
+  @Option(
+    name = "omit_run_args",
+    defaultValue = "true",
+    effectTags = [OptionEffectTag.TERMINAL_OUTPUT],
+    help = """
+      Specifies whether the arguments passed to the runnable target will be omitted from the output for privacy
+      reasons. If set to true, the output will not contain the arguments passed to the target. If set to false, the
+      output will contain the arguments passed to the target.
+    """,
+    valueHelp = "a boolean",
+    commands = ["run"],
+  )
+  @JvmField
+  @Suppress("unused")
+  val omitRunArgs = Flag.Boolean("omitRunArgs")
 
   @Option(
     name = "one_version_enforcement_on_java_tests",
@@ -13602,7 +13618,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val orderResults = Flag.Unknown("orderResults")
+  val orderResults = Flag.Void("orderResults")
 
   @Option(
     name = "output",
@@ -13860,7 +13876,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val persistentAndroidDexDesugar = Flag.Unknown("persistentAndroidDexDesugar")
+  val persistentAndroidDexDesugar = Flag.Void("persistentAndroidDexDesugar")
 
   @Option(
     name = "persistent_android_resource_processor",
@@ -13885,7 +13901,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val persistentAndroidResourceProcessor = Flag.Unknown("persistentAndroidResourceProcessor")
+  val persistentAndroidResourceProcessor = Flag.Void("persistentAndroidResourceProcessor")
 
   @Option(
     name = "persistent_multiplex_android_dex_desugar",
@@ -13900,7 +13916,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val persistentMultiplexAndroidDexDesugar = Flag.Unknown("persistentMultiplexAndroidDexDesugar")
+  val persistentMultiplexAndroidDexDesugar = Flag.Void("persistentMultiplexAndroidDexDesugar")
 
   @Option(
     name = "persistent_multiplex_android_resource_processor",
@@ -13931,7 +13947,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val persistentMultiplexAndroidResourceProcessor = Flag.Unknown("persistentMultiplexAndroidResourceProcessor")
+  val persistentMultiplexAndroidResourceProcessor = Flag.Void("persistentMultiplexAndroidResourceProcessor")
 
   @Option(
     name = "persistent_multiplex_android_tools",
@@ -13949,7 +13965,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val persistentMultiplexAndroidTools = Flag.Unknown("persistentMultiplexAndroidTools")
+  val persistentMultiplexAndroidTools = Flag.Void("persistentMultiplexAndroidTools")
 
   @Option(
     name = "platform_mappings",
@@ -14921,7 +14937,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val remoteDownloadAll = Flag.Unknown("remoteDownloadAll")
+  val remoteDownloadAll = Flag.Void("remoteDownloadAll")
 
   @Option(
     name = "remote_download_minimal",
@@ -14941,7 +14957,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val remoteDownloadMinimal = Flag.Unknown("remoteDownloadMinimal")
+  val remoteDownloadMinimal = Flag.Void("remoteDownloadMinimal")
 
   @Option(
     name = "remote_download_outputs",
@@ -15024,7 +15040,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val remoteDownloadToplevel = Flag.Unknown("remoteDownloadToplevel")
+  val remoteDownloadToplevel = Flag.Void("remoteDownloadToplevel")
 
   @Option(
     name = "remote_downloader_header",
@@ -15572,6 +15588,18 @@ internal object KnownFlags {
   val runInClient = Flag.Boolean("runInClient")
 
   @Option(
+    name = "run_in_cwd",
+    defaultValue = "false",
+    effectTags = [OptionEffectTag.AFFECTS_OUTPUTS],
+    help = "If true, runs the target in the current working directory instead of the runfile tree.",
+    valueHelp = "a boolean",
+    commands = ["run"],
+  )
+  @JvmField
+  @Suppress("unused")
+  val runInCwd = Flag.Boolean("runInCwd")
+
+  @Option(
     name = "run_under",
     effectTags = [OptionEffectTag.ACTION_COMMAND_LINES],
     help = """
@@ -15973,7 +16001,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val short = Flag.Unknown("short")
+  val short = Flag.Void("short")
 
   @Option(
     name = "show_config_fragments",
@@ -16391,7 +16419,7 @@ internal object KnownFlags {
   )
   @JvmField
   @Suppress("unused")
-  val startApp = Flag.Unknown("startApp")
+  val startApp = Flag.Void("startApp")
 
   @Option(
     name = "start_end_lib",

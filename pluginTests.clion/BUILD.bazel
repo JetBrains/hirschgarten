@@ -27,6 +27,7 @@ clion_plugin_test(
         "tests/ArmToolchainTest.kt",
         "tests/BazelCLionSmokeTest.kt",
         "tests/CatchTestSupportTest.kt",
+        "tests/CcBuildTargetActionTest.kt",
         "tests/CcCompilerSettingsTest.kt",
         "tests/CcCoptsTest.kt",
         "tests/CcDebugInfoCheckTest.kt",
