@@ -13,15 +13,16 @@ import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.languages.starlark.highlighting.StarlarkSyntaxHighlighter
 import org.jetbrains.bazel.languages.starlark.highlighting.starlarkSemanticHighlightingColor
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElement
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.isRuleTarget
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.isRuleTarget
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContents
 
 internal object StarlarkDocumentationLinks {
 
   fun forTargetLabel(element: StarlarkStringLiteralExpression): String? {
     val referenced = element.getReference()?.resolve() ?: return null
     if (!referenced.isRuleTarget()) return null
-    val labelText = element.getStringContents()
+    val labelText = element.stringContents
     return DocumentationManagerProtocol.PSI_ELEMENT_PROTOCOL + labelText
   }
 

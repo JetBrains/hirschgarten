@@ -3,7 +3,6 @@ package org.jetbrains.bazel.languages.starlark.findusages
 import com.intellij.codeInsight.TargetElementUtil
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.PsiElement
-import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.descendantsOfType
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
@@ -11,9 +10,9 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkNamedElement
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkParameter
-import org.jetbrains.bazel.languages.starlark.psi.isBinding
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkParameter
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.isBinding
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
 import org.junit.jupiter.api.Test
@@ -272,7 +271,7 @@ class StarlarkFindUsagesTest {
     )
     val usages = runReadActionBlocking {
       val compTarget = myFixture.file.descendantsOfType<StarlarkReferenceExpression>()
-        .findLast { it.isBinding() && it.name == "x" }
+        .findLast { it.isBinding && it.name == "x" }
         .shouldNotBeNull()
       myFixture.findUsages(compTarget)
     }
@@ -290,7 +289,7 @@ class StarlarkFindUsagesTest {
       """.trimIndent(),
     )
     val usages = runReadActionBlocking {
-      val lambdaParam = PsiTreeUtil.collectElementsOfType(myFixture.file, StarlarkParameter::class.java)
+      val lambdaParam = myFixture.file.descendantsOfType<StarlarkParameter>()
         .find { it.name == "x" }
         .shouldNotBeNull()
       myFixture.findUsages(lambdaParam)

@@ -2,11 +2,11 @@ package org.jetbrains.bazel.languages.starlark.globbing
 
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiFile
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.ruleTargets
+import org.jetbrains.bazel.languages.starlark.psi.ext.keywordArgument
 import org.jetbrains.bazel.languages.starlark.utils.srcsExpressionMatchPath
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
@@ -163,17 +163,14 @@ internal class SrcsExpressionMatchPathTest {
     srcsValue shouldNotMatch "Foo.java"
   }
 
-  private fun configureBuildFile(directory: String, content: String): PsiFile {
-    val buildFile = myFixture.addFileToProject("$directory/BUILD", content)
+  private fun configureBuildFile(directory: String, content: String): StarlarkFile {
+    val buildFile = myFixture.addFileToProject("$directory/BUILD", content) as StarlarkFile
     myFixture.configureFromExistingVirtualFile(buildFile.virtualFile)
     return buildFile
   }
 
-  private fun PsiFile.findSrcsExpression(): PsiElement =
-    runReadActionBlocking {
-      val ruleExpr: StarlarkCallExpression = (this as StarlarkFile).getTargetRules().single()
-      ruleExpr.getArgumentList()!!.getSrcsArgument()!!.getValue()!!
-    }
+  private fun StarlarkFile.findSrcsExpression(): PsiElement =
+    runReadActionBlocking { ruleTargets.single().keywordArgument("srcs")!!.expression!! }
 
   private infix fun PsiElement.shouldMatch(path: String) {
     withClue("'$path' should match") {

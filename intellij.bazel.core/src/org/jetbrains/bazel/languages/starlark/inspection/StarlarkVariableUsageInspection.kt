@@ -2,36 +2,44 @@ package org.jetbrains.bazel.languages.starlark.inspection
 
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.ProblemsHolder
-import com.intellij.codeInspection.util.InspectionMessage
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
-import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.descendantsOfType
+import com.intellij.psi.util.isAncestor
+import com.intellij.psi.util.parentOfType
+import com.intellij.psi.util.parents
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
 import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunctions
-import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkAssignmentStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkBindingSite
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallable
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkComprehensionExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.boundNames
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCompExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkLambdaExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkCallable
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDeclaration
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkParameterList
-import org.jetbrains.bazel.languages.starlark.psi.isBinding
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkBindingStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkForStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkLoadStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkLoadValue
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkNamedLoadValue
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkStringLoadValue
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkForStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkFunctionDeclaration
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkLambdaExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkLoadStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeDeclarationStatement
+import org.jetbrains.bazel.languages.starlark.psi.ext.boundNames
+import org.jetbrains.bazel.languages.starlark.psi.ext.calledFunctionName
+import org.jetbrains.bazel.languages.starlark.psi.ext.forClauses
+import org.jetbrains.bazel.languages.starlark.psi.ext.isBinding
+import org.jetbrains.bazel.languages.starlark.psi.ext.isQualified
+import org.jetbrains.bazel.languages.starlark.psi.ext.loadedSymbols
+import org.jetbrains.bazel.languages.starlark.psi.ext.localName
+import org.jetbrains.bazel.languages.starlark.psi.ext.parameters
+import org.jetbrains.bazel.languages.starlark.psi.ext.referenceByQualifier
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringLiteralExpression
 import org.jetbrains.bazel.languages.starlark.utils.isInTypeExpression
 
 @ApiStatus.Internal
@@ -41,7 +49,6 @@ class StarlarkVariableUsageInspection : LocalInspectionTool() {
   override fun buildVisitor(holder: ProblemsHolder, isOnTheFly: Boolean): PsiElementVisitor = VariableUsagesVisitor(holder)
 
   private class VariableUsagesVisitor(private val holder: ProblemsHolder) : StarlarkElementVisitor() {
-    private val reported = mutableSetOf<PsiElement>()
     private var scopeIndex: StarlarkScopeIndex? = null
     private var knownGlobalNames: Set<String> = emptySet()
 
@@ -49,51 +56,39 @@ class StarlarkVariableUsageInspection : LocalInspectionTool() {
       val file = psiFile as? StarlarkFile ?: return
       scopeIndex = StarlarkScopeIndex.getOrBuild(file)
       knownGlobalNames = BazelGlobalFunctions.all(at = psiFile).keys
-      collectReferences(file).forEach(::checkReference)
+      file.descendantsOfType<StarlarkReferenceExpression>().forEach(::checkReference)
     }
 
     private fun checkReference(ref: StarlarkReferenceExpression) {
       val index = scopeIndex ?: return
       val name = ref.name ?: return
-      if (!shouldAnalyzeReference(ref)) return
+      if (!shouldAnalyzeReference(ref, name)) return
 
       when (val usage = index.analyzeReferenceUsage(ref)) {
         is StarlarkScopeIndex.RefUsage.BeforeAssignment -> {
-          registerOnce(ref, StarlarkBundle.message("inspection.description.variable.referenced.before.assignment", usage.kind, name))
+          holder.registerProblem(
+            ref,
+            StarlarkBundle.message("inspection.description.variable.referenced.before.assignment", usage.kind, name),
+          )
         }
+
         StarlarkScopeIndex.RefUsage.Bound -> return
         StarlarkScopeIndex.RefUsage.Unbound -> {
-          if (!isInsideComprehension(ref)) ref.reference?.resolve()?.let { return }
-          registerOnce(ref, StarlarkBundle.message("inspection.description.variable.undefined", name))
+          if (ref.parentOfType<StarlarkComprehensionExpression>() == null && ref.reference?.resolve() != null) return
+          holder.registerProblem(ref, StarlarkBundle.message("inspection.description.variable.undefined", name))
         }
       }
     }
 
-    private fun isInsideComprehension(ref: StarlarkReferenceExpression): Boolean =
-      PsiTreeUtil.getParentOfType(ref, StarlarkCompExpression::class.java, false) != null
-
-    private fun collectReferences(file: StarlarkFile): Collection<StarlarkReferenceExpression> =
-      PsiTreeUtil.collectElementsOfType(file, StarlarkReferenceExpression::class.java)
-
-    private fun shouldAnalyzeReference(ref: StarlarkReferenceExpression): Boolean {
-      val name = ref.name ?: return false
+    private fun shouldAnalyzeReference(ref: StarlarkReferenceExpression, name: String): Boolean {
       if (name == "_") return false
-      if (ref.isBinding()) return false
-      if (isQualifiedReference(ref)) return false
+      if (ref.isBinding) return false
+      if (ref.isQualified || ref.referenceByQualifier != null) return false
       if (ref.isInTypeExpression()) return false
       if (name in knownGlobalNames) return false
       return true
     }
 
-    private fun isQualifiedReference(ref: StarlarkReferenceExpression): Boolean {
-      if (ref.getQualifierExpression() != null) return true
-      val parentRef = ref.parent as? StarlarkReferenceExpression
-      return parentRef?.getQualifierExpression() == ref
-    }
-
-    private fun registerOnce(element: PsiElement, @InspectionMessage message: String) {
-      if (reported.add(element)) holder.registerProblem(element, message)
-    }
   }
 
 
@@ -107,10 +102,11 @@ class StarlarkVariableUsageInspection : LocalInspectionTool() {
       val kind: ScopeKind,
     ) {
       val isFunctionScope: Boolean get() = kind == ScopeKind.FUNCTION
-      val label: String get() = when (kind) {
-        ScopeKind.FILE -> GLOBAL
-        ScopeKind.FUNCTION -> LOCAL
-      }
+      val label: String
+        get() = when (kind) {
+          ScopeKind.FILE -> GLOBAL
+          ScopeKind.FUNCTION -> LOCAL
+        }
     }
 
     sealed interface RefUsage {
@@ -122,7 +118,7 @@ class StarlarkVariableUsageInspection : LocalInspectionTool() {
     fun analyzeReferenceUsage(ref: StarlarkReferenceExpression): RefUsage {
       val name = ref.name ?: return RefUsage.Unbound
       val currentScope = nearestScopeOwner(ref) ?: return RefUsage.Unbound
-      val currentScopeData = scopeData(currentScope) ?: return RefUsage.Unbound
+      val currentScopeData = scopeDataByScope[currentScope] ?: return RefUsage.Unbound
 
       if (isBoundByEnclosingComprehension(ref, name)) return RefUsage.Bound
 
@@ -132,7 +128,7 @@ class StarlarkVariableUsageInspection : LocalInspectionTool() {
 
       var outer = currentScopeData.parentScope
       while (outer != null) {
-        val outerData = scopeData(outer) ?: break
+        val outerData = scopeDataByScope[outer] ?: break
         val outerFirstOffset = outerData.firstAssignmentByName[name]
         if (outerFirstOffset != null) {
           if (outerData.isFunctionScope && isFreeRefBeforeOuterAssignment(currentScope, outerData, outerFirstOffset)) {
@@ -146,36 +142,19 @@ class StarlarkVariableUsageInspection : LocalInspectionTool() {
       return RefUsage.Unbound
     }
 
-    private fun isBoundByEnclosingComprehension(ref: StarlarkReferenceExpression, name: String): Boolean {
-      var comp = PsiTreeUtil.getParentOfType(ref, StarlarkCompExpression::class.java, false)
-      while (comp != null) {
-        val targets = comp.getCompVariables()
-        val firstTarget = targets.minByOrNull { it.textOffset }
-        if (firstTarget != null && !isInFirstComprehensionIterable(ref, firstTarget)) {
-          val isBodyExpression = ref.textOffset < firstTarget.textOffset
-          if (targets.any { it.name == name && (isBodyExpression || it.textOffset < ref.textOffset) }) {
-            return true
-          }
-        }
-        comp = PsiTreeUtil.getParentOfType(comp, StarlarkCompExpression::class.java, true)
+    private fun isBoundByEnclosingComprehension(ref: StarlarkReferenceExpression, name: String): Boolean = ref
+      .parents(withSelf = false)
+      .filterIsInstance<StarlarkComprehensionExpression>()
+      .any { comp ->
+        val targets = comp.boundNames
+        val firstTarget = targets.minByOrNull { it.textOffset } ?: return@any false
+        if (comp.iterableForTarget(firstTarget).isAncestor(ref)) return@any false
+        val isBodyExpression = ref.textOffset < firstTarget.textOffset
+        targets.any { it.name == name && (isBodyExpression || it.textOffset < ref.textOffset) }
       }
-      return false
-    }
 
-    private fun isInFirstComprehensionIterable(ref: StarlarkReferenceExpression, firstTarget: StarlarkReferenceExpression): Boolean =
-      findComprehensionIterableForTarget(firstTarget)?.let { PsiTreeUtil.isAncestor(it, ref, false) } ?: false
-
-    private fun findComprehensionIterableForTarget(target: StarlarkReferenceExpression): PsiElement? {
-      var current: PsiElement? = target
-      while (current != null && current !is StarlarkCompExpression) {
-        val next = PsiTreeUtil.skipWhitespacesAndCommentsForward(current)
-        if (next?.node?.elementType == StarlarkTokenTypes.IN_KEYWORD) {
-          return PsiTreeUtil.skipWhitespacesAndCommentsForward(next)
-        }
-        current = current.parent
-      }
-      return null
-    }
+    private fun StarlarkComprehensionExpression.iterableForTarget(target: StarlarkReferenceExpression): StarlarkExpression? =
+      forClauses.firstOrNull { it.target.isAncestor(target) }?.iterable
 
     // Handles simple outer->inner calls only. Does not cover deep call chains or indirect calls (e.g., via aliases or containers).
     private fun isFreeRefBeforeOuterAssignment(currentScope: PsiElement, outerData: ScopeData, outerFirstOffset: Int): Boolean {
@@ -185,22 +164,9 @@ class StarlarkVariableUsageInspection : LocalInspectionTool() {
       return callOffsets.any { it < outerFirstOffset }
     }
 
-    private fun nearestScopeOwner(element: PsiElement): PsiElement? {
-      var current: PsiElement? = element
-      while (current != null) {
-        if (isScopeOwner(current) && !isInOwnParameterList(element, current)) return current
-        current = current.parent
-      }
-      return null
-    }
-
-    private fun isInOwnParameterList(element: PsiElement, scopeOwner: PsiElement): Boolean {
-      if (scopeOwner !is StarlarkCallable) return false
-      val parameterList = PsiTreeUtil.getChildOfType(scopeOwner as PsiElement, StarlarkParameterList::class.java) ?: return false
-      return PsiTreeUtil.isAncestor(parameterList, element, false)
-    }
-
-    private fun scopeData(scope: PsiElement): ScopeData? = scopeDataByScope[scope]
+    private fun nearestScopeOwner(element: PsiElement): PsiElement? = element
+      .parents(withSelf = true)
+      .firstOrNull { isScopeOwner(it) && !(it as? StarlarkCallable)?.parameterList.isAncestor(element) }
 
     companion object {
       private const val GLOBAL = "Global"
@@ -230,8 +196,7 @@ class StarlarkVariableUsageInspection : LocalInspectionTool() {
               parentScope = parentScope,
               kind = when (scope) {
                 is StarlarkFile -> ScopeKind.FILE
-                is StarlarkFunctionDeclaration,
-                is StarlarkLambdaExpression -> ScopeKind.FUNCTION
+                is StarlarkCallable -> ScopeKind.FUNCTION
                 else -> error("Unexpected scope type: ${scope::class.java.name}")
               },
             )
@@ -245,41 +210,35 @@ class StarlarkVariableUsageInspection : LocalInspectionTool() {
         }
 
         fun putCallableParameters(scope: PsiElement, callable: StarlarkCallable) =
-          callable.getParameters().forEach { putFirstBinding(scope, it.name, it.textOffset) }
+          callable.parameters.forEach { putFirstBinding(scope, it.name, it.textOffset) }
 
-        fun putTargetBindings(scope: PsiElement?, target: PsiElement?) =
-          target?.boundNames()?.forEach { putFirstBinding(scope, it.name, it.textOffset) }
-
-        fun loadSymbolLocalName(loadValue: StarlarkLoadValue): String? = when (loadValue) {
-          is StarlarkNamedLoadValue -> loadValue.name
-          is StarlarkStringLoadValue -> loadValue.getLoadValueExpressionContent()
-          else -> null
-        }
+        fun putTargetBindings(scope: PsiElement?, site: StarlarkBindingSite) =
+          site.boundNames.forEach { putFirstBinding(scope, it.name, it.textOffset) }
 
         fun walk(node: PsiElement, currentScope: PsiElement?) {
           val scopeForNode = if (isScopeOwner(node)) node else currentScope
           if (scopeForNode === node) ensureScope(scopeForNode, currentScope)
 
           when (node) {
-            is StarlarkBindingStatement -> putTargetBindings(currentScope, node.leftHandSide())
-
+            is StarlarkAssignmentStatement,
+            is StarlarkTypeDeclarationStatement,
+            is StarlarkForStatement -> putTargetBindings(currentScope, node)
             is StarlarkFunctionDeclaration -> {
               putFirstBinding(currentScope, node.name, node.textOffset)
               putCallableParameters(node, node)
             }
-
             is StarlarkLambdaExpression -> putCallableParameters(node, node)
-
-            is StarlarkForStatement -> node.getLoopVariables().forEach { putFirstBinding(scopeForNode, it.name, it.textOffset) }
-
             is StarlarkLoadStatement -> {
-              node.getLoadedSymbolsPsi()
-                .filterIsInstance<StarlarkLoadValue>()
-                .forEach { putFirstBinding(scopeForNode, loadSymbolLocalName(it), it.getLoadValueExpression()?.textOffset ?: it.textOffset) }
+              for (value in node.loadedSymbols) {
+                putFirstBinding(
+                  scopeForNode,
+                  value.localName,
+                  value.stringLiteralExpression?.textOffset ?: value.textOffset,
+                )
+              }
             }
-
             is StarlarkCallExpression -> {
-              val calledName = node.getCalledFunctionName()
+              val calledName = node.calledFunctionName
               val data = scopeForNode?.let(mutable::get)
               if (calledName != null && data != null) {
                 data.callOffsetsByFunctionName.getOrPut(calledName) { mutableListOf() } += node.textOffset
@@ -309,9 +268,7 @@ class StarlarkVariableUsageInspection : LocalInspectionTool() {
       }
 
       private fun isScopeOwner(element: PsiElement): Boolean =
-        element is StarlarkFile ||
-        element is StarlarkFunctionDeclaration ||
-        element is StarlarkLambdaExpression
+        element is StarlarkFile || element is StarlarkCallable
     }
   }
 }

@@ -42,6 +42,14 @@ class FindTargetsForSourceFileTest {
   }
 
   @Test
+  fun `returns empty list when the call is assigned`() {
+    addBuildFile("pkg", """unused = java_library(name = "lib", srcs = ["Foo.kt"])""")
+    val source = testBazel.writeFile("pkg/Foo.kt")
+
+    findTargets(source).shouldBeEmpty()
+  }
+
+  @Test
   fun `returns every target whose srcs match`() {
     addBuildFile(
       "pkg",

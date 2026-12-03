@@ -8,10 +8,10 @@ import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.descendantsOfType
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkFunctionDeclaration
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkNamedElement
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDeclaration
-import org.jetbrains.bazel.languages.starlark.psi.isBinding
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.isBinding
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
 import org.junit.jupiter.api.Test
@@ -86,7 +86,7 @@ class StarlarkUseScopeOptimizerTest {
 
     val useScope = runReadActionBlocking {
       val myConst = myFixture.file.descendantsOfType<StarlarkReferenceExpression>()
-        .single { it.isBinding() && it.name == "MY_CONST" }
+        .single { it.isBinding && it.name == "MY_CONST" }
       PsiSearchHelper.getInstance(project).getUseScope(myConst)
     }
     useScope.shouldBeInstanceOf<GlobalSearchScope>()
@@ -127,7 +127,7 @@ class StarlarkUseScopeOptimizerTest {
 
     val useScope = runReadActionBlocking {
       val privateConst = myFixture.file.descendantsOfType<StarlarkReferenceExpression>()
-        .single { it.isBinding() && it.name == "_PRIVATE_CONST" }
+        .single { it.isBinding && it.name == "_PRIVATE_CONST" }
       PsiSearchHelper.getInstance(project).getUseScope(privateConst)
     }
     useScope.shouldBeInstanceOf<LocalSearchScope>()
@@ -147,7 +147,7 @@ class StarlarkUseScopeOptimizerTest {
 
     val useScope = runReadActionBlocking {
       val localVar = myFixture.file.descendantsOfType<StarlarkReferenceExpression>()
-        .single { it.isBinding() && it.name == "local_var" }
+        .single { it.isBinding && it.name == "local_var" }
       PsiSearchHelper.getInstance(project).getUseScope(localVar)
     }
     useScope.shouldBeInstanceOf<LocalSearchScope>()

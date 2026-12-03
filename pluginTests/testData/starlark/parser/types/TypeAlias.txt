@@ -74,7 +74,7 @@ FILE
         PsiElement(identifier)('type')
       StarlarkArgumentList(ARGUMENT_LIST)
         PsiElement(()('(')
-        StarlarkArgumentExpression(ARGUMENT_EXPRESSION)
+        StarlarkPositionalArgumentExpression(POSITIONAL_ARGUMENT_EXPRESSION)
           StarlarkReferenceExpression(REFERENCE_EXPRESSION)
             PsiElement(identifier)('x')
         PsiElement())(')')

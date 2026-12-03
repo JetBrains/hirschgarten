@@ -5,7 +5,8 @@ import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.psi.PsiElement
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.textWithQuotes
 
 private const val TRIPLE_QUOTE = "\"\"\""
 private const val TRIPLE_APOSTROPHE = "\'\'\'"
@@ -13,7 +14,7 @@ private const val TRIPLE_APOSTROPHE = "\'\'\'"
 internal class StarlarkStringAnnotator : Annotator {
   override fun annotate(element: PsiElement, holder: AnnotationHolder) {
     if (element is StarlarkStringLiteralExpression) {
-      element.getTextWithQuotes().annotateUnterminated(element, holder)
+      element.textWithQuotes.annotateUnterminated(element, holder)
     }
   }
 

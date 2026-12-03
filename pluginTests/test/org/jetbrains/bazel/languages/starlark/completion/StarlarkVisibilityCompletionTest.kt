@@ -72,6 +72,48 @@ class StarlarkVisibilityCompletionTest {
   }
 
   @Test
+  fun `should complete only predefined in visibility after concatenation`() {
+    myFixture.configureByText(
+      "BUILD",
+      """
+      kt_jvm_library(
+        name = "test",
+        visibility = ["//visibility:private"] + [<caret>],
+      )
+      """.trimIndent(),
+    )
+    myFixture.type("\"")
+    val lookups = myFixture.completeBasicLookupStrings()
+
+    lookups shouldContainExactlyInAnyOrder
+      listOf(
+        "\"//visibility:private\"",
+        "\"//visibility:public\"",
+      )
+  }
+
+  @Test
+  fun `should complete only predefined in visibility with a single string`() {
+    myFixture.configureByText(
+      "BUILD",
+      """
+      kt_jvm_library(
+        name = "test",
+        visibility = <caret>,
+      )
+      """.trimIndent(),
+    )
+    myFixture.type("\"")
+    val lookups = myFixture.completeBasicLookupStrings()
+
+    lookups shouldContainExactlyInAnyOrder
+      listOf(
+        "\"//visibility:private\"",
+        "\"//visibility:public\"",
+      )
+  }
+
+  @Test
   fun `should not complete in deps`() {
     myFixture.testBazel.sync { targets(javaLibrary("//target1"), javaLibrary("//target2")) }
 

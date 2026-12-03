@@ -10,50 +10,46 @@ import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.SingleRootFileViewProvider
-import com.intellij.psi.util.elementType
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
-import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkFilenameLoadValue
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkFilenameLoadValue
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkLoadValue
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
 import org.jetbrains.bazel.languages.starlark.references.BazelLabelReference
 import org.jetbrains.bazel.languages.starlark.references.StarlarkLoadReference
 
 internal class StarlarkLoadAnnotator : Annotator, DumbAware {
   override fun annotate(element: PsiElement, holder: AnnotationHolder) {
-    if (element.isLoadedSymbolLiteral() && isNotResolvable(element)) {
-      holder.annotateError(
-        element = element,
-        message = StarlarkBundle.message("annotator.unresolved.reference", element.text),
-      )
-    } else if (element.isLoadFilenameLiteral() && isTooLargeLoadedFile(element)) {
-      holder.annotateInfoWithFix(
+    if (element !is StarlarkStringLiteralExpression) return
+    when (element.parent) {
+      is StarlarkFilenameLoadValue -> if (isTooLargeLoadedFile(element)) {
+        holder.annotateInfoWithFix(
           element = element,
           message = StarlarkBundle.message("annotator.too.large.file"),
-          fix = OpenCodeInsightFileSizeHelpAction()
-      )
+          fix = OpenCodeInsightFileSizeHelpAction(),
+        )
+      }
+      is StarlarkLoadValue -> if (isNotResolvable(element)) {
+        holder.annotateError(
+          element = element,
+          message = StarlarkBundle.message("annotator.unresolved.reference", element.text),
+        )
+      }
     }
   }
 
-  private fun isNotResolvable(element: PsiElement): Boolean {
+  private fun isNotResolvable(element: StarlarkStringLiteralExpression): Boolean {
     val reference = element.reference ?: return true
     val loadReference = reference as? StarlarkLoadReference ?: return false
     return loadReference.loadedFileReference.resolve() is StarlarkFile && !reference.isSoft && reference.resolve() == null
   }
 
-  private fun PsiElement.isLoadedSymbolLiteral(): Boolean =
-    elementType == StarlarkTokenTypes.STRING_LITERAL_EXPRESSION &&
-    (parent.elementType == StarlarkTokenTypes.STRING_LOAD_VALUE || parent.elementType == StarlarkTokenTypes.NAMED_LOAD_VALUE)
-
-  private fun isTooLargeLoadedFile(element: PsiElement): Boolean {
+  private fun isTooLargeLoadedFile(element: StarlarkStringLiteralExpression): Boolean {
     val reference = element.reference as? BazelLabelReference ?: return false
     val loadedFile = reference.resolve() as? PsiFile ?: return false
     val virtualFile = loadedFile.virtualFile ?: return false
     return loadedFile !is StarlarkFile && SingleRootFileViewProvider.isTooLargeForIntelligence(virtualFile)
   }
-
-  private fun PsiElement.isLoadFilenameLiteral(): Boolean =
-    elementType == StarlarkTokenTypes.STRING_LITERAL_EXPRESSION &&
-    parent is StarlarkFilenameLoadValue
 
   private class OpenCodeInsightFileSizeHelpAction : IntentionAction {
     override fun getText(): String = StarlarkBundle.message("quickfix.open.code.insight.file.size.help")

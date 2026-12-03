@@ -9,11 +9,9 @@ import org.jetbrains.bazel.languages.starlark.elements.StarlarkTokenSets
 import org.jetbrains.bazel.languages.starlark.lexer.StarlarkHighlightingLexer
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElement
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkNamedElement
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.isRuleTarget
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDeclaration
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkTypeParameter
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkTypeAliasStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.isRuleTarget
+import org.jetbrains.bazel.languages.starlark.psi.ext.presentableKind
 
 internal class StarlarkFindUsagesProvider : FindUsagesProvider {
   override fun canFindUsagesFor(psiElement: PsiElement): Boolean =
@@ -27,14 +25,7 @@ internal class StarlarkFindUsagesProvider : FindUsagesProvider {
 
   @Suppress("HardCodedStringLiteral")
   override fun getType(element: PsiElement): String =
-    when {
-      element.isRuleTarget() -> "target"
-      element is StarlarkFunctionDeclaration -> "function"
-      element is StarlarkReferenceExpression -> "variable"
-      element is StarlarkTypeAliasStatement -> "type alias"
-      element is StarlarkTypeParameter -> "type parameter"
-      else -> ""
-    }
+    if (element.isRuleTarget()) "target" else (element as? StarlarkNamedElement)?.presentableKind.orEmpty()
 
   @Suppress("HardCodedStringLiteral")
   override fun getDescriptiveName(element: PsiElement): String =

@@ -60,7 +60,7 @@ internal class StarlarkColorSettingsPage : ColorSettingsPage {
     |def func(a, b, c):
     |    return a + b * c
     |    
-    |func(<named>c =</named> 3, <named>a =</named> 2, <named>b =</named> 1); func(1, 2, 3)
+    |func(<keyword>c =</keyword> 3, <keyword>a =</keyword> 2, <keyword>b =</keyword> 1); func(1, 2, 3)
     |
     |def first[<typeParameter>T</typeParameter>](items: list[<typeParameter>T</typeParameter>]) -> <typeParameter>T</typeParameter>:
     |    return items[0]
@@ -71,7 +71,7 @@ internal class StarlarkColorSettingsPage : ColorSettingsPage {
 
   override fun getAdditionalHighlightingTagToDescriptorMap(): Map<String, TextAttributesKey> =
     mapOf(
-      "named" to StarlarkHighlightingColors.NAMED_ARGUMENT,
+      "keyword" to StarlarkHighlightingColors.NAMED_ARGUMENT,
       "typeParameter" to StarlarkHighlightingColors.TYPE_PARAMETER,
     )
 }

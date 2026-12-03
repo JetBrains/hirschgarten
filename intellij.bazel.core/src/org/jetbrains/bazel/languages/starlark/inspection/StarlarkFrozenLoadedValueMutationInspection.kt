@@ -6,15 +6,13 @@ import com.intellij.codeInspection.util.InspectionMessage
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.PsiFile
-import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.descendants
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkElement
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.utils.StarlarkFileLoadedSymbols
-import org.jetbrains.bazel.languages.starlark.utils.StarlarkLoadedSymbol
-import org.jetbrains.bazel.languages.starlark.utils.StarlarkMutationUtils
 
 @ApiStatus.Internal
 class StarlarkFrozenLoadedValueMutationInspection : LocalInspectionTool() {
@@ -30,27 +28,25 @@ class StarlarkFrozenLoadedValueMutationInspection : LocalInspectionTool() {
 
       val reported = mutableSetOf<PsiElement>()
 
-      PsiTreeUtil.processElements(file) {
-        val mutation = StarlarkMutationUtils.mutationOrNull(it) ?: return@processElements true
-        val loadedSymbol = loadedSymbols.findByReference(mutation.target) ?: return@processElements true
-        val problemDescription = mutationProblemDescription(mutation, loadedSymbol) ?: return@processElements true
+      for (element in file.descendants()) {
+        val mutation = (element as? StarlarkElement)?.let(StarlarkMutation::from) ?: continue
+        val loadedSymbol = loadedSymbols.findByReference(mutation.target) ?: continue
+        val problemDescription = mutationProblemDescription(mutation, loadedSymbol) ?: continue
 
         if (reported.add(mutation.problemElement)) {
           holder.registerProblem(mutation.problemElement, problemDescription)
         }
-
-        true
       }
     }
 
     @InspectionMessage
-    private fun mutationProblemDescription(mutation: StarlarkMutationUtils.Mutation, loadedSymbol: StarlarkLoadedSymbol): String? =
+    private fun mutationProblemDescription(mutation: StarlarkMutation, loadedSymbol: StarlarkLoadedSymbol): String? =
       when (mutation.kind) {
-        StarlarkMutationUtils.Mutation.Kind.SUBSCRIPTION_ASSIGNMENT,
-        StarlarkMutationUtils.Mutation.Kind.AUGMENTED_ASSIGNMENT ->
+        StarlarkMutation.Kind.SUBSCRIPTION_ASSIGNMENT,
+        StarlarkMutation.Kind.AUGMENTED_ASSIGNMENT ->
           StarlarkBundle.message("inspection.description.loaded.value.mutation", loadedSymbol.localName)
 
-        StarlarkMutationUtils.Mutation.Kind.METHOD_CALL -> {
+        StarlarkMutation.Kind.METHOD_CALL -> {
           val methodName = mutation.methodName ?: return null
           val valueKind = loadedSymbol.staticValueKind ?: return null
           if (!valueKind.isMutatedBy(methodName)) return null

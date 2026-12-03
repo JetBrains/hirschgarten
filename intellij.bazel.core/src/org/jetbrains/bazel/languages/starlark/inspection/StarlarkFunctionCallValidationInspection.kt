@@ -9,16 +9,19 @@ import org.jetbrains.bazel.commons.constants.Constants
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
 import org.jetbrains.bazel.languages.starlark.bazel.Environment
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkArgument
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkPositionalArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkArgumentElement
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkArgumentExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkNamedArgumentExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkStarArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkKeywordArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStarArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.arguments
+import org.jetbrains.bazel.languages.starlark.psi.ext.calledFunctionName
+import org.jetbrains.bazel.languages.starlark.psi.ext.identifier
 import org.jetbrains.bazel.languages.starlark.utils.StarlarkCallableFunctionInfoProvider
+import org.jetbrains.bazel.languages.starlark.utils.StarlarkFuncParam
 import org.jetbrains.bazel.languages.starlark.utils.StarlarkFunctionInfoProvider
 import org.jetbrains.bazel.languages.starlark.utils.StarlarkGlobalFunctionInfoProvider
-import org.jetbrains.bazel.languages.starlark.utils.StarlarkFuncParam
 import org.jetbrains.bazel.languages.starlark.utils.hasNameOrAlias
 
 
@@ -35,9 +38,8 @@ class StarlarkFunctionCallValidationInspection : LocalInspectionTool() {
     )
 
     override fun visitCallExpression(node: StarlarkCallExpression) {
-      val arguments = node.getArgumentList()?.getArguments() ?: return
+      val arguments = node.arguments
       validateOrder(arguments)
-
       val resolved = signatureProviders.firstNotNullOfOrNull { it.resolve(node) } ?: return
       if (!validateEnvironment(node, resolved.allowedEnvironments)) return
       validateAgainstSignature(node, arguments, resolved.params)
@@ -58,40 +60,40 @@ class StarlarkFunctionCallValidationInspection : LocalInspectionTool() {
       if (currentEnvironment in allowedEnvironments) return true
 
       holder.registerProblem(
-        call.firstChild ?: call,
+        call.callee,
         StarlarkBundle.message(
           "inspection.description.call.not.available.in.environment",
-          call.firstChild?.text ?: "<call>", currentEnvironment.name, allowedEnvironments.map { it.name }.sorted().joinToString(", "),
+          call.callee.text, currentEnvironment.name, allowedEnvironments.map { it.name }.sorted().joinToString(", "),
         )
       )
       return false
     }
 
     private fun checkDependencyOverrideResolution(call: StarlarkCallExpression) {
-      val functionName = call.firstChild?.text ?: return
+      val functionName = call.calledFunctionName ?: return
       if (functionName != "git_override" && functionName != "archive_override") return
-      val reference = call.getCalledExpression()?.reference ?: return
+      val reference = call.callee.reference ?: return
       if (reference.resolve() != null) return
       holder.registerProblem(
-        call.firstChild,
+        call.callee,
         StarlarkBundle.message("inspection.description.call.override.missing.dep"),
       )
     }
 
-    private fun validateOrder(arguments: Array<StarlarkArgumentElement>) {
-      var seenNamed = false
+    private fun validateOrder(arguments: List<StarlarkArgument>) {
+      var seenKeyword = false
       var seenStar = false
       var seenKwStar = false
 
       for (arg in arguments) {
         when (arg) {
-          is StarlarkArgumentExpression -> {
-            if (seenNamed || seenStar || seenKwStar) holder.registerProblem(arg, StarlarkBundle.message("inspection.description.call.positional.after.keyword.or.star"))
+          is StarlarkPositionalArgumentExpression -> {
+            if (seenKeyword || seenStar || seenKwStar) holder.registerProblem(arg, StarlarkBundle.message("inspection.description.call.positional.after.keyword.or.star"))
           }
 
-          is StarlarkNamedArgumentExpression -> {
+          is StarlarkKeywordArgumentExpression -> {
             if (seenKwStar) holder.registerProblem(arg, StarlarkBundle.message("inspection.description.call.argument.after.kwargs"))
-            seenNamed = true
+            seenKeyword = true
           }
 
           is StarlarkStarArgumentExpression -> {
@@ -109,7 +111,7 @@ class StarlarkFunctionCallValidationInspection : LocalInspectionTool() {
 
     private fun validateAgainstSignature(
       call: StarlarkCallExpression,
-      arguments: Array<StarlarkArgumentElement>,
+      arguments: List<StarlarkArgument>,
       params: List<StarlarkFuncParam>,
     ) {
       val expectedParamIter = params.filter { it.positional }.listIterator()
@@ -120,12 +122,12 @@ class StarlarkFunctionCallValidationInspection : LocalInspectionTool() {
       var kwArgsFound = false
 
       val matchedArguments = linkedSetOf<String>()
-      val namedArguments = mutableSetOf<String>()
+      val keywordArguments = mutableSetOf<String>()
       val acceptsKwArgs = params.any { it.isKwArgs }
 
       for (arg in arguments) {
         when (arg) {
-          is StarlarkNamedArgumentExpression -> {
+          is StarlarkKeywordArgumentExpression -> {
             val argName = arg.name ?: continue
             val matched = params.firstOrNull { it.hasNameOrAlias(argName) }
             val paramName = matched?.name ?: argName
@@ -133,14 +135,14 @@ class StarlarkFunctionCallValidationInspection : LocalInspectionTool() {
             when {
               matched == null && !acceptsKwArgs ->
                 holder.registerProblem(
-                  arg.firstChild,
+                  arg.identifier,
                   StarlarkBundle.message("inspection.description.call.named.parameter.not.found", argName)
                 )
 
               paramName in matchedArguments ->
                 holder.registerProblem(
                   arg,
-                  if (argName in namedArguments) {
+                  if (argName in keywordArguments) {
                     StarlarkBundle.message("inspection.description.call.duplicate.named.argument", argName)
                   } else {
                     StarlarkBundle.message("inspection.description.call.multiple.values.for.parameter", paramName)
@@ -152,7 +154,7 @@ class StarlarkFunctionCallValidationInspection : LocalInspectionTool() {
 
               else -> {
                 matchedArguments.add(paramName)
-                namedArguments.add(argName)
+                keywordArguments.add(argName)
                 if (matched == null) kwArgsFound = true
               }
             }
@@ -160,7 +162,7 @@ class StarlarkFunctionCallValidationInspection : LocalInspectionTool() {
             onlyKeywordArgsExpected = true
           }
 
-          is StarlarkArgumentExpression -> {
+          is StarlarkPositionalArgumentExpression -> {
             if (onlyKeywordArgsExpected) continue
 
             if (expectedParam == null) {
@@ -191,7 +193,7 @@ class StarlarkFunctionCallValidationInspection : LocalInspectionTool() {
       }
       if (missingArguments.isNotEmpty()) {
         holder.registerProblem(
-          call.firstChild, // only annotate the function name
+          call.callee, // only annotate the function name
           StarlarkBundle.message("inspection.description.call.missing.required.argument", missingArguments.joinToString(", ")),
         )
       }

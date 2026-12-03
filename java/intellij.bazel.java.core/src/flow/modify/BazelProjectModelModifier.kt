@@ -27,7 +27,13 @@ import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.label.ResolvedLabel
 import org.jetbrains.bazel.label.assumeResolved
 import org.jetbrains.bazel.languages.starlark.formatting.formatBuildFile
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkListLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkArgumentList
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkKeywordArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkListLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.addLastArgument
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.findRuleTarget
+import org.jetbrains.bazel.languages.starlark.psi.ext.insertString
+import org.jetbrains.bazel.languages.starlark.psi.ext.keywordArgument
 import org.jetbrains.bazel.languages.starlark.references.findBuildFile
 import org.jetbrains.bazel.languages.starlark.rename.StarlarkElementGenerator
 import org.jetbrains.bazel.languages.starlark.repomapping.toShortString
@@ -105,24 +111,16 @@ internal class BazelProjectModelModifier(private val project: Project) : JavaPro
     val targetRuleLabel: ResolvedLabel = from.findModuleEntity()?.bazelModuleExtension?.targetKey?.label?.assumeResolved()
                                          ?: return false
     val targetBuildFile = readAction { findBuildFile(from.project, targetRuleLabel) } ?: return false
-    val ruleTarget = readAction { targetBuildFile.findTargetRule(targetRuleLabel.targetName) } ?: return false
-    val argList = readAction { ruleTarget.getArgumentList() } ?: return false
-    val depsArg = readAction { argList.getDepsArgument() }
-    var updatedDepsArg = depsArg
-    if (depsArg == null) {
+    val ruleTarget = readAction { targetBuildFile.findRuleTarget(targetRuleLabel.targetName) } ?: return false
+    val argList = readAction { ruleTarget.argumentList }
+    val depsArg = readAction { argList.depsArgument } ?: run {
       WriteCommandAction.runWriteCommandAction(from.project) {
-        // Create a new deps argument with an empty list
-        val emptyDepsList = "deps = [],"
-        val node = StarlarkElementGenerator(this.project).createNamedArgument(emptyDepsList)
-        argList.addBefore(node.psi, argList.lastChild)
+        val node = StarlarkElementGenerator(this.project).createKeywordArgument("deps = [],")
+        argList.addLastArgument(node.psi)
       }
-      // After creating the deps argument, we need to re-fetch it
-      updatedDepsArg = readAction { argList.getDepsArgument() }
+      readAction { argList.depsArgument }
     }
-    val depsList: StarlarkListLiteralExpression? =
-      readAction {
-        updatedDepsArg?.children?.filterIsInstance<StarlarkListLiteralExpression>()?.firstOrNull()
-      }
+    val depsList = readAction { depsArg?.expression as? StarlarkListLiteralExpression }
 
     var insertSuccessful = false
 
@@ -223,3 +221,7 @@ internal class BazelProjectModelModifier(private val project: Project) : JavaPro
     }
   }
 }
+
+/** The `deps` argument. Some custom macros name it `dependencies`. */
+private val StarlarkArgumentList.depsArgument: StarlarkKeywordArgumentExpression?
+  get() = keywordArgument("deps") ?: keywordArgument("dependencies")

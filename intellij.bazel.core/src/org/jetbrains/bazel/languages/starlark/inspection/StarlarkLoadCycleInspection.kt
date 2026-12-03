@@ -12,7 +12,6 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
-import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.indexing.FileBasedIndex
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.label.Label
@@ -21,7 +20,10 @@ import org.jetbrains.bazel.languages.starlark.StarlarkFileType
 import org.jetbrains.bazel.languages.starlark.index.StarlarkLoadEdgesIndex
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkLoadStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkLoadStatement
+import org.jetbrains.bazel.languages.starlark.psi.ext.loadedFileNameLiteral
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContents
+import org.jetbrains.bazel.languages.starlark.psi.ext.topLevelLoads
 import org.jetbrains.bazel.languages.starlark.references.resolveFileTargetToVirtualFile
 import org.jetbrains.bazel.languages.starlark.utils.GraphUtils
 
@@ -39,15 +41,12 @@ class StarlarkLoadCycleInspection : LocalInspectionTool() {
     return if (cyclicLoadLabels.isEmpty()) PsiElementVisitor.EMPTY_VISITOR else LoadCycleVisitor(holder, cyclicLoadLabels)
   }
 
-  private fun StarlarkFile.shouldCheckLoadCycles(): Boolean =
-    virtualFile != null &&
-    name.endsWith(".bzl") &&
-    PsiTreeUtil.findChildOfType(this, StarlarkLoadStatement::class.java) != null
+  private fun StarlarkFile.shouldCheckLoadCycles(): Boolean = name.endsWith(".bzl") && topLevelLoads.any()
 
   private class LoadCycleVisitor(private val holder: ProblemsHolder, private val cyclicLoadLabels: Set<String>) : StarlarkElementVisitor() {
     override fun visitLoadStatement(node: StarlarkLoadStatement) {
-      val loadLabel = node.getLoadedFileNamePsi() ?: return
-      if (loadLabel.getStringContents() !in cyclicLoadLabels) return
+      val loadLabel = node.loadedFileNameLiteral ?: return
+      if (loadLabel.stringContents !in cyclicLoadLabels) return
 
       holder.registerProblem(
         loadLabel,

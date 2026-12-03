@@ -8,9 +8,10 @@ import com.intellij.psi.PsiManager
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.label.Label
-import org.jetbrains.bazel.label.ResolvedLabel
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.ruleTargetName
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.ruleTargets
+import org.jetbrains.bazel.languages.starlark.psi.ext.keywordArgument
 import org.jetbrains.bazel.languages.starlark.references.findBuildFilePathFor
 import org.jetbrains.bazel.languages.starlark.repomapping.calculateLabel
 import org.jetbrains.bazel.languages.starlark.repomapping.findContainingBazelRepo
@@ -51,21 +52,15 @@ class StarlarkSrcsListEval(private val project: Project) {
     val starlarkFile = PsiManager.getInstance(project).findFile(buildFile) as? StarlarkFile
                        ?: return emptyList()
 
-    return starlarkFile.getTargetRules().mapNotNull { targetRuleExpr: StarlarkCallExpression ->
-      val ruleName = targetRuleExpr.getCalledFunctionName()
-      val targetName = targetRuleExpr.getNameAttributeValue()
-      val targetLabel: ResolvedLabel = calculateLabel(project, buildFile, targetName)
-                                       ?: return@mapNotNull null
-
-      val srcsExpression: PsiElement? = targetRuleExpr.getArgumentList()?.getSrcsArgument()?.getValue()
-      val resourcesExpression: PsiElement? = targetRuleExpr.getArgumentList()?.getResourcesArgument()?.getValue()
-
-      StarlarkTargetInfo(kind = ruleName, label = targetLabel, srcsExpr = srcsExpression, resourcesExpr = resourcesExpression)
-    }
+    return starlarkFile.ruleTargets.mapNotNull { targetRuleExpr ->
+      val targetLabel = calculateLabel(project, buildFile, targetRuleExpr.ruleTargetName) ?: return@mapNotNull null
+      val srcsExpression = targetRuleExpr.keywordArgument("srcs")?.expression
+      val resourcesExpression = targetRuleExpr.keywordArgument("resources")?.expression
+      StarlarkTargetInfo(label = targetLabel, srcsExpr = srcsExpression, resourcesExpr = resourcesExpression)
+    }.toList()
   }
 
   private class StarlarkTargetInfo(
-    val kind: String?,
     val label: Label,
     val srcsExpr: PsiElement?,
     val resourcesExpr: PsiElement?,

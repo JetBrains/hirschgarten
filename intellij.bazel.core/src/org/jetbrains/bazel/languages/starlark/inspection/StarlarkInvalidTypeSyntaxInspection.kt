@@ -14,18 +14,24 @@ import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunction
 import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunctions
 import org.jetbrains.bazel.languages.starlark.bazel.StarlarkTypeCheckFunctions
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkPositionalArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkAssignmentStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkAugAssignmentStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkBindingSite
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkEllipsisExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkArgumentExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.unwrapParentheses
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkTypeParameterList
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAssignmentStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAugAssignmentStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkBindingStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkTypeAliasStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkTypeDeclarationStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkEllipsisExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeAliasStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeAnnotation
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeDeclarationStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeParameterList
+import org.jetbrains.bazel.languages.starlark.psi.ext.arguments
+import org.jetbrains.bazel.languages.starlark.psi.ext.callByCallee
+import org.jetbrains.bazel.languages.starlark.psi.ext.isQualified
+import org.jetbrains.bazel.languages.starlark.psi.ext.isTopLevel
+import org.jetbrains.bazel.languages.starlark.psi.ext.referenceByIdentifier
+import org.jetbrains.bazel.languages.starlark.psi.ext.unwrapParentheses
 import org.jetbrains.bazel.languages.starlark.types.isStarlarkTypeCheckingEnabled
 import org.jetbrains.bazel.languages.starlark.types.isStarlarkTypeSyntaxEnabled
 import org.jetbrains.bazel.languages.starlark.utils.isInTypeExpression
@@ -59,7 +65,7 @@ private class InvalidTypeSyntaxVisitor(
   }
 
   override fun visitTypeAliasStatement(node: StarlarkTypeAliasStatement) {
-    if (!node.isTopLevel()) {
+    if (!node.isTopLevel) {
       val name = node.name ?: return
       holder.registerProblem(node, StarlarkBundle.message("inspection.description.type.alias.not.top.level", name))
     }
@@ -73,7 +79,7 @@ private class InvalidTypeSyntaxVisitor(
 
   override fun visitTypeParameterList(node: StarlarkTypeParameterList) {
     val names = mutableSetOf<String>()
-    for (parameter in node.getTypeParameters()) {
+    for (parameter in node.typeParameters) {
       val name = parameter.name ?: continue
       if (!names.add(name)) {
         holder.registerProblem(parameter, StarlarkBundle.message("inspection.description.type.parameter.duplicate", name))
@@ -95,8 +101,8 @@ private class InvalidTypeSyntaxVisitor(
 
   /** The Bazel parser reads cast and isinstance as syntax, not as calls, so it accepts only two positional arguments. */
   private fun checkTwoPositionalArguments(node: StarlarkCallExpression, function: BazelGlobalFunction): Boolean {
-    val arguments = node.getArgumentList()?.getArguments().orEmpty()
-    if (arguments.size == 2 && arguments.all { it is StarlarkArgumentExpression }) return true
+    val arguments = node.arguments
+    if (arguments.size == 2 && arguments.all { it is StarlarkPositionalArgumentExpression }) return true
     val (first, second) = function.params.map { it.name }
     holder.registerProblem(
       node,
@@ -106,24 +112,24 @@ private class InvalidTypeSyntaxVisitor(
   }
 
   override fun visitAugAssignmentStatement(node: StarlarkAugAssignmentStatement) {
-    if (node.getTypeAnnotation() != null) {
+    if (node.typeAnnotation != null) {
       holder.registerProblem(node, StarlarkBundle.message("inspection.description.aug.assignment.statement.must.not.have.type.annotation"))
     }
   }
 
   override fun visitTypeDeclarationStatement(node: StarlarkTypeDeclarationStatement) {
-    checkTypedBindingLhs(node)
+    checkTypedBindingLhs(node, node.typeAnnotation)
   }
 
   override fun visitAssignmentStatement(node: StarlarkAssignmentStatement) {
-    checkTypedBindingLhs(node)
+    checkTypedBindingLhs(node, node.typeAnnotation)
   }
 
-  private fun checkTypedBindingLhs(node: StarlarkBindingStatement) {
-    if (node.getTypeAnnotation() == null) return
-    val lhs = node.leftHandSide() ?: return
+  private fun checkTypedBindingLhs(node: StarlarkBindingSite, typeAnnotation: StarlarkTypeAnnotation?) {
+    if (typeAnnotation == null) return
+    val lhs = node.targets.singleOrNull() ?: return
     val target = lhs.unwrapParentheses()
-    if (target !is StarlarkReferenceExpression || target.isQualified()) {
+    if (target !is StarlarkReferenceExpression || target.isQualified) {
       holder.registerProblem(lhs, StarlarkBundle.message("inspection.description.type.annotation.must.be.single.identifier"))
       return
     }
@@ -141,10 +147,8 @@ private class InvalidTypeSyntaxVisitor(
 
 private fun PsiElement.isTypeCheckFunctionUsedAsName(): Boolean {
   if (elementType != StarlarkTokenTypes.IDENTIFIER || text !in StarlarkTypeCheckFunctions.allNames) return false
-  val reference = parent as? StarlarkReferenceExpression ?: return true
-  if (reference.isQualified()) return true
-  val call = reference.parent as? StarlarkCallExpression ?: return true
-  return call.getCalledExpression() != reference
+  val reference = referenceByIdentifier ?: return true
+  return reference.isQualified || reference.callByCallee == null
 }
 
 /**

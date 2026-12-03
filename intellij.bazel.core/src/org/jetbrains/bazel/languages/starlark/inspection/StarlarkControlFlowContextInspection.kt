@@ -8,12 +8,12 @@ import com.intellij.psi.util.parentOfType
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkBreakStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkContinueStatement
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDeclaration
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkBreakStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkContinueStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkForStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkReturnStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkForStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkFunctionDeclaration
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReturnStatement
 
 
 @ApiStatus.Internal

@@ -3,13 +3,13 @@ package org.jetbrains.bazel.languages.starlark.quickFixes
 import com.intellij.modcommand.ActionContext
 import com.intellij.modcommand.ModPsiUpdater
 import com.intellij.modcommand.PsiUpdateModCommandAction
-import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiFileFactory
+import com.intellij.psi.PsiParserFacade
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
-import org.jetbrains.bazel.languages.starlark.StarlarkLanguage
 import org.jetbrains.bazel.languages.starlark.globbing.asGlobCallOrNull
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.addFirstArgument
+import org.jetbrains.bazel.languages.starlark.psi.ext.arguments
 import org.jetbrains.bazel.languages.starlark.rename.StarlarkElementGenerator
 
 internal class StarlarkGlobAllowEmptyQuickFix(
@@ -39,7 +39,7 @@ internal class StarlarkGlobAllowEmptyQuickFix(
     newArgument: PsiElement,
   ) {
     val project = element.project
-    val lastArgument = element.getArgumentList()?.getArguments()?.lastOrNull()
+    val lastArgument = element.arguments.lastOrNull()
 
     if (lastArgument != null) {
       val writableLastArgument = updater.getWritable(lastArgument)
@@ -48,25 +48,15 @@ internal class StarlarkGlobAllowEmptyQuickFix(
 
       // add comma if needed
       if (!writableLastArgument.text.trimEnd().endsWith(",")) {
-        anchor = parent.addAfter(createFromText(project, ","), anchor)
+        anchor = parent.addAfter(StarlarkElementGenerator(project).createTokenType(",").psi, anchor)
       }
 
       // add allow_empty argument separated by space
       val addedArgument = parent.addAfter(newArgument, anchor)
-      parent.addBefore(createFromText(project, " "), addedArgument)
+      parent.addBefore(PsiParserFacade.getInstance(project).createWhiteSpaceFromText(" "), addedArgument)
     } else {
-      val argumentList = updater.getWritable(element).getArgumentList() ?: return
-      argumentList.addAfter(newArgument, argumentList.firstChild)
+      val argumentList = updater.getWritable(element).argumentList
+      argumentList.addFirstArgument(newArgument)
     }
-  }
-
-  private fun createFromText(project: Project, text: String): PsiElement {
-    val file =
-      PsiFileFactory.getInstance(project).createFileFromText(
-        "dummy.starlark",
-        StarlarkLanguage,
-        text,
-      )
-    return file.firstChild
   }
 }

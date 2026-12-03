@@ -7,7 +7,8 @@ import com.intellij.psi.PsiElement
 import com.intellij.refactoring.rename.RenameInputValidator
 import com.intellij.util.ProcessingContext
 import org.jetbrains.bazel.label.LabelValidator
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.isRuleTarget
 
 internal class BazelTargetRenameInputValidator : RenameInputValidator {
 

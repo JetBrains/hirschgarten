@@ -15,9 +15,10 @@ import com.intellij.util.Processor
 import org.jetbrains.bazel.config.isBazelProject
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.languages.starlark.globbing.asGlobCallOrNull
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContents
 import org.jetbrains.bazel.languages.starlark.references.BazelLabelReference
 import org.jetbrains.bazel.languages.starlark.references.findBuildFile
 import org.jetbrains.bazel.languages.starlark.references.resolveLabel
@@ -87,7 +88,7 @@ internal class StarlarkFileUsageSearcher : QueryExecutorBase<PsiReference, Searc
     targetFile: PsiFile,
     contextFile: PsiFile,
   ): Boolean {
-    val label = Label.parseOrNull(literal.getStringContents()) ?: return false
+    val label = Label.parseOrNull(literal.stringContents) ?: return false
     val contextVFile = contextFile.originalFile.virtualFile ?: return false
     val resolvedElement = resolveLabel(targetFile.project, label, contextVFile, acceptOnlyFileTarget = true)
     return resolvedElement is PsiFile && PsiManager.getInstance(literal.project).areElementsEquivalent(resolvedElement, targetFile)

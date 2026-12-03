@@ -1,3 +1,1 @@
-["first"]
-
 ["first","second"]

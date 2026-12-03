@@ -66,7 +66,7 @@ FILE
         PsiErrorElement:',' expected
           <empty list>
         PsiWhiteSpace(' ')
-        StarlarkArgumentExpression(ARGUMENT_EXPRESSION)
+        StarlarkPositionalArgumentExpression(POSITIONAL_ARGUMENT_EXPRESSION)
           StarlarkBinaryExpression(BINARY_EXPRESSION)
             StarlarkReferenceExpression(REFERENCE_EXPRESSION)
               PsiElement(identifier)('x')

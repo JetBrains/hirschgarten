@@ -2,13 +2,13 @@ package org.jetbrains.bazel.languages.starlark.references
 
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.PsiElement
-import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.childrenOfType
 import io.kotest.matchers.shouldBe
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkParenthesizedExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkTupleExpression
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAssignmentStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkExpressionStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkAssignmentStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkExpressionStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkParenthesizedExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTupleExpression
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
 import org.junit.jupiter.api.Test
@@ -17,16 +17,12 @@ import org.junit.jupiter.api.Test
 class StarlarkAssignmentReferenceTest {
   private val myFixture by bazelCodeInsightFixture(testDataDir = "starlark/references")
 
-  inline fun <reified T : PsiElement> PsiElement.getChildOfType(): T? =
-    PsiTreeUtil.getChildOfType<T>(this, T::class.java)
-
   @Test
   fun `should resolve basic assignment`() {
     // given
     myFixture.configureByFile("AssignmentReference.bzl")
     val expectedResolved = runReadActionBlocking {
-      myFixture.file.getChildOfType<StarlarkAssignmentStatement>()!!
-        .getChildOfType<StarlarkReferenceExpression>()
+      assignment().leftHandSide
     }
     // when
     val resolved = resolveUsage()
@@ -39,10 +35,7 @@ class StarlarkAssignmentReferenceTest {
     // given
     myFixture.configureByFile("TupleAssignmentReference.bzl")
     val expectedResolved = runReadActionBlocking {
-      myFixture.file
-        .getChildOfType<StarlarkAssignmentStatement>()!!
-        .getChildOfType<StarlarkTupleExpression>()!!
-        .getChildOfType<StarlarkReferenceExpression>()
+      (assignment().leftHandSide as StarlarkTupleExpression).elements.first()
     }
     // when
     val resolved = resolveUsage()
@@ -55,11 +48,7 @@ class StarlarkAssignmentReferenceTest {
     // given
     myFixture.configureByFile("ParenthesizedTupleAssignmentReference.bzl")
     val expectedResolved = runReadActionBlocking {
-      myFixture.file
-        .getChildOfType<StarlarkAssignmentStatement>()!!
-        .getChildOfType<StarlarkParenthesizedExpression>()!!
-        .getChildOfType<StarlarkTupleExpression>()!!
-        .getChildOfType<StarlarkReferenceExpression>()
+      ((assignment().leftHandSide as StarlarkParenthesizedExpression).expression as StarlarkTupleExpression).elements.first()
     }
     // when
     val resolved = resolveUsage()
@@ -67,11 +56,11 @@ class StarlarkAssignmentReferenceTest {
     resolved shouldBe expectedResolved
   }
 
+  private fun assignment(): StarlarkAssignmentStatement = myFixture.file.childrenOfType<StarlarkAssignmentStatement>().first()
+
   private fun resolveUsage(): PsiElement? =
     runReadActionBlocking {
-      myFixture.file
-        .getChildOfType<StarlarkExpressionStatement>()
-        ?.getChildOfType<StarlarkReferenceExpression>()
+      (myFixture.file.childrenOfType<StarlarkExpressionStatement>().firstOrNull()?.expression as? StarlarkReferenceExpression)
         ?.reference
         ?.resolve()
     }

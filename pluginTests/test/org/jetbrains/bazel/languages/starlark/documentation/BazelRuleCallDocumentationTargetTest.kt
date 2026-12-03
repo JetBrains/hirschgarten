@@ -13,11 +13,12 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.jetbrains.bazel.assets.BazelPluginIcons
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.isBinding
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkLoadStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.isBinding
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContents
 import org.jetbrains.bazel.languages.starlark.psi.requireCallWithNameAttribute
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkLoadStatement
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
 import org.junit.jupiter.api.Test
@@ -27,7 +28,7 @@ class BazelRuleCallDocumentationTargetTest {
   private val myFixture by bazelCodeInsightFixture()
 
   private val functionColor by lazy { textAttributeColor("STARLARK_FUNCTION_DECLARATION") }
-  private val namedArgColor by lazy { textAttributeColor("STARLARK_NAMED_ARGUMENT") }
+  private val keywordArgColor by lazy { textAttributeColor("STARLARK_NAMED_ARGUMENT") }
   private val stringColor by lazy { textAttributeColor("STARLARK_STRING") }
   private val identifierColor by lazy { textAttributeColor("STARLARK_IDENTIFIER") }
 
@@ -56,9 +57,9 @@ class BazelRuleCallDocumentationTargetTest {
     html shouldBe """
       <div class="definition"><pre style="white-space: pre; overflow-x: auto">
       <span style="color:$functionColor;">java_library</span><span style="">(</span>
-      <br/>    <span style="color:$namedArgColor;">name</span> <span style="color:$namedArgColor;">=</span> <span style="color:$stringColor;font-weight:bold;">&quot;lib&quot;</span><span style="">,</span>
-      <br/>    <span style="color:$namedArgColor;">srcs</span> <span style="color:$namedArgColor;">=</span> <span style="color:$identifierColor;">glob</span><span style="">(</span>[<span style="color:$stringColor;font-weight:bold;">&quot;*.java&quot;</span>]<span style="">)</span><span style="">,</span>
-      <br/>    <span style="color:$namedArgColor;">deps</span> <span style="color:$namedArgColor;">=</span> [<a href="psi_element://:dep"><span style="color:$stringColor;font-weight:bold;">&quot;:dep&quot;</span></a>]<span style="">,</span>
+      <br/>    <span style="color:$keywordArgColor;">name</span> <span style="color:$keywordArgColor;">=</span> <span style="color:$stringColor;font-weight:bold;">&quot;lib&quot;</span><span style="">,</span>
+      <br/>    <span style="color:$keywordArgColor;">srcs</span> <span style="color:$keywordArgColor;">=</span> <span style="color:$identifierColor;">glob</span><span style="">(</span>[<span style="color:$stringColor;font-weight:bold;">&quot;*.java&quot;</span>]<span style="">)</span><span style="">,</span>
+      <br/>    <span style="color:$keywordArgColor;">deps</span> <span style="color:$keywordArgColor;">=</span> [<a href="psi_element://:dep"><span style="color:$stringColor;font-weight:bold;">&quot;:dep&quot;</span></a>]<span style="">,</span>
       <br/><span style="">)</span>
       </pre></div>
     """.singleLineHtml()
@@ -73,9 +74,9 @@ class BazelRuleCallDocumentationTargetTest {
     hint shouldBe """
       <pre style="white-space: pre; overflow-x: auto">
       <span style="color:$functionColor;">java_library</span><span style="">(</span>
-      <br/>    <span style="color:$namedArgColor;">name</span> <span style="color:$namedArgColor;">=</span> <span style="color:$stringColor;font-weight:bold;">&quot;lib&quot;</span><span style="">,</span>
-      <br/>    <span style="color:$namedArgColor;">srcs</span> <span style="color:$namedArgColor;">=</span> <span style="color:$identifierColor;">glob</span><span style="">(</span>[<span style="color:$stringColor;font-weight:bold;">&quot;*.java&quot;</span>]<span style="">)</span><span style="">,</span>
-      <br/>    <span style="color:$namedArgColor;">deps</span> <span style="color:$namedArgColor;">=</span> [<a href="psi_element://:dep"><span style="color:$stringColor;font-weight:bold;">&quot;:dep&quot;</span></a>]<span style="">,</span>
+      <br/>    <span style="color:$keywordArgColor;">name</span> <span style="color:$keywordArgColor;">=</span> <span style="color:$stringColor;font-weight:bold;">&quot;lib&quot;</span><span style="">,</span>
+      <br/>    <span style="color:$keywordArgColor;">srcs</span> <span style="color:$keywordArgColor;">=</span> <span style="color:$identifierColor;">glob</span><span style="">(</span>[<span style="color:$stringColor;font-weight:bold;">&quot;*.java&quot;</span>]<span style="">)</span><span style="">,</span>
+      <br/>    <span style="color:$keywordArgColor;">deps</span> <span style="color:$keywordArgColor;">=</span> [<a href="psi_element://:dep"><span style="color:$stringColor;font-weight:bold;">&quot;:dep&quot;</span></a>]<span style="">,</span>
       <br/><span style="">)</span>
       </pre>
     """.singleLineHtml()
@@ -104,7 +105,7 @@ class BazelRuleCallDocumentationTargetTest {
     html shouldBe """
       <div class="definition"><pre style="white-space: pre; overflow-x: auto">
       <span style="color:$functionColor;">java_library</span><span style="">(</span>
-      <br/>    <span style="color:$namedArgColor;">name</span> <span style="color:$namedArgColor;">=</span> <span style="color:$stringColor;font-weight:bold;">&quot;dep&quot;</span><span style="">,</span>
+      <br/>    <span style="color:$keywordArgColor;">name</span> <span style="color:$keywordArgColor;">=</span> <span style="color:$stringColor;font-weight:bold;">&quot;dep&quot;</span><span style="">,</span>
       <br/><span style="">)</span>
       </pre></div>
     """.singleLineHtml()
@@ -119,7 +120,7 @@ class BazelRuleCallDocumentationTargetTest {
     hint shouldBe """
       <pre style="white-space: pre; overflow-x: auto">
       <span style="color:$functionColor;">java_library</span><span style="">(</span>
-      <br/>    <span style="color:$namedArgColor;">name</span> <span style="color:$namedArgColor;">=</span> <span style="color:$stringColor;font-weight:bold;">&quot;dep&quot;</span><span style="">,</span>
+      <br/>    <span style="color:$keywordArgColor;">name</span> <span style="color:$keywordArgColor;">=</span> <span style="color:$stringColor;font-weight:bold;">&quot;dep&quot;</span><span style="">,</span>
       <br/><span style="">)</span>
       </pre>
     """.singleLineHtml()
@@ -155,7 +156,7 @@ class BazelRuleCallDocumentationTargetTest {
       myFixture
         .file
         .descendantsOfType<StarlarkStringLiteralExpression>()
-        .find { it.getStringContents() == "Lib.java" }
+        .find { it.stringContents == "Lib.java" }
     }.shouldNotBeNull()
     getDocumentationTargets(element)
       .singleOrNull()
@@ -195,7 +196,7 @@ class BazelRuleCallDocumentationTargetTest {
 
     val element = runReadActionBlocking {
       myFixture.file.descendantsOfType<StarlarkReferenceExpression>()
-        .singleOrNull { it.isBinding() }
+        .singleOrNull { it.isBinding }
     }.shouldNotBeNull()
     getDocumentationTargets(element)
       .singleOrNull()
@@ -214,7 +215,7 @@ class BazelRuleCallDocumentationTargetTest {
     runReadActionBlocking {
       myFixture.file
         .descendantsOfType<StarlarkStringLiteralExpression>()
-        .first { it.getStringContents() == label }
+        .first { it.stringContents == label }
         .reference
         ?.resolve()
     }.shouldNotBeNull()

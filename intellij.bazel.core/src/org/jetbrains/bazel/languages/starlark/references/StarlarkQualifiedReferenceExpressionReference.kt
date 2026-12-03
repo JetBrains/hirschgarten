@@ -4,30 +4,33 @@ import com.intellij.codeInsight.lookup.LookupElementBuilder
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiReferenceBase
-import com.intellij.psi.util.PsiTreeUtil.getChildOfType
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkNamedArgumentExpression
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkArgumentList
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAssignmentStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkArgumentList
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkAssignmentStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkKeywordArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.calledFunctionName
+import org.jetbrains.bazel.languages.starlark.psi.ext.keywordArgument
+import org.jetbrains.bazel.languages.starlark.psi.ext.identifier
+import org.jetbrains.bazel.languages.starlark.psi.ext.qualifier
 
 internal class StarlarkQualifiedReferenceExpressionReference (element: StarlarkReferenceExpression) :
   PsiReferenceBase<StarlarkReferenceExpression>(
     element,
-    element.getIdentifier()?.textRangeInParent ?: TextRange(0, element.textLength),
+    element.identifier?.textRangeInParent ?: TextRange(0, element.textLength),
     false,
   ) {
 
   override fun resolve(): PsiElement? {
     val identifier = element.name ?: return null
-    val definition = element.getStructArgumentList()?.getKeywordArgument(identifier) ?: return null
+    val definition = element.getStructArgumentList()?.keywordArgument(identifier) ?: return null
 
-    return (definition.lastChild as? StarlarkReferenceExpression)?.reference?.resolve() ?: definition
+    return (definition.expression as? StarlarkReferenceExpression)?.reference?.resolve() ?: definition
   }
 
   override fun getVariants(): Array<LookupElementBuilder> =
     element.getStructArgumentList()
-      ?.getArguments()
+      ?.arguments
       ?.mapNotNull { it.name }
       ?.map { LookupElementBuilder.create(it) }
       ?.toTypedArray()
@@ -35,12 +38,11 @@ internal class StarlarkQualifiedReferenceExpressionReference (element: StarlarkR
 }
 
 private fun StarlarkReferenceExpression.getStructArgumentList(): StarlarkArgumentList? {
-  val qualifiedPartResolved = getQualifierExpression()?.reference?.resolve() ?: return null
+  val qualifiedPartResolved = qualifier?.reference?.resolve() ?: return null
   val structCall = when (qualifiedPartResolved) {
-    is StarlarkNamedArgumentExpression -> qualifiedPartResolved.getValue() as? StarlarkCallExpression
-                     else -> (qualifiedPartResolved.parent as? StarlarkAssignmentStatement)
-                       ?.let { getChildOfType(it, StarlarkCallExpression::class.java) }
+    is StarlarkKeywordArgumentExpression -> qualifiedPartResolved.expression as? StarlarkCallExpression
+    else -> (qualifiedPartResolved.parent as? StarlarkAssignmentStatement)?.rightHandSide as? StarlarkCallExpression
   } ?: return null
-  if (structCall.getCalledFunctionName() != "struct") return null
-  return structCall.getArgumentList()
+  if (structCall.calledFunctionName != "struct") return null
+  return structCall.argumentList
 }

@@ -9,7 +9,7 @@ import org.jetbrains.bazel.commons.constants.Constants
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDeclaration
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkFunctionDeclaration
 
 
 @ApiStatus.Internal

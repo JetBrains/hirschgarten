@@ -3,7 +3,7 @@ package org.jetbrains.bazel.languages.starlark.documentation
 import com.intellij.platform.backend.documentation.DocumentationLinkHandler
 import com.intellij.platform.backend.documentation.DocumentationTarget
 import com.intellij.platform.backend.documentation.LinkResolveResult
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.references.resolveLabel
 
 internal class BazelRuleCallDocumentationLinkHandler : DocumentationLinkHandler {

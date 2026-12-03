@@ -6,7 +6,7 @@ FILE
       StarlarkArgumentList(ARGUMENT_LIST)
         PsiElement(()('(')
         PsiWhiteSpace('\n    ')
-        StarlarkNamedArgumentExpression(NAMED_ARGUMENT_EXPRESSION)
+        StarlarkKeywordArgumentExpression(KEYWORD_ARGUMENT_EXPRESSION)
           PsiElement(identifier)('name')
           PsiWhiteSpace(' ')
           PsiElement(=)('=')
@@ -16,7 +16,7 @@ FILE
         PsiErrorElement:',' expected
           <empty list>
         PsiWhiteSpace('\n    ')
-        StarlarkNamedArgumentExpression(NAMED_ARGUMENT_EXPRESSION)
+        StarlarkKeywordArgumentExpression(KEYWORD_ARGUMENT_EXPRESSION)
           PsiElement(identifier)('srcs')
           PsiWhiteSpace(' ')
           PsiElement(=)('=')

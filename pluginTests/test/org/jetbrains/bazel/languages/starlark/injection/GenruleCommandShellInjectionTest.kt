@@ -3,12 +3,12 @@ package org.jetbrains.bazel.languages.starlark.injection
 import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.PsiFile
-import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.descendantsOfType
 import com.intellij.sh.ShLanguage
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkNamedArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkKeywordArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
 import org.junit.jupiter.api.Test
@@ -194,7 +194,7 @@ class GenruleCommandShellInjectionTest {
     )
 
     // when & then
-    val literals = runReadActionBlocking { PsiTreeUtil.findChildrenOfType(myFixture.file, StarlarkStringLiteralExpression::class.java) }
+    val literals = runReadActionBlocking { myFixture.file.descendantsOfType<StarlarkStringLiteralExpression>().toList() }
     for (literal in literals) {
       injectedFiles(literal).shouldBeEmpty()
     }
@@ -241,14 +241,10 @@ class GenruleCommandShellInjectionTest {
         .getUnescapedText(psiFile)
     }
 
-  /** All string literals in the value of the named argument, in source order. */
   private fun stringLiterals(argumentName: String): List<StarlarkStringLiteralExpression> {
     val literals = runReadActionBlocking {
-      val argument =
-        PsiTreeUtil
-          .findChildrenOfType(myFixture.file, StarlarkNamedArgumentExpression::class.java)
-          .single { it.name == argumentName }
-      PsiTreeUtil.findChildrenOfType(argument, StarlarkStringLiteralExpression::class.java).toList()
+      val argument = myFixture.file.descendantsOfType<StarlarkKeywordArgumentExpression>().single { it.name == argumentName }
+      argument.descendantsOfType<StarlarkStringLiteralExpression>().toList()
     }
     check(literals.isNotEmpty()) { "No string literal found for argument $argumentName" }
     return literals

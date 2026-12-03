@@ -21,7 +21,7 @@ class StarlarkFunctionCallValidationInspectionTest {
   val multipleKwargsUnpacking = StarlarkBundle.message("inspection.description.call.multiple.kwargs.unpacking")
   val starAfterKwargs = StarlarkBundle.message("inspection.description.call.star.after.kwargs")
   val tooManyPositional = StarlarkBundle.message("inspection.description.call.too.many.positional")
-  val duplicateNamedArgOne = StarlarkBundle.message("inspection.description.call.duplicate.named.argument", "argOne")
+  val duplicateKeywordArgOne = StarlarkBundle.message("inspection.description.call.duplicate.named.argument", "argOne")
   val multipleValuesArgTwo = StarlarkBundle.message("inspection.description.call.multiple.values.for.parameter", "argTwo")
   val missingRequiredArgOne = StarlarkBundle.message("inspection.description.call.missing.required.argument", "argOne")
   val missingRequiredArgTwo = StarlarkBundle.message("inspection.description.call.missing.required.argument", "argTwo")
@@ -157,7 +157,7 @@ class StarlarkFunctionCallValidationInspectionTest {
       """
       def f(argOne): 
           pass
-      f(argOne = 1, <error descr="$duplicateNamedArgOne">argOne = 2</error>)
+      f(argOne = 1, <error descr="$duplicateKeywordArgOne">argOne = 2</error>)
       """.trimIndent()
     )
     myFixture.checkHighlighting(true, false, false)
@@ -274,7 +274,7 @@ class StarlarkFunctionCallValidationInspectionTest {
       "test.bzl",
       """
       f = lambda argOne: argOne
-      f(argOne = 1, <error descr="$duplicateNamedArgOne">argOne = 2</error>)
+      f(argOne = 1, <error descr="$duplicateKeywordArgOne">argOne = 2</error>)
       """.trimIndent()
     )
     myFixture.checkHighlighting(true, false, false)
@@ -304,6 +304,42 @@ class StarlarkFunctionCallValidationInspectionTest {
   }
 
   @Test
+  fun `call of a call result should not be validated against the inner function`() {
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      def f(argOne):
+          return argOne
+      f(1)(2, 3)
+      """.trimIndent()
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun `immediately invoked lambda in nested parentheses should be validated`() {
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      x = ((lambda k: k))(1, <error descr="$tooManyPositional">2</error>)
+      """.trimIndent()
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun `destructured lambda alias should be validated`() {
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      f, g = lambda: 1, lambda argOne: argOne
+      <error descr="$missingRequiredArgOne">g</error>()
+      """.trimIndent()
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
   fun `duplicate named argument in global function call should be highlighted`() {
     val errorMessage = StarlarkBundle.message("inspection.description.call.duplicate.named.argument", "argTwo")
     myFixture.configureByText(
@@ -317,6 +353,21 @@ class StarlarkFunctionCallValidationInspectionTest {
       """.trimIndent(),
     )
     myFixture.checkHighlighting()
+  }
+
+  @Test
+  fun `global function call assigned at top level should be validated`() {
+    myFixture.configureByText(
+      "MODULE.bazel",
+      """
+      x = simpleWithoutKwArgs(
+        "val2",
+        "val2",
+        <error descr="$parameterNotFound">unknownParam</error> = "whatever"
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
   }
 
   @Test

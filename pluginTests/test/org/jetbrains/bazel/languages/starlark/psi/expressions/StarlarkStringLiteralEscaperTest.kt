@@ -4,9 +4,14 @@ import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.util.Computable
 import com.intellij.psi.ElementManipulators
-import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.descendantsOfType
 import io.kotest.matchers.shouldBe
-import org.jetbrains.bazel.languages.starlark.utils.StarlarkQuote
+import org.jetbrains.bazel.languages.starlark.elements.StarlarkQuote
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.isRaw
+import org.jetbrains.bazel.languages.starlark.psi.ext.quote
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContents
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContentsOffset
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
 import org.junit.jupiter.api.Test
@@ -22,31 +27,31 @@ class StarlarkStringLiteralEscaperTest {
 
   @Test
   fun `should compute contents of differently quoted strings`() {
-    readStringLiteral(""""abc"""") { getStringContents() } shouldBe "abc"
-    readStringLiteral("""'abc'""") { getStringContents() } shouldBe "abc"
-    readStringLiteral("\"\"\"abc\"\"\"") { getStringContents() } shouldBe "abc"
-    readStringLiteral("""'''abc'''""") { getStringContents() } shouldBe "abc"
-    readStringLiteral("'''\nabc\n'''") { getStringContents() } shouldBe "\nabc\n"
-    readStringLiteral("""''""") { getStringContents() } shouldBe ""
-    readStringLiteral("""''''''""") { getStringContents() } shouldBe ""
-    readStringLiteral("""r"a\b"""") { getStringContents() } shouldBe """a\b"""
-    readStringLiteral("""b'abc'""") { getStringContents() } shouldBe "abc"
-    readStringLiteral("""rb'abc'""") { getStringContents() } shouldBe "abc"
-    readStringLiteral("""'''abc'''""") { getStringContents() } shouldBe "abc"
+    readStringLiteral(""""abc"""") { stringContents } shouldBe "abc"
+    readStringLiteral("""'abc'""") { stringContents } shouldBe "abc"
+    readStringLiteral("\"\"\"abc\"\"\"") { stringContents } shouldBe "abc"
+    readStringLiteral("""'''abc'''""") { stringContents } shouldBe "abc"
+    readStringLiteral("'''\nabc\n'''") { stringContents } shouldBe "\nabc\n"
+    readStringLiteral("""''""") { stringContents } shouldBe ""
+    readStringLiteral("""''''''""") { stringContents } shouldBe ""
+    readStringLiteral("""r"a\b"""") { stringContents } shouldBe """a\b"""
+    readStringLiteral("""b'abc'""") { stringContents } shouldBe "abc"
+    readStringLiteral("""rb'abc'""") { stringContents } shouldBe "abc"
+    readStringLiteral("""'''abc'''""") { stringContents } shouldBe "abc"
   }
 
   @Test
   fun `should detect quotes and raw strings`() {
-    readStringLiteral(""""abc"""") { getQuote() } shouldBe StarlarkQuote.DOUBLE
-    readStringLiteral("""'abc'""") { getQuote() } shouldBe StarlarkQuote.SINGLE
-    readStringLiteral("\"\"\"abc\"\"\"") { getQuote() } shouldBe StarlarkQuote.TRIPLE_DOUBLE
-    readStringLiteral("""'''abc'''""") { getQuote() } shouldBe StarlarkQuote.TRIPLE_SINGLE
-    readStringLiteral("""r"abc"""") { getQuote() } shouldBe StarlarkQuote.DOUBLE
-    readStringLiteral("""r'''abc'''""") { getQuote() } shouldBe StarlarkQuote.TRIPLE_SINGLE
-    readStringLiteral(""""abc"""") { isRaw() } shouldBe false
-    readStringLiteral("""r"abc"""") { isRaw() } shouldBe true
-    readStringLiteral("""rb"abc"""") { isRaw() } shouldBe true
-    readStringLiteral("""b"abc"""") { isRaw() } shouldBe false
+    readStringLiteral(""""abc"""") { quote } shouldBe StarlarkQuote.DOUBLE
+    readStringLiteral("""'abc'""") { quote } shouldBe StarlarkQuote.SINGLE
+    readStringLiteral("\"\"\"abc\"\"\"") { quote } shouldBe StarlarkQuote.TRIPLE_DOUBLE
+    readStringLiteral("""'''abc'''""") { quote } shouldBe StarlarkQuote.TRIPLE_SINGLE
+    readStringLiteral("""r"abc"""") { quote } shouldBe StarlarkQuote.DOUBLE
+    readStringLiteral("""r'''abc'''""") { quote } shouldBe StarlarkQuote.TRIPLE_SINGLE
+    readStringLiteral(""""abc"""") { isRaw } shouldBe false
+    readStringLiteral("""r"abc"""") { isRaw } shouldBe true
+    readStringLiteral("""rb"abc"""") { isRaw } shouldBe true
+    readStringLiteral("""b"abc"""") { isRaw } shouldBe false
   }
 
   @Test
@@ -78,7 +83,7 @@ class StarlarkStringLiteralEscaperTest {
   fun `should map decoded offsets back to the host`() {
     readStringLiteral(""""a\nb\x41c"""") {
       val escaper = createLiteralTextEscaper()
-      val range = getStringContentsOffset()
+      val range = stringContentsOffset
       val decoded = StringBuilder()
       escaper.decode(range, decoded) shouldBe true
       decoded.toString() shouldBe "a\nbAc"
@@ -119,7 +124,7 @@ class StarlarkStringLiteralEscaperTest {
   private fun decode(literal: String): String =
     readStringLiteral(literal) {
       val decoded = StringBuilder()
-      createLiteralTextEscaper().decode(getStringContentsOffset(), decoded) shouldBe true
+      createLiteralTextEscaper().decode(stringContentsOffset, decoded) shouldBe true
       decoded.toString()
     }
 
@@ -140,7 +145,7 @@ class StarlarkStringLiteralEscaperTest {
   private fun stringLiteral(literal: String): StarlarkStringLiteralExpression {
     myFixture.configureByText("BUILD", "x = $literal\n")
     return runReadActionBlocking {
-      val stringLiteral = PsiTreeUtil.findChildOfType(myFixture.file, StarlarkStringLiteralExpression::class.java)
+      val stringLiteral = myFixture.file.descendantsOfType<StarlarkStringLiteralExpression>().firstOrNull()
       checkNotNull(stringLiteral) { "No string literal found in $literal" }
       stringLiteral.text shouldBe literal
       stringLiteral

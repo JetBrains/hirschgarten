@@ -2,12 +2,14 @@
 package org.jetbrains.bazel.languages.starlark.parser.generated;
 
 import com.intellij.psi.tree.IElementType;
+import com.intellij.psi.PsiElement;
+import com.intellij.lang.ASTNode;
 import org.jetbrains.bazel.languages.starlark.elements.StarlarkElementType;
 import org.jetbrains.bazel.languages.starlark.elements.StarlarkTokenType;
+import org.jetbrains.bazel.languages.starlark.psi.impl.*;
 
 public interface StarlarkTokenTypes {
 
-  IElementType ARGUMENT_EXPRESSION = new StarlarkElementType("ARGUMENT_EXPRESSION");
   IElementType ARGUMENT_LIST = new StarlarkElementType("ARGUMENT_LIST");
   IElementType ASSIGNMENT_STATEMENT = new StarlarkElementType("ASSIGNMENT_STATEMENT");
   IElementType AUG_ASSIGNMENT_STATEMENT = new StarlarkElementType("AUG_ASSIGNMENT_STATEMENT");
@@ -29,6 +31,7 @@ public interface StarlarkTokenTypes {
   IElementType GENERATOR_EXPRESSION = new StarlarkElementType("GENERATOR_EXPRESSION");
   IElementType IF_STATEMENT = new StarlarkElementType("IF_STATEMENT");
   IElementType INTEGER_LITERAL_EXPRESSION = new StarlarkElementType("INTEGER_LITERAL_EXPRESSION");
+  IElementType KEYWORD_ARGUMENT_EXPRESSION = new StarlarkElementType("KEYWORD_ARGUMENT_EXPRESSION");
   IElementType KEYWORD_ONLY_BOUNDARY = new StarlarkElementType("KEYWORD_ONLY_BOUNDARY");
   IElementType KEYWORD_VARIADIC_PARAMETER = new StarlarkElementType("KEYWORD_VARIADIC_PARAMETER");
   IElementType KEY_VALUE_EXPRESSION = new StarlarkElementType("KEY_VALUE_EXPRESSION");
@@ -37,13 +40,13 @@ public interface StarlarkTokenTypes {
   IElementType LIST_LITERAL_EXPRESSION = new StarlarkElementType("LIST_LITERAL_EXPRESSION");
   IElementType LOAD_STATEMENT = new StarlarkElementType("LOAD_STATEMENT");
   IElementType MANDATORY_PARAMETER = new StarlarkElementType("MANDATORY_PARAMETER");
-  IElementType NAMED_ARGUMENT_EXPRESSION = new StarlarkElementType("NAMED_ARGUMENT_EXPRESSION");
   IElementType NAMED_LOAD_VALUE = new StarlarkElementType("NAMED_LOAD_VALUE");
   IElementType NONE_LITERAL_EXPRESSION = new StarlarkElementType("NONE_LITERAL_EXPRESSION");
   IElementType OPTIONAL_PARAMETER = new StarlarkElementType("OPTIONAL_PARAMETER");
   IElementType PARAMETER_LIST = new StarlarkElementType("PARAMETER_LIST");
   IElementType PARENTHESIZED_EXPRESSION = new StarlarkElementType("PARENTHESIZED_EXPRESSION");
   IElementType PASS_STATEMENT = new StarlarkElementType("PASS_STATEMENT");
+  IElementType POSITIONAL_ARGUMENT_EXPRESSION = new StarlarkElementType("POSITIONAL_ARGUMENT_EXPRESSION");
   IElementType PREFIX_EXPRESSION = new StarlarkElementType("PREFIX_EXPRESSION");
   IElementType REFERENCE_EXPRESSION = new StarlarkElementType("REFERENCE_EXPRESSION");
   IElementType RETURN_STATEMENT = new StarlarkElementType("RETURN_STATEMENT");
@@ -157,4 +160,176 @@ public interface StarlarkTokenTypes {
   IElementType XOR = new StarlarkTokenType("^");
   IElementType XOREQ = new StarlarkTokenType("^=");
   IElementType YIELD_KEYWORD = new StarlarkTokenType("yield");
+
+  class Factory {
+    public static PsiElement createElement(ASTNode node) {
+      IElementType type = node.getElementType();
+      if (type == ARGUMENT_LIST) {
+        return new StarlarkArgumentListImpl(node);
+      }
+      else if (type == ASSIGNMENT_STATEMENT) {
+        return new StarlarkAssignmentStatementImpl(node);
+      }
+      else if (type == AUG_ASSIGNMENT_STATEMENT) {
+        return new StarlarkAugAssignmentStatementImpl(node);
+      }
+      else if (type == BINARY_EXPRESSION) {
+        return new StarlarkBinaryExpressionImpl(node);
+      }
+      else if (type == BREAK_STATEMENT) {
+        return new StarlarkBreakStatementImpl(node);
+      }
+      else if (type == CALL_EXPRESSION) {
+        return new StarlarkCallExpressionImpl(node);
+      }
+      else if (type == CONDITIONAL_EXPRESSION) {
+        return new StarlarkConditionalExpressionImpl(node);
+      }
+      else if (type == CONTINUE_STATEMENT) {
+        return new StarlarkContinueStatementImpl(node);
+      }
+      else if (type == DICT_COMP_EXPRESSION) {
+        return new StarlarkDictCompExpressionImpl(node);
+      }
+      else if (type == DICT_LITERAL_EXPRESSION) {
+        return new StarlarkDictLiteralExpressionImpl(node);
+      }
+      else if (type == DOUBLE_STAR_EXPRESSION) {
+        return new StarlarkDoubleStarExpressionImpl(node);
+      }
+      else if (type == ELLIPSIS_EXPRESSION) {
+        return new StarlarkEllipsisExpressionImpl(node);
+      }
+      else if (type == EXPRESSION_STATEMENT) {
+        return new StarlarkExpressionStatementImpl(node);
+      }
+      else if (type == FALSE_LITERAL_EXPRESSION) {
+        return new StarlarkFalseLiteralExpressionImpl(node);
+      }
+      else if (type == FILENAME_LOAD_VALUE) {
+        return new StarlarkFilenameLoadValueImpl(node);
+      }
+      else if (type == FLOAT_LITERAL_EXPRESSION) {
+        return new StarlarkFloatLiteralExpressionImpl(node);
+      }
+      else if (type == FOR_STATEMENT) {
+        return new StarlarkForStatementImpl(node);
+      }
+      else if (type == FUNCTION_DECLARATION) {
+        return new StarlarkFunctionDeclarationImpl(node);
+      }
+      else if (type == GENERATOR_EXPRESSION) {
+        return new StarlarkGeneratorExpressionImpl(node);
+      }
+      else if (type == IF_STATEMENT) {
+        return new StarlarkIfStatementImpl(node);
+      }
+      else if (type == INTEGER_LITERAL_EXPRESSION) {
+        return new StarlarkIntegerLiteralExpressionImpl(node);
+      }
+      else if (type == KEYWORD_ARGUMENT_EXPRESSION) {
+        return new StarlarkKeywordArgumentExpressionImpl(node);
+      }
+      else if (type == KEYWORD_ONLY_BOUNDARY) {
+        return new StarlarkKeywordOnlyBoundaryImpl(node);
+      }
+      else if (type == KEYWORD_VARIADIC_PARAMETER) {
+        return new StarlarkKeywordVariadicParameterImpl(node);
+      }
+      else if (type == KEY_VALUE_EXPRESSION) {
+        return new StarlarkKeyValueExpressionImpl(node);
+      }
+      else if (type == LAMBDA_EXPRESSION) {
+        return new StarlarkLambdaExpressionImpl(node);
+      }
+      else if (type == LIST_COMP_EXPRESSION) {
+        return new StarlarkListCompExpressionImpl(node);
+      }
+      else if (type == LIST_LITERAL_EXPRESSION) {
+        return new StarlarkListLiteralExpressionImpl(node);
+      }
+      else if (type == LOAD_STATEMENT) {
+        return new StarlarkLoadStatementImpl(node);
+      }
+      else if (type == MANDATORY_PARAMETER) {
+        return new StarlarkMandatoryParameterImpl(node);
+      }
+      else if (type == NAMED_LOAD_VALUE) {
+        return new StarlarkNamedLoadValueImpl(node);
+      }
+      else if (type == NONE_LITERAL_EXPRESSION) {
+        return new StarlarkNoneLiteralExpressionImpl(node);
+      }
+      else if (type == OPTIONAL_PARAMETER) {
+        return new StarlarkOptionalParameterImpl(node);
+      }
+      else if (type == PARAMETER_LIST) {
+        return new StarlarkParameterListImpl(node);
+      }
+      else if (type == PARENTHESIZED_EXPRESSION) {
+        return new StarlarkParenthesizedExpressionImpl(node);
+      }
+      else if (type == PASS_STATEMENT) {
+        return new StarlarkPassStatementImpl(node);
+      }
+      else if (type == POSITIONAL_ARGUMENT_EXPRESSION) {
+        return new StarlarkPositionalArgumentExpressionImpl(node);
+      }
+      else if (type == PREFIX_EXPRESSION) {
+        return new StarlarkPrefixExpressionImpl(node);
+      }
+      else if (type == REFERENCE_EXPRESSION) {
+        return new StarlarkReferenceExpressionImpl(node);
+      }
+      else if (type == RETURN_STATEMENT) {
+        return new StarlarkReturnStatementImpl(node);
+      }
+      else if (type == SLICE_EXPRESSION) {
+        return new StarlarkSliceExpressionImpl(node);
+      }
+      else if (type == STAR_ARGUMENT_EXPRESSION) {
+        return new StarlarkStarArgumentExpressionImpl(node);
+      }
+      else if (type == STAR_EXPRESSION) {
+        return new StarlarkStarExpressionImpl(node);
+      }
+      else if (type == STATEMENT_LIST) {
+        return new StarlarkStatementListImpl(node);
+      }
+      else if (type == STRING_LITERAL_EXPRESSION) {
+        return new StarlarkStringLiteralExpressionImpl(node);
+      }
+      else if (type == STRING_LOAD_VALUE) {
+        return new StarlarkStringLoadValueImpl(node);
+      }
+      else if (type == SUBSCRIPTION_EXPRESSION) {
+        return new StarlarkSubscriptionExpressionImpl(node);
+      }
+      else if (type == TRUE_LITERAL_EXPRESSION) {
+        return new StarlarkTrueLiteralExpressionImpl(node);
+      }
+      else if (type == TUPLE_EXPRESSION) {
+        return new StarlarkTupleExpressionImpl(node);
+      }
+      else if (type == TYPE_ALIAS_STATEMENT) {
+        return new StarlarkTypeAliasStatementImpl(node);
+      }
+      else if (type == TYPE_ANNOTATION) {
+        return new StarlarkTypeAnnotationImpl(node);
+      }
+      else if (type == TYPE_DECLARATION_STATEMENT) {
+        return new StarlarkTypeDeclarationStatementImpl(node);
+      }
+      else if (type == TYPE_PARAMETER) {
+        return new StarlarkTypeParameterImpl(node);
+      }
+      else if (type == TYPE_PARAMETER_LIST) {
+        return new StarlarkTypeParameterListImpl(node);
+      }
+      else if (type == VARIADIC_PARAMETER) {
+        return new StarlarkVariadicParameterImpl(node);
+      }
+      throw new AssertionError("Unknown element type: " + type);
+    }
+  }
 }

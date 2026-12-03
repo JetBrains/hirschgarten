@@ -5,20 +5,23 @@ import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.PsiFile
-import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.descendants
+import com.intellij.psi.util.parents
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
-import org.jetbrains.bazel.languages.starlark.StarlarkUtils.relevantChildrenAfterEach
-import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallable
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkComprehensionExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkDictCompExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkElement
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCompExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkDictCompExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkListCompExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.isSimpleNameExpression
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkCallable
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkForStatement
-import org.jetbrains.bazel.languages.starlark.utils.StarlarkMutationUtils
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkForStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkListCompExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.forClauses
+import org.jetbrains.bazel.languages.starlark.psi.ext.iterable
+import org.jetbrains.bazel.languages.starlark.psi.ext.refersToSame
+import org.jetbrains.bazel.languages.starlark.psi.ext.simpleName
 
 @ApiStatus.Internal
 class StarlarkCollectionMutationDuringIterationInspection : LocalInspectionTool() {
@@ -28,8 +31,8 @@ class StarlarkCollectionMutationDuringIterationInspection : LocalInspectionTool(
 
   private class CollectionMutationVisitor(private val holder: ProblemsHolder) : StarlarkElementVisitor() {
     override fun visitForStatement(node: StarlarkForStatement) {
-      val collection = node.rightHandSide() ?: return
-      val body = node.getStatementLists().firstOrNull() ?: return
+      val collection = node.iterable ?: return
+      val body = node.statementList ?: return
       reportMutationsOfIteratedCollections(listOf(collection), body)
     }
 
@@ -37,43 +40,25 @@ class StarlarkCollectionMutationDuringIterationInspection : LocalInspectionTool(
 
     override fun visitDictCompExpression(node: StarlarkDictCompExpression) = checkComprehension(node)
 
-    private fun checkComprehension(node: StarlarkCompExpression) {
-      val collections = relevantChildrenAfterEach(node, StarlarkTokenTypes.IN_KEYWORD)
+    private fun checkComprehension(node: StarlarkComprehensionExpression) {
+      val collections = node.forClauses.mapNotNull { it.iterable }.toList()
       reportMutationsOfIteratedCollections(collections, node)
     }
 
-    private fun reportMutationsOfIteratedCollections(collectionExpressions: List<PsiElement>, scope: PsiElement) {
-      val iteratedCollections = collectionExpressions.filter { it.isSimpleNameExpression() }
+    private fun reportMutationsOfIteratedCollections(collectionExpressions: List<StarlarkExpression>, scope: PsiElement) {
+      val iteratedCollections = collectionExpressions.filter { it.simpleName != null }
       if (iteratedCollections.isEmpty()) return
 
-      val reported = mutableSetOf<PsiElement>()
-      PsiTreeUtil.processElements(scope) {
-        if (it != scope && isInsideNestedCallable(it, scope)) return@processElements true
-
-        val mutation = StarlarkMutationUtils.mutationOrNull(it) ?: return@processElements true
-        val mutatesIteratedCollection = iteratedCollections.any { collection ->
-          StarlarkMutationUtils.areReferencesEqual(mutation.target, collection)
-        }
-        if (!mutatesIteratedCollection) return@processElements true
-
-        if (reported.add(mutation.problemElement)) {
-          holder.registerProblem(
-            mutation.problemElement,
-            StarlarkBundle.message("inspection.description.collection.mutation.during.iteration"),
-          )
-        }
-
-        true
+      for (element in scope.descendants()) {
+        if (element !is StarlarkElement || element.isInsideNestedCallable(scope)) continue
+        val mutation = StarlarkMutation.from(element) ?: continue
+        if (iteratedCollections.none { mutation.target.refersToSame(it) }) continue
+        holder.registerProblem(mutation.problemElement, StarlarkBundle.message("inspection.description.collection.mutation.during.iteration"))
       }
     }
 
-    private fun isInsideNestedCallable(element: PsiElement, outer: PsiElement): Boolean {
-      var current = element.parent
-      while (current != null && current != outer) {
-        if (current is StarlarkCallable) return true
-        current = current.parent
-      }
-      return false
-    }
+    private fun StarlarkElement.isInsideNestedCallable(scope: PsiElement): Boolean = parents(withSelf = true)
+      .takeWhile { it != scope }
+      .any { it is StarlarkCallable }
   }
 }

@@ -80,6 +80,120 @@ class StarlarkFileCompletionTest {
   }
 
   @Test
+  fun `should complete in srcs after concatenation`() {
+    myFixture.addFileToProject("c.kt", "")
+
+    myFixture.configureByText(
+      "BUILD",
+      """
+      kt_jvm_library(
+        name = "testTarget",
+        srcs = ["c.kt"] + [<caret>]
+      )
+      """.trimIndent(),
+    )
+    myFixture.type("\"")
+    val lookups = myFixture.completeBasicLookupStrings()
+
+    lookups shouldContainExactlyInAnyOrder listOf("\"c.kt\"", "\"MODULE.bazel\"")
+  }
+
+  @Test
+  fun `should complete in srcs with a single string`() {
+    myFixture.addFileToProject("c.kt", "")
+
+    myFixture.configureByText(
+      "BUILD",
+      """
+      kt_jvm_library(
+        name = "testTarget",
+        srcs = <caret>
+      )
+      """.trimIndent(),
+    )
+    myFixture.type("\"")
+    val lookups = myFixture.completeBasicLookupStrings()
+
+    lookups shouldContainExactlyInAnyOrder listOf("\"c.kt\"", "\"MODULE.bazel\"")
+  }
+
+  @Test
+  fun `should complete in src with a list`() {
+    myFixture.addFileToProject("c.kt", "")
+
+    myFixture.configureByText(
+      "BUILD",
+      """
+      kt_jvm_library(
+        name = "testTarget",
+        src = [<caret>]
+      )
+      """.trimIndent(),
+    )
+    myFixture.type("\"")
+    val lookups = myFixture.completeBasicLookupStrings()
+
+    lookups shouldContainExactlyInAnyOrder listOf("\"c.kt\"", "\"MODULE.bazel\"")
+  }
+
+  @Test
+  fun `should complete in a srcs dict key`() {
+    myFixture.addFileToProject("c.kt", "")
+
+    myFixture.configureByText(
+      "BUILD",
+      """
+      kt_jvm_library(
+        name = "testTarget",
+        srcs = {<caret>: "x"}
+      )
+      """.trimIndent(),
+    )
+    myFixture.type("\"")
+    val lookups = myFixture.completeBasicLookupStrings()
+
+    lookups shouldContainExactlyInAnyOrder listOf("\"c.kt\"", "\"MODULE.bazel\"")
+  }
+
+  @Test
+  fun `should complete in srcs in select value`() {
+    myFixture.addFileToProject("c.kt", "")
+
+    myFixture.configureByText(
+      "BUILD",
+      """
+      kt_jvm_library(
+        name = "testTarget",
+        srcs = select({"//conditions:default": [<caret>]})
+      )
+      """.trimIndent(),
+    )
+    myFixture.type("\"")
+    val lookups = myFixture.completeBasicLookupStrings()
+
+    lookups shouldContainExactlyInAnyOrder listOf("\"c.kt\"", "\"MODULE.bazel\"")
+  }
+
+  @Test
+  fun `should not complete files in srcs in select key`() {
+    myFixture.addFileToProject("c.kt", "")
+
+    myFixture.configureByText(
+      "BUILD",
+      """
+      kt_jvm_library(
+        name = "testTarget",
+        srcs = select({<caret>: []})
+      )
+      """.trimIndent(),
+    )
+    myFixture.type("\"")
+    val lookups = myFixture.completeBasicLookupStrings()
+
+    lookups shouldNotContainAnyOf listOf("\"c.kt\"", "\"MODULE.bazel\"")
+  }
+
+  @Test
   fun `should complete in hdrs`() {
     myFixture.addFileToProject("folder1/e.kt", "")
     myFixture.addFileToProject("/folder2/f.kt", "")

@@ -1,23 +1,21 @@
 package org.jetbrains.bazel.languages.starlark.utils
 
-import com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunctions
 import org.jetbrains.bazel.languages.starlark.bazel.Environment
 import org.jetbrains.bazel.languages.starlark.bazel.isKwArgs
 import org.jetbrains.bazel.languages.starlark.bazel.isVarArgs
 import org.jetbrains.bazel.languages.starlark.globbing.asGlobCallOrNull
-import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkCallable
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkKeywordOnlyBoundary
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkKeywordVariadicParameter
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkMandatoryParameter
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkOptionalParameter
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkParameter
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkParameterList
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkVariadicParameter
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallable
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkKeywordOnlyBoundary
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkKeywordVariadicParameter
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkMandatoryParameter
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkOptionalParameter
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkVariadicParameter
+import org.jetbrains.bazel.languages.starlark.psi.ext.isTopLevel
+import org.jetbrains.bazel.languages.starlark.psi.ext.signatureItems
 
 
 @ApiStatus.Internal
@@ -48,7 +46,7 @@ internal fun StarlarkFuncParam.hasNameOrAlias(name: String): Boolean = this.name
 @ApiStatus.Internal
 class StarlarkGlobalFunctionInfoProvider : StarlarkFunctionInfoProvider {
   override fun resolve(call: StarlarkCallExpression): StarlarkFunctionInfo? {
-    if (call.parent?.parent !is StarlarkFile) return null
+    if (!call.isTopLevel) return null
     if (call.resolvesToValidTarget()) return null
 
     val function = BazelGlobalFunctions.by(call = call, ignoreEnv = true) ?: return null
@@ -63,7 +61,7 @@ class StarlarkGlobalFunctionInfoProvider : StarlarkFunctionInfoProvider {
   private fun StarlarkCallExpression.resolvesToValidTarget(): Boolean {
     // The callee of a glob call resolves to the matched files, not to a user function.
     if (asGlobCallOrNull() != null) return false
-    val calledExpression = getCalledExpression() as? StarlarkReferenceExpression ?: return false
+    val calledExpression = callee as? StarlarkReferenceExpression ?: return false
     val resolved = calledExpression.reference?.resolve()
     return resolved != null
   }
@@ -77,8 +75,7 @@ class StarlarkCallableFunctionInfoProvider : StarlarkFunctionInfoProvider {
   }
 
   private fun getSignature(callable: StarlarkCallable): List<StarlarkFuncParam> {
-    val parameterList = PsiTreeUtil.getChildOfType(callable, StarlarkParameterList::class.java)
-    val signatureItems = parameterList?.children?.filter { it is StarlarkParameter || it is StarlarkKeywordOnlyBoundary }.orEmpty()
+    val signatureItems = callable.parameterList?.signatureItems.orEmpty()
 
     var keywordOnly = false
     val params = mutableListOf<StarlarkFuncParam>()

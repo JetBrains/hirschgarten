@@ -13,6 +13,9 @@ import com.intellij.psi.PsiElement
 import com.intellij.testFramework.common.timeoutRunBlocking
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.findRuleTarget
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.nameArgumentValue
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.ruleTargets
 import org.jetbrains.bazel.searchEverywhere.SeLabelProvider
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
@@ -44,10 +47,25 @@ internal class StarlarkTargetRuleLookupTest {
         """.trimIndent(),
       ) as StarlarkFile
 
-      assertSame(file.getTargetRules().first(), file.findTargetRule("same"))
-      assertEquals("other", file.findTargetRule("other")?.getNameAttributeValue())
-      assertNull(file.findTargetRule("missing"))
-      assertNull(file.findTargetRule("variable"))
+      assertSame(file.ruleTargets.first(), file.findRuleTarget("same"))
+      assertEquals("other", file.findRuleTarget("other")?.nameArgumentValue)
+      assertNull(file.findRuleTarget("missing"))
+      assertNull(file.findRuleTarget("variable"))
+    }
+  }
+
+  @Test
+  fun `lookup skips a call whose value is assigned`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val file = myFixture.addFileToProject(
+        "BUILD",
+        """
+        metadata = dict(name = "lib")
+        filegroup(name = "lib")
+        """.trimIndent(),
+      ) as StarlarkFile
+
+      assertSame(file.ruleTargets.single(), file.findRuleTarget("lib"))
     }
   }
 
@@ -58,9 +76,9 @@ internal class StarlarkTargetRuleLookupTest {
       val file = myFixture.addFileToProject("BUILD", contents) as StarlarkFile
 
       for (index in 0 until 1_500) {
-        assertEquals("target_$index", file.findTargetRule("target_$index")?.getNameAttributeValue())
+        assertEquals("target_$index", file.findRuleTarget("target_$index")?.nameArgumentValue)
       }
-      assertNull(file.findTargetRule("target_1500"))
+      assertNull(file.findRuleTarget("target_1500"))
     }
   }
 
@@ -68,14 +86,14 @@ internal class StarlarkTargetRuleLookupTest {
   fun `lookup refreshes after a rule name edit`(): Unit = timeoutRunBlocking {
     withContext(Dispatchers.EDT) {
       val file = myFixture.addFileToProject("BUILD", "rule(name = \"old\")") as StarlarkFile
-      val rule = requireNotNull(file.findTargetRule("old"))
+      val rule = requireNotNull(file.findRuleTarget("old"))
 
       WriteCommandAction.runWriteCommandAction(project) {
         rule.setName("new")
       }
 
-      assertNull(file.findTargetRule("old"))
-      assertEquals("new", file.findTargetRule("new")?.getNameAttributeValue())
+      assertNull(file.findRuleTarget("old"))
+      assertEquals("new", file.findRuleTarget("new")?.nameArgumentValue)
     }
   }
 

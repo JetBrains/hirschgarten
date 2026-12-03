@@ -3,7 +3,7 @@ package org.jetbrains.bazel.languages.starlark.documentation
 import com.intellij.platform.backend.documentation.DocumentationTarget
 import com.intellij.platform.backend.documentation.PsiDocumentationTargetProvider
 import com.intellij.psi.PsiElement
-import org.jetbrains.bazel.languages.starlark.psi.expressions.isRuleTarget
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.isRuleTarget
 
 internal class BazelRuleCallPsiDocumentationTargetProvider : PsiDocumentationTargetProvider {
 

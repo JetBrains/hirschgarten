@@ -21,7 +21,7 @@ FILE
           StarlarkArgumentList(ARGUMENT_LIST)
             PsiElement(()('(')
             PsiWhiteSpace('\n        ')
-            StarlarkArgumentExpression(ARGUMENT_EXPRESSION)
+            StarlarkPositionalArgumentExpression(POSITIONAL_ARGUMENT_EXPRESSION)
               StarlarkReferenceExpression(REFERENCE_EXPRESSION)
                 PsiElement(identifier)('a')
             PsiErrorElement:')' or ',' expected

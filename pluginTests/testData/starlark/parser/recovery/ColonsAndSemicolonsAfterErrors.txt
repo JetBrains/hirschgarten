@@ -29,7 +29,7 @@ FILE
         PsiElement(identifier)('f')
       StarlarkArgumentList(ARGUMENT_LIST)
         PsiElement(()('(')
-        StarlarkArgumentExpression(ARGUMENT_EXPRESSION)
+        StarlarkPositionalArgumentExpression(POSITIONAL_ARGUMENT_EXPRESSION)
           StarlarkReferenceExpression(REFERENCE_EXPRESSION)
             PsiElement(identifier)('x')
         PsiWhiteSpace(' ')
@@ -39,7 +39,7 @@ FILE
         PsiErrorElement:',' expected
           <empty list>
         PsiWhiteSpace(' ')
-        StarlarkArgumentExpression(ARGUMENT_EXPRESSION)
+        StarlarkPositionalArgumentExpression(POSITIONAL_ARGUMENT_EXPRESSION)
           StarlarkIntegerLiteralExpression(INTEGER_LITERAL_EXPRESSION)
             PsiElement(integer)('1')
         PsiElement())(')')
@@ -61,7 +61,7 @@ FILE
       StarlarkArgumentList(ARGUMENT_LIST)
         PsiElement(()('(')
         PsiWhiteSpace('\n    ')
-        StarlarkArgumentExpression(ARGUMENT_EXPRESSION)
+        StarlarkPositionalArgumentExpression(POSITIONAL_ARGUMENT_EXPRESSION)
           StarlarkReferenceExpression(REFERENCE_EXPRESSION)
             PsiElement(identifier)('a')
         PsiErrorElement:':' unexpected
@@ -69,7 +69,7 @@ FILE
         PsiErrorElement:',' expected
           <empty list>
         PsiWhiteSpace(' ')
-        StarlarkArgumentExpression(ARGUMENT_EXPRESSION)
+        StarlarkPositionalArgumentExpression(POSITIONAL_ARGUMENT_EXPRESSION)
           StarlarkIntegerLiteralExpression(INTEGER_LITERAL_EXPRESSION)
             PsiElement(integer)('1')
         PsiElement(,)(',')
