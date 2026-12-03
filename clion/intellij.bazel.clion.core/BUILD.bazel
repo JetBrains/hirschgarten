@@ -68,6 +68,7 @@ jvm_library(
         "@community//platform/consoleView/impl",
         "@community//platform/execution-impl",
         "//CIDR/cidr-lang-base",
+        "//CIDR/clion-projectStatus",
     ],
 )
 ### auto-generated section `build intellij.bazel.clion.core` end
