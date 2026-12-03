@@ -1,6 +1,7 @@
 package org.jetbrains.bazel.sync.environment
 
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.bazel.config.BazelFeatureFlags
 
 @ApiStatus.Internal
 interface BazelApplicationContextService {
@@ -11,5 +12,5 @@ interface BazelApplicationContextService {
   val forcedBazeliskDownload: BazeliskDownload
     get() = BazeliskDownload.Off
   val enablePty: Boolean
-    get() = true
+    get() = BazelFeatureFlags.usePty
 }

@@ -10,7 +10,7 @@ import org.jetbrains.bsp.protocol.BazelTaskLogger
 @ApiStatus.Internal
 class BazelProcess internal constructor(
   private val process: Process,
-  private val showStdout: Boolean,
+  private val redirectErrorStream: Boolean,
   private val logger: BazelTaskLogger? = null,
   private val finishCallback: () -> Unit = {},
 ) {
@@ -22,7 +22,7 @@ class BazelProcess internal constructor(
       val outputProcessor =
         OutputProcessor(
           process = process,
-          showStdout = showStdout,
+          redirectErrorStream = redirectErrorStream,
           handler = if (logger != null) logger::message else null,
         )
 

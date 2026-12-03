@@ -3,6 +3,7 @@ package org.jetbrains.bazel.debug.connector
 import com.intellij.execution.filters.TextConsoleBuilderFactory
 import com.intellij.execution.ui.ConsoleView
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
@@ -15,12 +16,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
-import org.jetbrains.bazel.config.BazelFeatureFlags
 import org.jetbrains.bazel.config.BazelPluginBundle
 import org.jetbrains.bazel.coroutines.BazelCoroutineService
 import org.jetbrains.bazel.debug.console.StarlarkDebugTaskListener
 import org.jetbrains.bazel.debug.platform.StarlarkBreakpointHandler
 import org.jetbrains.bazel.debug.platform.StarlarkDebugProcess
+import org.jetbrains.bazel.sync.environment.BazelApplicationContextService
 import org.jetbrains.bazel.ui.console.startSessionWithoutProcess
 import java.io.IOException
 import java.util.concurrent.CancellationException
@@ -35,7 +36,7 @@ class StarlarkDebugSessionManager(private val project: Project) : Disposable {
   internal val taskListener: StarlarkDebugTaskListener
 
   private val console: ConsoleView =
-    if (BazelFeatureFlags.usePty) {
+    if (service<BazelApplicationContextService>().enablePty) {
       TerminalExecutionConsoleBuilder(project).build().also { it.startSessionWithoutProcess() }
     }
     else {
@@ -50,7 +51,7 @@ class StarlarkDebugSessionManager(private val project: Project) : Disposable {
 
   init {
     Disposer.register(this, console)
-    taskListener = StarlarkDebugTaskListener(console, BazelFeatureFlags.usePty)
+    taskListener = StarlarkDebugTaskListener(console, service<BazelApplicationContextService>().enablePty)
   }
 
   private fun startDebuggingProcess(session: XDebugSession, connector: StarlarkSocketConnector): StarlarkDebugProcess =

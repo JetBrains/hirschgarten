@@ -1,6 +1,7 @@
 package org.jetbrains.bazel.server.sync
 
 import com.intellij.execution.process.OSProcessUtil.killProcess
+import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,7 @@ import org.jetbrains.bazel.server.bep.BepServer
 import org.jetbrains.bazel.server.bep.analysisPhaseTimeMsOrNull
 import org.jetbrains.bazel.server.bep.toActionCacheStats
 import org.jetbrains.bazel.server.diagnostics.DiagnosticsService
+import org.jetbrains.bazel.sync.environment.BazelApplicationContextService
 import org.jetbrains.bsp.protocol.AnalysisDebugParams
 import org.jetbrains.bsp.protocol.AnalysisDebugResult
 import org.jetbrains.bsp.protocol.BazelInvocationContext
@@ -175,7 +177,7 @@ class ExecuteService(
           environment.putAll(params.environmentVariables)
           programArguments.addAll(params.arguments)
           additionalBazelOptions.addAll(params.additionalBazelParams)
-          enablePty = BazelFeatureFlags.usePty
+          enablePty = service<BazelApplicationContextService>().enablePty
         }
       }
     val result = runWithBepServer(command, params.taskId, BazelInvocationContext.RUN, pidDeferred = params.pidDeferred)
@@ -192,9 +194,9 @@ class ExecuteService(
     val command =
       when {
         // buildBazelCommand chooses the curses flags by enablePty, so it must be set in the builder
-        params.useCoverage -> bazelRunner.buildBazelCommand(projectView) { coverage { enablePty = BazelFeatureFlags.usePty } }
+        params.useCoverage -> bazelRunner.buildBazelCommand(projectView) { coverage { enablePty = service<BazelApplicationContextService>().enablePty } }
           .also { command -> command.options.add(BazelFlag.combinedReportLcov()) }
-        else -> bazelRunner.buildBazelCommand(projectView) { test { enablePty = BazelFeatureFlags.usePty } }
+        else -> bazelRunner.buildBazelCommand(projectView) { test { enablePty = service<BazelApplicationContextService>().enablePty } }
       }
 
     val instrumentationFilter = params.coverageInstrumentationFilter?.takeIf { params.useCoverage }
@@ -239,7 +241,7 @@ class ExecuteService(
         build {
           additionalBazelOptions.addAll(additionalArguments)
           targets.addAll(allTargets)
-          enablePty = BazelFeatureFlags.usePty
+          enablePty = service<BazelApplicationContextService>().enablePty
         }
       }
 
@@ -257,7 +259,7 @@ class ExecuteService(
           options.addAll(extraFlags)
           targets.addAll(targetsSpec.values)
           excludedTargets.addAll(targetsSpec.excludedValues)
-          enablePty = BazelFeatureFlags.usePty
+          enablePty = service<BazelApplicationContextService>().enablePty
         }
       }
 
