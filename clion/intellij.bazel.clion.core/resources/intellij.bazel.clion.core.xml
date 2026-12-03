@@ -17,6 +17,7 @@
     <module name="intellij.cidr.runner"/>
     <module name="intellij.cidr.util.execution"/>
     <module name="intellij.clion.execution"/>
+    <module name="intellij.clion.projectStatus"/>
     <module name="intellij.clion.runFile"/>
     <module name="intellij.clion.toolchains"/>
     <module name="intellij.libraries.gson"/>
@@ -59,6 +60,7 @@
 
   <extensions defaultExtensionNs="org.jetbrains.bazel">
     <unresolvedImportChecker implementation="org.jetbrains.bazel.clion.ui.notifications.CcUnresolvedImportChecker"/>
+    <fileStatusDecorator implementation="org.jetbrains.bazel.clion.ui.status.CcFileStatusDecorator"/>
     <runHandlerProvider implementation="org.jetbrains.bazel.clion.run.CcRunHandler$Provider"/>
     <runHandlerProvider implementation="org.jetbrains.bazel.clion.run.CcTestHandler$Provider"/>
     <testLocationHintProvider implementation="org.jetbrains.bazel.clion.run.BazelCcTestLocationHintProvider"/>
@@ -67,6 +69,7 @@
   </extensions>
 
   <extensions defaultExtensionNs="cidr">
+    <project.popup.projectFixesProvider implementation="org.jetbrains.bazel.clion.ui.status.BazelProjectFixesProvider"/>
     <debugger.debugProfilesEnabler implementation="org.jetbrains.bazel.clion.run.DebugProfileEnabler"/>
     <projectModel.resolveConfigurationChooser
       id="Bazel.ccDebugSessionChooser"

@@ -72,6 +72,7 @@ jvm_library(
         "@community//platform/consoleView/impl",
         "@community//platform/execution-impl",
         "@community//platform/editor-ui-ex:editor-ex",
+        "//CIDR/clion-projectStatus",
     ],
 )
 
@@ -134,6 +135,7 @@ jvm_library(
         "@community//platform/consoleView/impl:impl_test_lib",
         "@community//platform/execution-impl:execution-impl_test_lib",
         "@community//platform/editor-ui-ex:editor-ex_test_lib",
+        "//CIDR/clion-projectStatus:clion-projectStatus_test_lib",
     ],
 )
 ### auto-generated section `build intellij.bazel.clion.core` end
