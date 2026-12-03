@@ -10,6 +10,8 @@ sealed class Flag {
 
   data class Unknown(override val name: String) : Flag()
 
+  data class Void(override val name: String) : Flag()
+
   data class Boolean(override val name: String) : Flag()
 
   data class TriState(override val name: String) : Flag()

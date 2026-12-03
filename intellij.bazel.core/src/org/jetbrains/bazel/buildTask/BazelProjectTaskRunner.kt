@@ -56,14 +56,15 @@ internal class BazelProjectTaskRunner : ProjectTaskRunner() {
       .mapNotNull { it.module.findModuleEntity() }
       .flatMap { moduleEntity -> targetsToBuildProviders.flatMap { it.getTargetsToBuild(project, moduleEntity) } }
   }
-
-  private fun BazelStatus.toTaskRunnerResult() =
-    when (this) {
-      BazelStatus.SUCCESS -> TaskRunnerResults.SUCCESS
-      BazelStatus.CANCEL -> TaskRunnerResults.ABORTED
-      else -> TaskRunnerResults.FAILURE
-    }
 }
+
+@ApiStatus.Internal
+fun BazelStatus.toTaskRunnerResult(): TaskRunnerResults =
+  when (this) {
+    BazelStatus.SUCCESS -> TaskRunnerResults.SUCCESS
+    BazelStatus.CANCEL -> TaskRunnerResults.ABORTED
+    else -> TaskRunnerResults.FAILURE
+  }
 
 /**
  * This extension is useful when there is a need to inject before and after actions with respect to the project task runner
