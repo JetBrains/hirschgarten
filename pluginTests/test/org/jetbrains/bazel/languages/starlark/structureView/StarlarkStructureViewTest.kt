@@ -225,6 +225,16 @@ class StarlarkStructureViewTest {
     }
   }
 
+  @Test
+  fun `BUILD file shows no rule target for a call whose value is assigned`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      codeInsightFixture.configureByText("BUILD", "unused = java_binary(name = \"app\")\n")
+      withModel(codeInsightFixture.file) { model ->
+        assertEquals(listOf("unused"), names(model))
+      }
+    }
+  }
+
   private fun names(model: StructureViewModel): List<String?> = model.root.children.map { it.presentation.presentableText }
 
   private fun replaceInDocument(start: Int, end: Int, text: String) {

@@ -144,6 +144,20 @@ class StarlarkUnusedDeclarationTest {
     myFixture.doHighlighting(HighlightSeverity.WEAK_WARNING).map { it.description }
 
   @Test
+  fun testUnusedVariadicParametersAreNotReported() {
+    myFixture.configureByText(
+      "test.bzl",
+      """
+      def f(<weak_warning descr="Parameter \"a\" is never used">a</weak_warning>, *args, **kwargs):
+          pass
+
+      f(1)
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(false, false, true)
+  }
+
+  @Test
   fun testQualifiedAssignmentIsNotUnusedVariable() {
     myFixture.configureByText(
       "test.bzl",

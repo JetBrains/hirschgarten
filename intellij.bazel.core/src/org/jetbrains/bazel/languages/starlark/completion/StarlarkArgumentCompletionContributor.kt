@@ -11,8 +11,7 @@ import com.intellij.codeInsight.completion.PrioritizedLookupElement
 import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.codeInsight.lookup.LookupElementBuilder
 import com.intellij.patterns.PlatformPatterns.psiElement
-import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.psi.util.findParentOfType
+import com.intellij.psi.util.parentOfType
 import com.intellij.util.PlatformIcons
 import com.intellij.util.ProcessingContext
 import org.jetbrains.bazel.languages.bazelrc.completion.letIf
@@ -21,16 +20,16 @@ import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunctionParameter
 import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunctions
 import org.jetbrains.bazel.languages.starlark.bazel.hasNameOrAlias
 import org.jetbrains.bazel.languages.starlark.completion.lookups.StarlarkNamedLookupElement
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkArgumentExpression
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkArgumentList
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkPositionalArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.keywordArgumentNames
 
 internal class StarlarkArgumentCompletionContributor : CompletionContributor() {
   init {
     extend(
       CompletionType.BASIC,
-      psiElement().withParents(StarlarkReferenceExpression::class.java, StarlarkArgumentExpression::class.java),
+      psiElement().withParents(StarlarkReferenceExpression::class.java, StarlarkPositionalArgumentExpression::class.java),
       StarlarkArgumentCompletionProvider,
     )
   }
@@ -43,14 +42,14 @@ private object StarlarkArgumentCompletionProvider : CompletionProvider<Completio
     context: ProcessingContext,
     result: CompletionResultSet,
   ) {
-    val starlarkCallExpression = parameters.position.findParentOfType<StarlarkCallExpression>() ?: return
+    val starlarkCallExpression = parameters.position.parentOfType<StarlarkCallExpression>() ?: return
     val globalFunction = BazelGlobalFunctions.by(starlarkCallExpression)
 
     if (globalFunction != null) {
-      val argumentList = (starlarkCallExpression.lastChild as StarlarkArgumentList).getArgumentNames()
-      addCompletionForGlobalFunction(result, globalFunction, argumentList)
+      val argumentNames = starlarkCallExpression.keywordArgumentNames
+      addCompletionForGlobalFunction(result, globalFunction, argumentNames)
     } else {
-      val argument = PsiTreeUtil.getParentOfType(parameters.position, StarlarkArgumentExpression::class.java) ?: return
+      val argument = parameters.position.parentOfType<StarlarkPositionalArgumentExpression>() ?: return
       val reference = argument.reference ?: return
       reference.variants
         .filterIsInstance<StarlarkNamedLookupElement>()

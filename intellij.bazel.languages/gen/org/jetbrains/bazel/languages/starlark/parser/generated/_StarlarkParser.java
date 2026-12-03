@@ -21,7 +21,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
 
   public void parseLight(IElementType t, PsiBuilder b) {
     boolean r;
-    b = adapt_builder_(t, b, this, null);
+    b = adapt_builder_(t, b, this, EXTENDS_SETS_);
     Marker m = enter_section_(b, 0, _COLLAPSE_, null);
     r = parse_root_(t, b);
     exit_section_(b, 0, m, t, r, true, TRUE_CONDITION);
@@ -34,6 +34,22 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   static boolean parse_root_(IElementType t, PsiBuilder b, int l) {
     return starlark_file(b, l + 1);
   }
+
+  public static final TokenSet[] EXTENDS_SETS_ = new TokenSet[] {
+    create_token_set_(FILENAME_LOAD_VALUE, NAMED_LOAD_VALUE, STRING_LOAD_VALUE),
+    create_token_set_(KEYWORD_ARGUMENT_EXPRESSION, POSITIONAL_ARGUMENT_EXPRESSION, STAR_ARGUMENT_EXPRESSION),
+    create_token_set_(KEYWORD_VARIADIC_PARAMETER, MANDATORY_PARAMETER, OPTIONAL_PARAMETER, VARIADIC_PARAMETER),
+    create_token_set_(ASSIGNMENT_STATEMENT, AUG_ASSIGNMENT_STATEMENT, BREAK_STATEMENT, CONTINUE_STATEMENT,
+      EXPRESSION_STATEMENT, FOR_STATEMENT, FUNCTION_DECLARATION, IF_STATEMENT,
+      LOAD_STATEMENT, PASS_STATEMENT, RETURN_STATEMENT, TYPE_ALIAS_STATEMENT,
+      TYPE_DECLARATION_STATEMENT),
+    create_token_set_(BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, DICT_COMP_EXPRESSION,
+      DICT_LITERAL_EXPRESSION, ELLIPSIS_EXPRESSION, FALSE_LITERAL_EXPRESSION, FLOAT_LITERAL_EXPRESSION,
+      GENERATOR_EXPRESSION, INTEGER_LITERAL_EXPRESSION, LAMBDA_EXPRESSION, LIST_COMP_EXPRESSION,
+      LIST_LITERAL_EXPRESSION, NONE_LITERAL_EXPRESSION, PARENTHESIZED_EXPRESSION, PREFIX_EXPRESSION,
+      REFERENCE_EXPRESSION, SLICE_EXPRESSION, STAR_EXPRESSION, STRING_LITERAL_EXPRESSION,
+      SUBSCRIPTION_EXPRESSION, TRUE_LITERAL_EXPRESSION, TUPLE_EXPRESSION),
+  };
 
   /* ********************************************************** */
   // multiplicative_level additive_tail*
@@ -232,36 +248,14 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // star_argument_expression | named_argument_expression | argument_expression
-  static boolean argument(PsiBuilder b, int l) {
-    if (!recursion_guard_(b, l, "argument")) return false;
-    boolean r;
-    Marker m = enter_section_(b, l, _NONE_, null, "<argument>");
-    r = star_argument_expression(b, l + 1);
-    if (!r) r = named_argument_expression(b, l + 1);
-    if (!r) r = argument_expression(b, l + 1);
-    exit_section_(b, l, m, r, false, null);
-    return r;
-  }
-
-  /* ********************************************************** */
-  // single_expression
-  public static boolean argument_expression(PsiBuilder b, int l) {
-    if (!recursion_guard_(b, l, "argument_expression")) return false;
-    boolean r;
-    Marker m = enter_section_(b, l, _NONE_, ARGUMENT_EXPRESSION, "<argument expression>");
-    r = single_expression(b, l + 1);
-    exit_section_(b, l, m, r, false, null);
-    return r;
-  }
-
-  /* ********************************************************** */
-  // argument
+  // star_argument_expression | keyword_argument_expression | positional_argument_expression
   static boolean argument_item(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "argument_item")) return false;
     boolean r;
     Marker m = enter_section_(b, l, _NONE_, null, "<argument>");
-    r = argument(b, l + 1);
+    r = star_argument_expression(b, l + 1);
+    if (!r) r = keyword_argument_expression(b, l + 1);
+    if (!r) r = positional_argument_expression(b, l + 1);
     exit_section_(b, l, m, r, false, _StarlarkParser::argument_recover);
     return r;
   }
@@ -355,7 +349,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // '=' expression
+  // '=' expression_or_tuple
   public static boolean assignment_suffix(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "assignment_suffix")) return false;
     if (!nextTokenIsFast(b, EQ)) return false;
@@ -363,20 +357,20 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     Marker m = enter_section_(b, l, _UPPER_, ASSIGNMENT_STATEMENT, null);
     r = consumeTokenFast(b, EQ);
     p = r; // pin = 1
-    r = r && expression(b, l + 1);
+    r = r && expression_or_tuple(b, l + 1);
     exit_section_(b, l, m, r, p, null);
     return r || p;
   }
 
   /* ********************************************************** */
-  // aug_operator expression
+  // aug_operator expression_or_tuple
   public static boolean aug_assignment_suffix(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "aug_assignment_suffix")) return false;
     boolean r, p;
     Marker m = enter_section_(b, l, _UPPER_, AUG_ASSIGNMENT_STATEMENT, "<aug assignment suffix>");
     r = aug_operator(b, l + 1);
     p = r; // pin = 1
-    r = r && expression(b, l + 1);
+    r = r && expression_or_tuple(b, l + 1);
     exit_section_(b, l, m, r, p, null);
     return r || p;
   }
@@ -1108,19 +1102,19 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
 
   /* ********************************************************** */
   // single_expression tuple_expression?
-  static boolean expression(PsiBuilder b, int l) {
-    if (!recursion_guard_(b, l, "expression")) return false;
+  static boolean expression_or_tuple(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "expression_or_tuple")) return false;
     boolean r;
     Marker m = enter_section_(b, l, _NONE_, null, "<expression>");
     r = single_expression(b, l + 1);
-    r = r && expression_1(b, l + 1);
+    r = r && expression_or_tuple_1(b, l + 1);
     exit_section_(b, l, m, r, false, null);
     return r;
   }
 
   // tuple_expression?
-  private static boolean expression_1(PsiBuilder b, int l) {
-    if (!recursion_guard_(b, l, "expression_1")) return false;
+  private static boolean expression_or_tuple_1(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "expression_or_tuple_1")) return false;
     tuple_expression(b, l + 1);
     return true;
   }
@@ -1153,12 +1147,12 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // expression (annotated_suffix | assignment_suffix | aug_assignment_suffix)? statement_end
+  // expression_or_tuple (annotated_suffix | assignment_suffix | aug_assignment_suffix)? statement_end
   public static boolean expression_statement(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "expression_statement")) return false;
     boolean r, p;
     Marker m = enter_section_(b, l, _NONE_, EXPRESSION_STATEMENT, "<expression statement>");
-    r = expression(b, l + 1);
+    r = expression_or_tuple(b, l + 1);
     p = r; // pin = 1
     r = r && report_error_(b, expression_statement_1(b, l + 1));
     r = p && statement_end(b, l + 1) && r;
@@ -1243,7 +1237,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // 'for' loop_targets 'in' expression colon_suite
+  // 'for' loop_targets 'in' expression_or_tuple colon_suite
   public static boolean for_statement(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "for_statement")) return false;
     if (!nextTokenIs(b, FOR_KEYWORD)) return false;
@@ -1253,7 +1247,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     p = r; // pin = 1
     r = r && report_error_(b, loop_targets(b, l + 1));
     r = p && report_error_(b, consumeToken(b, IN_KEYWORD)) && r;
-    r = p && report_error_(b, expression(b, l + 1)) && r;
+    r = p && report_error_(b, expression_or_tuple(b, l + 1)) && r;
     r = p && colon_suite(b, l + 1) && r;
     exit_section_(b, l, m, r, p, null);
     return r || p;
@@ -1499,6 +1493,20 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
+  // keyword_prefix single_expression
+  public static boolean keyword_argument_expression(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "keyword_argument_expression")) return false;
+    if (!nextTokenIsFast(b, IDENTIFIER)) return false;
+    boolean r, p;
+    Marker m = enter_section_(b, l, _NONE_, KEYWORD_ARGUMENT_EXPRESSION, null);
+    r = keyword_prefix(b, l + 1);
+    p = r; // pin = 1
+    r = r && single_expression(b, l + 1);
+    exit_section_(b, l, m, r, p, null);
+    return r || p;
+  }
+
+  /* ********************************************************** */
   // '='
   static boolean keyword_equals(PsiBuilder b, int l) {
     return consumeTokenFast(b, EQ);
@@ -1564,8 +1572,8 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   //   | keyword_variadic_parameter
   //   | optional_parameter
   //   | mandatory_parameter
-  static boolean lambda_parameter(PsiBuilder b, int l) {
-    if (!recursion_guard_(b, l, "lambda_parameter")) return false;
+  static boolean lambda_parameter_item(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "lambda_parameter_item")) return false;
     boolean r;
     Marker m = enter_section_(b, l, _NONE_, null, "<parameter>");
     r = variadic_parameter(b, l + 1);
@@ -1573,17 +1581,6 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     if (!r) r = keyword_variadic_parameter(b, l + 1);
     if (!r) r = optional_parameter(b, l + 1);
     if (!r) r = mandatory_parameter(b, l + 1);
-    exit_section_(b, l, m, r, false, null);
-    return r;
-  }
-
-  /* ********************************************************** */
-  // lambda_parameter
-  static boolean lambda_parameter_item(PsiBuilder b, int l) {
-    if (!recursion_guard_(b, l, "lambda_parameter_item")) return false;
-    boolean r;
-    Marker m = enter_section_(b, l, _NONE_, null, "<parameter>");
-    r = lambda_parameter(b, l + 1);
     exit_section_(b, l, m, r, false, _StarlarkParser::parameter_recover);
     return r;
   }
@@ -2137,20 +2134,6 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // keyword_prefix single_expression
-  public static boolean named_argument_expression(PsiBuilder b, int l) {
-    if (!recursion_guard_(b, l, "named_argument_expression")) return false;
-    if (!nextTokenIsFast(b, IDENTIFIER)) return false;
-    boolean r, p;
-    Marker m = enter_section_(b, l, _NONE_, NAMED_ARGUMENT_EXPRESSION, null);
-    r = keyword_prefix(b, l + 1);
-    p = r; // pin = 1
-    r = r && single_expression(b, l + 1);
-    exit_section_(b, l, m, r, p, null);
-    return r || p;
-  }
-
-  /* ********************************************************** */
   // keyword_prefix load_string
   public static boolean named_load_value(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "named_load_value")) return false;
@@ -2289,8 +2272,8 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   //   | annotated_keyword_variadic_parameter
   //   | annotated_optional_parameter
   //   | annotated_mandatory_parameter
-  static boolean parameter(PsiBuilder b, int l) {
-    if (!recursion_guard_(b, l, "parameter")) return false;
+  static boolean parameter_item(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "parameter_item")) return false;
     boolean r;
     Marker m = enter_section_(b, l, _NONE_, null, "<parameter>");
     r = annotated_variadic_parameter(b, l + 1);
@@ -2298,17 +2281,6 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     if (!r) r = annotated_keyword_variadic_parameter(b, l + 1);
     if (!r) r = annotated_optional_parameter(b, l + 1);
     if (!r) r = annotated_mandatory_parameter(b, l + 1);
-    exit_section_(b, l, m, r, false, null);
-    return r;
-  }
-
-  /* ********************************************************** */
-  // parameter
-  static boolean parameter_item(PsiBuilder b, int l) {
-    if (!recursion_guard_(b, l, "parameter_item")) return false;
-    boolean r;
-    Marker m = enter_section_(b, l, _NONE_, null, "<parameter>");
-    r = parameter(b, l + 1);
     exit_section_(b, l, m, r, false, _StarlarkParser::parameter_recover);
     return r;
   }
@@ -2436,7 +2408,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // empty_tuple | expression generator_suffix?
+  // empty_tuple | expression_or_tuple generator_suffix?
   static boolean parenthesized_content(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "parenthesized_content")) return false;
     boolean r;
@@ -2447,12 +2419,12 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     return r;
   }
 
-  // expression generator_suffix?
+  // expression_or_tuple generator_suffix?
   private static boolean parenthesized_content_1(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "parenthesized_content_1")) return false;
     boolean r;
     Marker m = enter_section_(b);
-    r = expression(b, l + 1);
+    r = expression_or_tuple(b, l + 1);
     r = r && parenthesized_content_1_1(b, l + 1);
     exit_section_(b, m, null, r);
     return r;
@@ -2513,6 +2485,17 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     r = r && statement_end(b, l + 1);
     exit_section_(b, l, m, r, p, null);
     return r || p;
+  }
+
+  /* ********************************************************** */
+  // single_expression
+  public static boolean positional_argument_expression(PsiBuilder b, int l) {
+    if (!recursion_guard_(b, l, "positional_argument_expression")) return false;
+    boolean r;
+    Marker m = enter_section_(b, l, _NONE_, POSITIONAL_ARGUMENT_EXPRESSION, "<positional argument expression>");
+    r = single_expression(b, l + 1);
+    exit_section_(b, l, m, r, false, null);
+    return r;
   }
 
   /* ********************************************************** */
@@ -2633,7 +2616,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // 'return' expression? statement_end
+  // 'return' expression_or_tuple? statement_end
   public static boolean return_statement(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "return_statement")) return false;
     if (!nextTokenIs(b, RETURN_KEYWORD)) return false;
@@ -2647,10 +2630,10 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     return r || p;
   }
 
-  // expression?
+  // expression_or_tuple?
   private static boolean return_statement_1(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "return_statement_1")) return false;
-    expression(b, l + 1);
+    expression_or_tuple(b, l + 1);
     return true;
   }
 
@@ -2928,20 +2911,6 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // if_statement | for_statement | function_declaration | simple_line
-  static boolean statement(PsiBuilder b, int l) {
-    if (!recursion_guard_(b, l, "statement")) return false;
-    boolean r;
-    Marker m = enter_section_(b, l, _NONE_, null, "<statement>");
-    r = if_statement(b, l + 1);
-    if (!r) r = for_statement(b, l + 1);
-    if (!r) r = function_declaration(b, l + 1);
-    if (!r) r = simple_line(b, l + 1);
-    exit_section_(b, l, m, r, false, null);
-    return r;
-  }
-
-  /* ********************************************************** */
   // <<statementEnd>>
   static boolean statement_end(PsiBuilder b, int l) {
     return statementEnd(b, l + 1);
@@ -2960,13 +2929,16 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // STATEMENT_BREAK | statement | unexpected_block | <<unexpectedStatementToken>>
+  // STATEMENT_BREAK | if_statement | for_statement | function_declaration | simple_line | unexpected_block | <<unexpectedStatementToken>>
   static boolean statement_or_break(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "statement_or_break")) return false;
     boolean r;
     Marker m = enter_section_(b, l, _NONE_, null, "<statement>");
     r = consumeToken(b, STATEMENT_BREAK);
-    if (!r) r = statement(b, l + 1);
+    if (!r) r = if_statement(b, l + 1);
+    if (!r) r = for_statement(b, l + 1);
+    if (!r) r = function_declaration(b, l + 1);
+    if (!r) r = simple_line(b, l + 1);
     if (!r) r = unexpected_block(b, l + 1);
     if (!r) r = unexpectedStatementToken(b, l + 1);
     exit_section_(b, l, m, r, false, null);
@@ -3035,7 +3007,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   }
 
   /* ********************************************************** */
-  // expression slice_suffix? | slice_suffix
+  // expression_or_tuple slice_suffix? | slice_suffix
   static boolean subscription_content(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "subscription_content")) return false;
     boolean r;
@@ -3046,12 +3018,12 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
     return r;
   }
 
-  // expression slice_suffix?
+  // expression_or_tuple slice_suffix?
   private static boolean subscription_content_0(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "subscription_content_0")) return false;
     boolean r;
     Marker m = enter_section_(b);
-    r = expression(b, l + 1);
+    r = expression_or_tuple(b, l + 1);
     r = r && subscription_content_0_1(b, l + 1);
     exit_section_(b, m, null, r);
     return r;
@@ -3196,7 +3168,7 @@ public class _StarlarkParser implements PsiParser, LightPsiParser {
   public static boolean type_alias_statement(PsiBuilder b, int l) {
     if (!recursion_guard_(b, l, "type_alias_statement")) return false;
     boolean r, p;
-    Marker m = enter_section_(b, l, _NONE_, TYPE_ALIAS_STATEMENT, "<type alias statement>");
+    Marker m = enter_section_(b, l, _COLLAPSE_, TYPE_ALIAS_STATEMENT, "<type alias statement>");
     r = softTypeKeyword(b, l + 1);
     p = r; // pin = 1
     r = r && report_error_(b, consumeToken(b, IDENTIFIER));

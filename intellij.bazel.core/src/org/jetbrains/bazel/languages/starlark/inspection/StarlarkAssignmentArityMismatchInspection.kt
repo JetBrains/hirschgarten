@@ -2,22 +2,24 @@ package org.jetbrains.bazel.languages.starlark.inspection
 
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.ProblemsHolder
-import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.PsiFile
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
-import org.jetbrains.bazel.languages.starlark.StarlarkUtils.relevantChildrenAroundEach
-import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkAssignmentStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkComprehensionExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkDictCompExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCompExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkDictCompExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkListCompExpression
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAssignmentStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkForStatement
-import org.jetbrains.bazel.languages.starlark.utils.StarlarkAssignmentUtils.destructuringElements
-import org.jetbrains.bazel.languages.starlark.utils.StarlarkAssignmentUtils.destructuringTargets
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkForStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkListCompExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkSequenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.destructuringElements
+import org.jetbrains.bazel.languages.starlark.psi.ext.forClauses
+import org.jetbrains.bazel.languages.starlark.psi.ext.iterable
+import org.jetbrains.bazel.languages.starlark.psi.ext.target
+import org.jetbrains.bazel.languages.starlark.psi.ext.unwrapParentheses
 
 @ApiStatus.Internal
 class StarlarkAssignmentArityMismatchInspection : LocalInspectionTool() {
@@ -27,38 +29,40 @@ class StarlarkAssignmentArityMismatchInspection : LocalInspectionTool() {
 
   private class AssignmentArityMismatchVisitor(private val holder: ProblemsHolder) : StarlarkElementVisitor() {
     override fun visitAssignmentStatement(node: StarlarkAssignmentStatement) {
-      val left = node.leftHandSide() ?: return
-      val right = node.rightHandSide() ?: return
+      val left = node.leftHandSide
+      val right = node.rightHandSide ?: return
       checkAssignmentArity(left, right)
     }
 
     override fun visitForStatement(node: StarlarkForStatement) {
-      val left = node.leftHandSide() ?: return
-      val right = node.rightHandSide() ?: return
-      checkIterationTargetArity(left, right)
+      val target = node.target ?: return
+      val iterable = node.iterable ?: return
+      checkIterationTargetArity(target, iterable)
     }
 
     override fun visitListCompExpression(node: StarlarkListCompExpression) = checkComprehensionArity(node)
 
     override fun visitDictCompExpression(node: StarlarkDictCompExpression) = checkComprehensionArity(node)
 
-    private fun checkComprehensionArity(node: StarlarkCompExpression) {
-      for ((left, right) in relevantChildrenAroundEach(node, StarlarkTokenTypes.IN_KEYWORD)) {
-        checkIterationTargetArity(left, right)
+    private fun checkComprehensionArity(node: StarlarkComprehensionExpression) {
+      for (clause in node.forClauses) {
+        val target = clause.target ?: continue
+        val iterable = clause.iterable ?: continue
+        checkIterationTargetArity(target, iterable)
       }
     }
 
-    private fun checkIterationTargetArity(left: PsiElement, iterable: PsiElement) {
-      val iteratedValues = destructuringElements(iterable) ?: return
+    private fun checkIterationTargetArity(target: StarlarkExpression, iterable: StarlarkExpression) {
+      val iteratedValues = iterable.destructuringElements ?: return
 
       for (iteratedValue in iteratedValues) {
-        checkAssignmentArity(left, iteratedValue)
+        checkAssignmentArity(target, iteratedValue)
       }
     }
 
-    private fun checkAssignmentArity(left: PsiElement, right: PsiElement): Boolean {
-      val leftElements = destructuringTargets(left) ?: return true
-      val rightElements = destructuringElements(right) ?: return true
+    private fun checkAssignmentArity(left: StarlarkExpression, right: StarlarkExpression): Boolean {
+      val leftElements = (left.unwrapParentheses() as? StarlarkSequenceExpression)?.elements ?: return true
+      val rightElements = right.destructuringElements ?: return true
       val leftArity = leftElements.size
       val rightArity = rightElements.size
 

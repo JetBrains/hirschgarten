@@ -5,16 +5,17 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
-import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.descendantsOfType
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
 import com.intellij.util.containers.MultiMap
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElement
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkNamedElement
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.findRuleTarget
+import org.jetbrains.bazel.languages.starlark.psi.ext.isValueName
 import org.jetbrains.bazel.languages.starlark.types.isStarlarkTypeCheckingEnabled
-import org.jetbrains.bazel.languages.starlark.utils.isValueName
 
 internal class StarlarkRenamePsiElementProcessor : RenamePsiElementProcessor() {
 
@@ -46,7 +47,7 @@ internal class StarlarkRenamePsiElementProcessor : RenamePsiElementProcessor() {
 
   private fun findRuleTargetConflicts(callExpr: StarlarkCallExpression, newName: String, conflicts: MultiMap<PsiElement, String>) {
     val buildFile = callExpr.containingFile as? StarlarkFile ?: return
-    val existingTarget = buildFile.findTargetRule(newName) ?: return
+    val existingTarget = buildFile.findRuleTarget(newName) ?: return
     if (existingTarget != callExpr) {
       conflicts.putValue(existingTarget, StarlarkBundle.message("rename.target.conflict.already.exists", newName, buildFile.name))
     }
@@ -54,16 +55,16 @@ internal class StarlarkRenamePsiElementProcessor : RenamePsiElementProcessor() {
 
   private fun findNamedElementConflicts(element: StarlarkNamedElement, newName: String, conflicts: MultiMap<PsiElement, String>) {
     val file = element.containingFile ?: return
-    val useScope = element.useScope
-    val scopeElements = (useScope as? LocalSearchScope)?.scope ?: arrayOf(file)
+    val scopeElements = (element.useScope as? LocalSearchScope)?.scope ?: arrayOf(file)
     val scopeName = (scopeElements.singleOrNull() as? StarlarkNamedElement)?.name ?: file.name
     val typeAliasTakesName = element.project.isStarlarkTypeCheckingEnabled()
+    val elementIsValue = element.isValueName(includeTypeAliases = typeAliasTakesName)
     scopeElements
       .asSequence()
-      .flatMap { PsiTreeUtil.collectElementsOfType(it, StarlarkNamedElement::class.java) }
+      .flatMap { it.descendantsOfType<StarlarkNamedElement>() }
       .filter { it != element && it.nameIdentifier != null && it.name == newName }
       // A type-only name and a value are in separate namespaces, so they do not conflict.
-      .filter { it.isValueName(includeTypeAliases = typeAliasTakesName) == element.isValueName(includeTypeAliases = typeAliasTakesName) }
+      .filter { it.isValueName(includeTypeAliases = typeAliasTakesName) == elementIsValue }
       .filter { candidate ->
         // Only flag a conflict if the candidate is declared in the same or enclosing scope,
         // not in a nested subscope (comprehension, lambda) that doesn't actually conflict.

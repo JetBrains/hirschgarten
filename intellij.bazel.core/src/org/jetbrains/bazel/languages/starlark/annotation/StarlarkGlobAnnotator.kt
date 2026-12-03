@@ -11,8 +11,9 @@ import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.globbing.StarlarkGlob
 import org.jetbrains.bazel.languages.starlark.globbing.StarlarkGlobCall
 import org.jetbrains.bazel.languages.starlark.globbing.asGlobCallOrNull
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContents
 import org.jetbrains.bazel.languages.starlark.quickFixes.StarlarkGlobAllowEmptyQuickFix
 
 internal class StarlarkGlobAnnotator : Annotator, DumbAware {
@@ -41,7 +42,7 @@ internal class StarlarkGlobAnnotator : Annotator, DumbAware {
    */
   private fun isPatternValid(glob: StarlarkGlobCall, element: StarlarkStringLiteralExpression): Boolean {
     if (glob.isEmptyAllowed()) return true
-    val pattern = element.getStringContents()
+    val pattern = element.stringContents
     val containingDirectory = glob.call.containingFile.parent?.virtualFile ?: return true
     return try {
       StarlarkGlob

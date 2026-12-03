@@ -12,8 +12,11 @@ import com.intellij.util.PlatformIcons
 import com.intellij.util.ProcessingContext
 import org.jetbrains.bazel.languages.starlark.StarlarkLanguage
 import org.jetbrains.bazel.languages.starlark.bazel.bzlmod.BazelModuleRegistryService
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.nameArgumentValue
+import org.jetbrains.bazel.languages.starlark.psi.ext.calledFunctionName
+import org.jetbrains.bazel.languages.starlark.psi.ext.keywordArgumentByValue
 
 internal class BazelDepCompletionContributor : CompletionContributor() {
   init {
@@ -36,13 +39,13 @@ internal class BazelDepCompletionProvider : CompletionProvider<CompletionParamet
   ) {
     val stringLiteral = parameters.position.parentOfType<StarlarkStringLiteralExpression>() ?: return
     val callExpression = stringLiteral.parentOfType<StarlarkCallExpression>() ?: return
-    if (getFunctionName(callExpression) != "bazel_dep") return
+    if (callExpression.calledFunctionName != "bazel_dep") return
 
     val project = parameters.editor.project ?: return
     val registryService = BazelModuleRegistryService.getInstance(project)
     result.restartCompletionWhenNothingMatches()
 
-    val argumentName = getArgumentName(stringLiteral, callExpression) ?: return
+    val argumentName = stringLiteral.keywordArgumentByValue?.name ?: return
 
     runBlockingCancellable {
       when (argumentName) {
@@ -53,7 +56,7 @@ internal class BazelDepCompletionProvider : CompletionProvider<CompletionParamet
           }
         }
         "version" -> {
-          val moduleName = getModuleName(callExpression) ?: return@runBlockingCancellable
+          val moduleName = callExpression.nameArgumentValue ?: return@runBlockingCancellable
           val versions = registryService.getModuleVersions(moduleName)
           result.addAllElements(
             versions.mapIndexed { index, v ->
@@ -63,23 +66,5 @@ internal class BazelDepCompletionProvider : CompletionProvider<CompletionParamet
         }
       }
     }
-  }
-
-  private fun getFunctionName(callExpression: StarlarkCallExpression): String? = callExpression.getCalledFunctionName()
-
-  private fun getArgumentName(stringLiteral: StarlarkStringLiteralExpression, callExpression: StarlarkCallExpression): String? {
-    val arguments = callExpression.getArgumentList()?.getArguments() ?: return null
-    for (arg in arguments) {
-      if (arg.name != null && arg.getValue() == stringLiteral) {
-        return arg.name
-      }
-    }
-    return null
-  }
-
-  private fun getModuleName(callExpression: StarlarkCallExpression): String? {
-    val nameArg = callExpression.getArgumentList()?.getKeywordArgument("name") ?: return null
-    val stringLiteral = nameArg.getValue() as? StarlarkStringLiteralExpression ?: return null
-    return stringLiteral.text.removeSurrounding("\"")
   }
 }

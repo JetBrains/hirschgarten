@@ -14,17 +14,17 @@ import com.intellij.codeInsight.lookup.LookupElementBuilder
 import com.intellij.patterns.PatternCondition
 import com.intellij.patterns.PlatformPatterns.psiComment
 import com.intellij.patterns.PlatformPatterns.psiElement
-import com.intellij.psi.PsiElement
 import com.intellij.util.PlatformIcons
 import com.intellij.util.ProcessingContext
 import org.jetbrains.bazel.languages.starlark.StarlarkLanguage
 import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunction
 import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunctions
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.isBinding
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkExpressionStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkExpressionStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.callByCallee
+import org.jetbrains.bazel.languages.starlark.psi.ext.isBinding
+import org.jetbrains.bazel.languages.starlark.psi.ext.referenceByIdentifier
 
 internal class BazelGlobalFunctionCompletionContributor : CompletionContributor() {
   init {
@@ -43,7 +43,7 @@ internal class BazelGlobalFunctionCompletionContributor : CompletionContributor(
 // A new name in a target position is no call of a global function.
 private val bindingCondition =
   object : PatternCondition<StarlarkReferenceExpression>("isBinding") {
-    override fun accepts(reference: StarlarkReferenceExpression, context: ProcessingContext): Boolean = reference.isBinding()
+    override fun accepts(reference: StarlarkReferenceExpression, context: ProcessingContext): Boolean = reference.isBinding
   }
 
 private class BazelFunctionCompletionProvider : CompletionProvider<CompletionParameters>() {
@@ -53,25 +53,16 @@ private class BazelFunctionCompletionProvider : CompletionProvider<CompletionPar
     context: ProcessingContext,
     result: CompletionResultSet,
   ) {
-    if (parameters.isInStatementPosition()) {
-      getFunctions(parameters.position).forEach { result.addElement(functionLookupElement(it)) }
-      return
-    }
-    getFunctions(parameters.position)
-      .filter { it.returnType != null }
+    val inStatementPosition = parameters.isInStatementPosition()
+    BazelGlobalFunctions.all(parameters.position).values
+      .filter { inStatementPosition || it.returnType != null }
       .forEach { result.addElement(functionLookupElement(it)) }
   }
 
-  private fun CompletionParameters.isInStatementPosition(): Boolean =
-    when (val grandParent = position.parent?.parent) {
-      is StarlarkExpressionStatement -> true
-      is StarlarkCallExpression -> grandParent.parent is StarlarkExpressionStatement
-      else -> false
-    }
-
-  private fun getFunctions(at: PsiElement) = BazelGlobalFunctions
-    .all(at)
-    .values
+  private fun CompletionParameters.isInStatementPosition(): Boolean {
+    val reference = position.referenceByIdentifier ?: return false
+    return reference.parent is StarlarkExpressionStatement || reference.callByCallee?.parent is StarlarkExpressionStatement
+  }
 
   private fun functionLookupElement(function: BazelGlobalFunction): LookupElement =
     LookupElementBuilder

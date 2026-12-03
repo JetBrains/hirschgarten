@@ -19,7 +19,7 @@ import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import com.intellij.psi.PsiNameIdentifierOwner
-import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.parentOfType
 import org.jetbrains.bazel.commons.BzlmodRepoMapping
 import org.jetbrains.bazel.config.isBazelProject
 import org.jetbrains.bazel.config.rootDir
@@ -27,6 +27,9 @@ import org.jetbrains.bazel.java.ui.gutters.BazelJavaRunConfigurationProducer
 import org.jetbrains.bazel.kotlin.ui.gutters.BazelKotlinRunConfigurationProducer
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.ruleTargets
+import org.jetbrains.bazel.languages.starlark.psi.ext.keywordArgument
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContents
 import org.jetbrains.bazel.languages.starlark.repomapping.calculateLabel
 import org.jetbrains.bazel.project.DefaultProjectViewService
 import org.jetbrains.bazel.run.config.BazelRunConfiguration
@@ -77,7 +80,7 @@ internal class MonorepoBazelContainingTargetsLocationsProvider : MultipleRunLoca
       else -> return null
     }
     if (!producer.isMainMethod(element)) return null
-    val identifier = PsiTreeUtil.getParentOfType(element, PsiNameIdentifierOwner::class.java, true) ?: return null
+    val identifier = element.parentOfType<PsiNameIdentifierOwner>() ?: return null
     val (clazz, method) = producer.toPsiClassOrMethod(identifier)
     val containingClazz = clazz ?: method?.containingClass ?: return null
     return containingClazz.qualifiedName
@@ -108,8 +111,7 @@ internal class MonorepoBazelAllTestsInDirectoryRunConfigurationProducer : BazelA
     val showAllTestsGutter = virtualFile.findChild("BUILD.bazel") != null
     if (!showAllTestsGutter) return false
 
-    if (!super.setupConfigurationFromContext(configuration, context, sourceElement)) return false
-    return true
+    return super.setupConfigurationFromContext(configuration, context, sourceElement)
   }
 
   override fun isProjectApplicable(project: Project): Boolean =
@@ -211,10 +213,11 @@ internal object MonorepoRunLineMarkerContributorUtil {
     val project = module.project
     val buildFile = module.moduleFile?.parent?.findChild("BUILD.bazel") ?: return null
     val psiFile = PsiManager.getInstance(project).findFile(buildFile) as? StarlarkFile ?: return null
-    val binaryTargetName = psiFile.getTargetRules()
-                             .firstOrNull {
-                               it.getArgumentList()?.getKeywordArgument("main_class")?.getArgumentStringValue() == fqn
-                             }?.name ?: return null
+    val binaryTargetName = psiFile
+      .ruleTargets
+      .firstOrNull { it.keywordArgument("main_class")?.stringContents == fqn }
+      ?.name
+      ?: return null
     return calculateLabel(project, buildFile, binaryTargetName)
   }
 }

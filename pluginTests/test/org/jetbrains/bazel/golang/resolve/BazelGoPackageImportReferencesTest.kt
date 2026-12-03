@@ -19,12 +19,12 @@ import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
 import io.kotest.matchers.shouldBe
 import org.jetbrains.bazel.label.Label
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.junit.jupiter.api.Test
-import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
+import org.mockito.Mockito.mock
 
 /** Tests for [BazelGoPackage.getImportReferences]. */
 @BazelTestApplication
@@ -52,7 +52,7 @@ class BazelGoPackageImportReferencesTest {
     val fooDirectory = mockPsiDirectory("foo", workspaceDirectory)
     val fooBarDirectory = mockPsiDirectory("bar", fooDirectory)
     val fooBarBuild = mockBuildFile(fooBarDirectory)
-    val fooBarBazRule = mockRule("baz", fooBarBuild)
+    val fooBarBazRule = mockRule(fooBarBuild)
     val importReferences = BazelGoPackage.getImportReferences(label, fooBarBazRule, "foo/bar/baz")
     importReferences shouldBe
       arrayOf<PsiElement>(
@@ -87,7 +87,7 @@ class BazelGoPackageImportReferencesTest {
     val fooBarDirectory = mockPsiDirectory("bar", fooDirectory)
     val fooBarBazDirectory = mockPsiDirectory("baz", fooBarDirectory)
     val fooBarBazBuild = mockBuildFile(fooBarBazDirectory)
-    val fooBarBazGoDefaultLibraryRule = mockRule("go_default_library", fooBarBazBuild)
+    val fooBarBazGoDefaultLibraryRule = mockRule(fooBarBazBuild)
     val importReferences = BazelGoPackage.getImportReferences(label, fooBarBazGoDefaultLibraryRule, "foo/bar/baz")
     importReferences shouldBe
       arrayOf(
@@ -105,7 +105,7 @@ class BazelGoPackageImportReferencesTest {
     val fooDirectory = mockPsiDirectory("foo", externalGithubUserDirectory)
     val fooBarDirectory = mockPsiDirectory("bar", fooDirectory)
     val fooBarBuild = mockBuildFile(fooBarDirectory)
-    val fooBarBazRule = mockRule("baz", fooBarBuild)
+    val fooBarBazRule = mockRule(fooBarBuild)
     val importReferences = BazelGoPackage.getImportReferences(label, fooBarBazRule, "github.com/user/foo/bar/baz")
     importReferences shouldBe
       arrayOf<PsiElement>(
@@ -125,7 +125,7 @@ class BazelGoPackageImportReferencesTest {
     val fooDirectory = mockPsiDirectory("foo", externalHomeProjectDirectory)
     val fooBarDirectory = mockPsiDirectory("bar", fooDirectory)
     val fooBarBuild = mockBuildFile(fooBarDirectory)
-    val fooBarBazRule = mockRule("baz", fooBarBuild)
+    val fooBarBazRule = mockRule(fooBarBuild)
     val importReferences = BazelGoPackage.getImportReferences(label, fooBarBazRule, "github.com/user/foo/bar/baz")
     importReferences shouldBe
       arrayOf<PsiElement?>(
@@ -143,7 +143,7 @@ class BazelGoPackageImportReferencesTest {
     val fooDirectory = mockPsiDirectory("foo", null)
     val fooBarDirectory = mockPsiDirectory("bar", fooDirectory)
     val fooBarBuild = mockBuildFile(fooBarDirectory)
-    val fooBarBazRule = mockRule("baz", fooBarBuild)
+    val fooBarBazRule = mockRule(fooBarBuild)
     val importReferences = BazelGoPackage.getImportReferences(label, fooBarBazRule, "github.com/user/foo/bar/baz")
     importReferences shouldBe
       arrayOf<PsiElement?>(
@@ -163,7 +163,7 @@ class BazelGoPackageImportReferencesTest {
     val fooDirectory = mockPsiDirectory("foo", externalHomeProjectDirectory)
     val fooBarDirectory = mockPsiDirectory("bar", fooDirectory)
     val fooBarBuild = mockBuildFile(fooBarDirectory)
-    val fooBarBazRule = mockRule("baz", fooBarBuild)
+    val fooBarBazRule = mockRule(fooBarBuild)
     val importReferences = BazelGoPackage.getImportReferences(label, fooBarBazRule, "one/two/three")
     importReferences shouldBe
       arrayOf<PsiElement?>(
@@ -181,7 +181,7 @@ class BazelGoPackageImportReferencesTest {
     val fooBarDirectory = mockPsiDirectory("bar", fooDirectory)
     val fooBarBazDirectory = mockPsiDirectory("baz", fooBarDirectory)
     val fooBarBazBuild = mockBuildFile(fooBarBazDirectory)
-    val fooBarBazRule = mockRule("baz", fooBarBazBuild)
+    val fooBarBazRule = mockRule(fooBarBazBuild)
     val importReferences = BazelGoPackage.getImportReferences(label, fooBarBazRule, "foo/bar/baz")
     importReferences shouldBe
       arrayOf<PsiElement>(
@@ -202,15 +202,13 @@ class BazelGoPackageImportReferencesTest {
   private fun mockBuildFile(parent: PsiDirectory): StarlarkFile {
     val buildFile = mock(StarlarkFile::class.java)
     `when`(buildFile.name).thenReturn("BUILD")
-    `when`(buildFile.isBuildFile()).thenReturn(true)
     `when`(buildFile.parent).thenReturn(parent)
     `when`(buildFile.containingFile).thenReturn(buildFile)
     return buildFile
   }
 
-  private fun mockRule(name: String, buildFile: StarlarkFile): StarlarkCallExpression {
+  private fun mockRule(buildFile: StarlarkFile): StarlarkCallExpression {
     val rule = mock(StarlarkCallExpression::class.java)
-    `when`(rule.getCalledFunctionName()).thenReturn(name)
     `when`(rule.parent).thenReturn(buildFile)
     `when`(rule.containingFile).thenReturn(buildFile)
     return rule

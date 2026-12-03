@@ -1,7 +1,7 @@
 package org.jetbrains.bazel.languages.starlark.psi
 
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.nameArgumentValue
 import org.jetbrains.kotlin.psi.psiUtil.findDescendantOfType
 
 fun CodeInsightTestFixture.requireCallWithNameAttribute(name: String): StarlarkCallExpression {
@@ -10,5 +10,5 @@ fun CodeInsightTestFixture.requireCallWithNameAttribute(name: String): StarlarkC
 
 fun CodeInsightTestFixture.findCallWithNameAttribute(targetName: String): StarlarkCallExpression? {
   val starlarkFile = file as? StarlarkFile ?: return null
-  return starlarkFile.findDescendantOfType<StarlarkCallExpression> { it.getNameAttributeValue() == targetName }
+  return starlarkFile.findDescendantOfType<StarlarkCallExpression> { it.nameArgumentValue == targetName }
 }

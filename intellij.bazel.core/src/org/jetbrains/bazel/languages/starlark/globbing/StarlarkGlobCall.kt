@@ -9,19 +9,22 @@ import com.intellij.psi.util.PsiModificationTracker
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.bazelversion.psi.toSemVer
 import org.jetbrains.bazel.languages.bazelversion.service.BazelVersionCheckerService
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkFalseLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkListLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkTrueLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkArgumentExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkNamedArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkPositionalArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkFalseLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkListLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkKeywordArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTrueLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.allStringContents
+import org.jetbrains.bazel.languages.starlark.psi.ext.arguments
+import org.jetbrains.bazel.languages.starlark.psi.ext.calledFunctionName
+import org.jetbrains.bazel.languages.starlark.psi.ext.keywordArgument
 import org.jetbrains.bazel.languages.starlark.references.findBuildFile
 
 @ApiStatus.Internal
 fun StarlarkCallExpression.asGlobCallOrNull(): StarlarkGlobCall? = when {
-    getCalledFunctionName() == "glob" -> StarlarkGlobCall(this)
+    calledFunctionName == "glob" -> StarlarkGlobCall(this)
     else -> null
 }
 
@@ -30,12 +33,12 @@ fun StarlarkCallExpression.asGlobCallOrNull(): StarlarkGlobCall? = when {
 value class StarlarkGlobCall internal constructor(val call: StarlarkCallExpression) {
 
   val calledExpression: StarlarkReferenceExpression
-    get() = call.getCalledExpression() as StarlarkReferenceExpression
+    get() = call.callee as StarlarkReferenceExpression
 
-  val allowEmptyArgument: StarlarkNamedArgumentExpression?
-    get() = keywordArgument(ALLOW_EMPTY)
+  val allowEmptyArgument: StarlarkKeywordArgumentExpression?
+    get() = call.keywordArgument(ALLOW_EMPTY)
 
-  fun isEmptyAllowed(): Boolean = when (allowEmptyArgument?.getValue()) {
+  fun isEmptyAllowed(): Boolean = when (allowEmptyArgument?.expression) {
     is StarlarkTrueLiteralExpression -> true
     is StarlarkFalseLiteralExpression -> false
     else -> call.project.service<BazelVersionCheckerService>().currentBazelVersion?.toSemVer()?.major?.let { it < 8 } ?: false
@@ -52,9 +55,7 @@ value class StarlarkGlobCall internal constructor(val call: StarlarkCallExpressi
       if (expr !is StarlarkListLiteralExpression) {
         return emptyList()
       }
-      return expr.getElements().filterIsInstance<StarlarkStringLiteralExpression>().map {
-        it.getStringContents()
-      }
+      return expr.allStringContents
     }
 
     fun directoryFilter(base: String): (VirtualFile) -> Boolean = { dir ->
@@ -71,19 +72,17 @@ value class StarlarkGlobCall internal constructor(val call: StarlarkCallExpressi
   }
 
   private fun includes(): PsiElement? {
-    val include = keywordArgument(INCLUDE) ?: call.getArgumentList()?.getArguments()?.firstOrNull() as? StarlarkArgumentExpression
-    return include?.getValue()
+    val include = call.keywordArgument(INCLUDE) ?: call.arguments.firstOrNull() as? StarlarkPositionalArgumentExpression
+    return include?.expression
   }
 
-  private fun excludes(): PsiElement? = keywordArgument(EXCLUDE)?.getValue()
+  private fun excludes(): PsiElement? = call.keywordArgument(EXCLUDE)?.expression
 
   private fun areDirectoriesExcluded(): Boolean {
     // '0' and '1' are the only accepted values
-    val value = keywordArgument(EXCLUDE_DIRECTORIES)?.getValue() ?: return true
+    val value = call.keywordArgument(EXCLUDE_DIRECTORIES)?.expression ?: return true
     return value.text != "0"
   }
-
-  private fun keywordArgument(name: String): StarlarkNamedArgumentExpression? = call.getArgumentList()?.getKeywordArgument(name)
 
   private companion object {
     const val INCLUDE = "include"

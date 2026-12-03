@@ -5,23 +5,19 @@ import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.PsiFile
-import com.intellij.psi.util.childrenOfType
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
-import org.jetbrains.bazel.languages.starlark.StarlarkUtils.nearestRelevantBeforeOperator
-import org.jetbrains.bazel.languages.starlark.psi.StarlarkBaseElement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkAssignmentStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkAugAssignmentStatement
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkListLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkParenthesizedExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStarExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkSubscriptionExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkTupleExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.unwrapParentheses
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAssignmentStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAugAssignmentStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkForStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkForStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkParenthesizedExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkSequenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStarExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkSubscriptionExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.unwrapParentheses
 
 @ApiStatus.Internal
 class StarlarkInvalidAssignmentTargetInspection : LocalInspectionTool() {
@@ -31,13 +27,13 @@ class StarlarkInvalidAssignmentTargetInspection : LocalInspectionTool() {
 
   private class InvalidAssignmentTargetVisitor(private val holder: ProblemsHolder) : StarlarkElementVisitor() {
     override fun visitAssignmentStatement(node: StarlarkAssignmentStatement) {
-      node.leftHandSide()?.let(::searchForInvalidTargetAndReport)
+      searchForInvalidTargetAndReport(node.leftHandSide)
     }
 
     override fun visitAugAssignmentStatement(node: StarlarkAugAssignmentStatement) {
-      val lhs = node.leftHandSide() ?: return
+      val lhs = node.leftHandSide
       val target = lhs.unwrapParentheses()
-      if (target is StarlarkTupleExpression || target is StarlarkListLiteralExpression) {
+      if (target is StarlarkSequenceExpression) {
         holder.registerProblem(lhs, StarlarkBundle.message("inspection.description.assignment.target.augmented.sequence"))
         return
       }
@@ -45,7 +41,7 @@ class StarlarkInvalidAssignmentTargetInspection : LocalInspectionTool() {
     }
 
     override fun visitForStatement(node: StarlarkForStatement) {
-      node.leftHandSide()?.let(::searchForInvalidTargetAndReport)
+      node.targets.forEach(::searchForInvalidTargetAndReport)
     }
 
     private fun searchForInvalidTargetAndReport(target: PsiElement) {
@@ -65,15 +61,7 @@ class StarlarkInvalidAssignmentTargetInspection : LocalInspectionTool() {
           if (inner != target) firstInvalidTarget(inner) else target
         }
 
-        is StarlarkTupleExpression,
-        is StarlarkListLiteralExpression -> {
-          var elem = nearestRelevantBeforeOperator(target.firstChild)
-          while (elem != null) {
-            firstInvalidElement(elem)?.let { return it }
-            elem = nearestRelevantBeforeOperator(elem.nextSibling)
-          }
-          return null
-        }
+        is StarlarkSequenceExpression -> target.elements.firstNotNullOfOrNull(::firstInvalidElement)
 
         else -> target
       }
@@ -83,7 +71,7 @@ class StarlarkInvalidAssignmentTargetInspection : LocalInspectionTool() {
      * StarlarkUnsupportedPythonSyntaxInspection reports the '*'.
      */
     private fun firstInvalidElement(element: PsiElement): PsiElement? =
-      if (element is StarlarkStarExpression) element.childrenOfType<StarlarkBaseElement>().firstOrNull()?.let(::firstInvalidTarget)
+      if (element is StarlarkStarExpression) element.expression?.let(::firstInvalidTarget)
       else firstInvalidTarget(element)
   }
 }

@@ -10,12 +10,12 @@ import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiWhiteSpace
-import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.parentOfTypes
+import com.intellij.psi.util.parents
 import com.intellij.xdebugger.evaluation.XDebuggerEditorsProviderBase
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
-import org.jetbrains.bazel.languages.starlark.psi.StarlarkElement
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkStatementList
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStatementList
 
 internal class StarlarkDebuggerEditorsProvider : XDebuggerEditorsProviderBase() {
   override fun getFileType(): FileType = StarlarkFileType
@@ -54,16 +54,9 @@ internal class StarlarkDebuggerEditorsProvider : XDebuggerEditorsProviderBase() 
     return null
   }
 
-  private fun PsiElement.getStatement(): PsiElement? = this.getTopLevelStatement()?.let { this.getAncestorRightBelow(it) }
-
-  private fun PsiElement.getTopLevelStatement(): StarlarkElement? =
-    if (this is StarlarkFile || this is StarlarkStatementList) {
-      this as StarlarkElement
-    } else {
-      PsiTreeUtil.getParentOfType(this, false, StarlarkFile::class.java, StarlarkStatementList::class.java)
-    }
-
-  /** Returns element's ancestor, whose direct parent is given superParent (or `null` if nonexistent) */
-  private fun PsiElement.getAncestorRightBelow(superParent: PsiElement): PsiElement? =
-    PsiTreeUtil.findFirstParent(this, true) { it.parent == superParent }
+  /** The ancestor of this element that is a direct child of the nearest file or statement list. */
+  private fun PsiElement.getStatement(): PsiElement? {
+    val container = parentOfTypes(StarlarkFile::class, StarlarkStatementList::class, withSelf = true) ?: return null
+    return parents(withSelf = false).firstOrNull { it.parent == container }
+  }
 }

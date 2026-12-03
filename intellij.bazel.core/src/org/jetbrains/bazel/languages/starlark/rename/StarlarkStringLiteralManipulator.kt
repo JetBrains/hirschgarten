@@ -2,9 +2,12 @@ package org.jetbrains.bazel.languages.starlark.rename
 
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.AbstractElementManipulator
-import com.intellij.psi.impl.source.tree.LeafElement
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralEscaper
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.isRaw
+import org.jetbrains.bazel.languages.starlark.psi.ext.quote
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContentsOffset
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringToken
+import org.jetbrains.bazel.languages.starlark.psi.impl.StarlarkStringLiteralEscaper
 
 /**
  * Allows the platform to change the contents of a Starlark string literal, e.g. when renaming a referenced target or
@@ -18,13 +21,12 @@ internal class StarlarkStringLiteralManipulator : AbstractElementManipulator<Sta
     range: TextRange,
     newContent: String,
   ): StarlarkStringLiteralExpression {
-    val stringLeafNode = element.node.firstChildNode as? LeafElement ?: return element
     val contentRange = getRangeInElement(element)
     if (!contentRange.contains(range)) return element
     val oldText = element.text
-    val quote = element.getQuote()
+    val quote = element.quote
     val newText =
-      if (!element.isRaw()) {
+      if (!element.isRaw) {
         oldText.take(range.startOffset) + StarlarkStringLiteralEscaper.escape(newContent, quote) + oldText.substring(range.endOffset)
       }
       else {
@@ -40,9 +42,9 @@ internal class StarlarkStringLiteralManipulator : AbstractElementManipulator<Sta
           prefix + quote.wrap(StarlarkStringLiteralEscaper.escape(newRawContent, quote))
         }
       }
-    stringLeafNode.replaceWithText(newText)
+    element.stringToken.replaceWithText(newText)
     return element
   }
 
-  override fun getRangeInElement(element: StarlarkStringLiteralExpression): TextRange = element.getStringContentsOffset()
+  override fun getRangeInElement(element: StarlarkStringLiteralExpression): TextRange = element.stringContentsOffset
 }

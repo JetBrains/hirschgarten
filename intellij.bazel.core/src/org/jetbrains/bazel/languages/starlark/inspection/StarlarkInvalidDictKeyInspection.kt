@@ -2,28 +2,28 @@ package org.jetbrains.bazel.languages.starlark.inspection
 
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.ProblemsHolder
-import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.elementType
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
-import org.jetbrains.bazel.languages.starlark.elements.StarlarkTokenSets
+import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkDictLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkDictLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkFalseLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkFloatLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkIntegerLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkKeyValueExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkListLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkNoneLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkPrefixExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkTrueLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkTupleExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.unwrapParentheses
-import org.jetbrains.bazel.languages.starlark.utils.StarlarkStringDecoder
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkFalseLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkFloatLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkIntegerLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkKeyValueExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkListLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkNoneLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkPrefixExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTrueLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTupleExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.decodedValue
+import org.jetbrains.bazel.languages.starlark.psi.ext.unwrapParentheses
 import java.math.BigDecimal
 import java.math.BigInteger
 
@@ -35,7 +35,7 @@ class StarlarkInvalidDictKeyInspection : LocalInspectionTool() {
 
   private class InvalidDictKeyVisitor(private val holder: ProblemsHolder) : StarlarkElementVisitor() {
     override fun visitKeyValueExpression(node: StarlarkKeyValueExpression) {
-      val key = node.children.firstOrNull { isExpression(it) } ?: return
+      val key = node.key
       if (isUnhashableLiteral(key)) {
         holder.registerProblem(
           key,
@@ -46,8 +46,8 @@ class StarlarkInvalidDictKeyInspection : LocalInspectionTool() {
 
     override fun visitDictLiteralExpression(node: StarlarkDictLiteralExpression) {
       val seenKeys = mutableListOf<StaticDictKey>()
-      for (keyValue in node.children.filterIsInstance<StarlarkKeyValueExpression>()) {
-        val key = keyValue.children.firstOrNull { isExpression(it) } ?: continue
+      for (keyValue in node.keyValueExpressionList) {
+        val key = keyValue.key
         val staticKey = staticDictKey(key) ?: continue
         if (seenKeys.any { it.isSameKey(staticKey) }) {
           holder.registerProblem(
@@ -60,23 +60,17 @@ class StarlarkInvalidDictKeyInspection : LocalInspectionTool() {
       }
     }
 
-    private fun isUnhashableLiteral(element: PsiElement): Boolean =
+    private fun isUnhashableLiteral(element: StarlarkExpression): Boolean =
       when (val expression = element.unwrapParentheses()) {
         is StarlarkListLiteralExpression,
         is StarlarkDictLiteralExpression -> true
-        is StarlarkTupleExpression -> tupleElements(expression).any(::isUnhashableLiteral)
+        is StarlarkTupleExpression -> expression.elements.any(::isUnhashableLiteral)
         else -> false
       }
 
-    private fun tupleElements(tuple: StarlarkTupleExpression): Sequence<PsiElement> =
-      tuple.children.asSequence().filter { isExpression(it) }
-
-    private fun isExpression(element: PsiElement): Boolean =
-      StarlarkTokenSets.EXPRESSIONS.contains(element.elementType)
-
-    private fun staticDictKey(element: PsiElement): StaticDictKey? =
+    private fun staticDictKey(element: StarlarkExpression): StaticDictKey? =
       when (val expression = element.unwrapParentheses()) {
-        is StarlarkStringLiteralExpression -> StarlarkStringDecoder.decodeLiteral(expression.text)?.let(StaticDictKey::StringKey)
+        is StarlarkStringLiteralExpression -> expression.decodedValue?.let(StaticDictKey::StringKey)
         is StarlarkIntegerLiteralExpression -> parseIntegerNumberLiteral(expression.text)?.let(StaticDictKey::NumberKey)
         is StarlarkFloatLiteralExpression -> parseFloatNumberLiteral(expression.text)?.let(StaticDictKey::NumberKey)
         is StarlarkTrueLiteralExpression -> StaticDictKey.BooleanKey(true)
@@ -104,17 +98,21 @@ class StarlarkInvalidDictKeyInspection : LocalInspectionTool() {
       }.getOrNull()
 
     private fun staticPrefixedNumberKey(expression: StarlarkPrefixExpression): StaticDictKey? {
-      val operator = expression.firstChild?.text?.takeIf { it == "+" || it == "-" } ?: return null
-      val operand = expression.children.firstOrNull { isExpression(it) && it != expression.firstChild } ?: return null
+      val negate = when (expression.operator.elementType) {
+        StarlarkTokenTypes.PLUS -> false
+        StarlarkTokenTypes.MINUS -> true
+        else -> return null
+      }
+      val operand = expression.expression ?: return null
       val key = staticDictKey(operand) as? StaticDictKey.NumberKey ?: return null
 
-      val value = if (operator == "-") key.value.negate() else key.value
+      val value = if (negate) key.value.negate() else key.value
       return StaticDictKey.NumberKey(value)
     }
 
     private fun staticTupleKey(tuple: StarlarkTupleExpression): StaticDictKey? {
       val keys = mutableListOf<StaticDictKey>()
-      for (element in tupleElements(tuple)) {
+      for (element in tuple.elements) {
         keys.add(staticDictKey(element) ?: return null)
       }
       return StaticDictKey.Tuple(keys)

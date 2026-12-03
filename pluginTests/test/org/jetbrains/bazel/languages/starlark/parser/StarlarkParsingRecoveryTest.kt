@@ -23,7 +23,7 @@ class StarlarkParsingRecoveryTest {
   fun testArgumentsWithoutCommaAtLineEnd() = parsing.doTest(true)
 
   @Test
-  fun testArgumentsWithoutCommaBeforeNamedArgument() = parsing.doTest(true)
+  fun testArgumentsWithoutCommaBeforeKeywordArgument() = parsing.doTest(true)
 
   @Test
   fun testArrowOutsideFunctionHeader() = parsing.doTest(true)
@@ -137,10 +137,10 @@ class StarlarkParsingRecoveryTest {
   fun testLoadWithoutSymbols() = parsing.doTest(true)
 
   @Test
-  fun testNamedArgumentAtEndOfFile() = parsing.doTest(true)
+  fun testKeywordArgumentAtEndOfFile() = parsing.doTest(true)
 
   @Test
-  fun testNamedArgumentWithoutValue() = parsing.doTest(true)
+  fun testKeywordArgumentWithoutValue() = parsing.doTest(true)
 
   @Test
   fun testNotAfterComparison() = parsing.doTest(true)

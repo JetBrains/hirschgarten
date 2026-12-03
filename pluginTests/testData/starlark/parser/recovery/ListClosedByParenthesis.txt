@@ -5,7 +5,7 @@ FILE
         PsiElement(identifier)('f')
       StarlarkArgumentList(ARGUMENT_LIST)
         PsiElement(()('(')
-        StarlarkArgumentExpression(ARGUMENT_EXPRESSION)
+        StarlarkPositionalArgumentExpression(POSITIONAL_ARGUMENT_EXPRESSION)
           StarlarkListLiteralExpression(LIST_LITERAL_EXPRESSION)
             PsiElement([)('[')
             StarlarkReferenceExpression(REFERENCE_EXPRESSION)

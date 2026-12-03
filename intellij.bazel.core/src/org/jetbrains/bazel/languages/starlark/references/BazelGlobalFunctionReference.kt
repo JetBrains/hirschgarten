@@ -6,18 +6,14 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunction
 import org.jetbrains.bazel.languages.starlark.documentation.BazelGlobalFunctionDocumentationSymbol
-import org.jetbrains.bazel.languages.starlark.psi.StarlarkBaseElement.Companion.relativeTo
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
 
 internal class BazelGlobalFunctionReference(private val element: StarlarkCallExpression, private val rule: BazelGlobalFunction) :
   PsiSymbolReference {
 
-  override fun getElement(): PsiElement =
-    element
+  override fun getElement(): PsiElement = element
 
-  override fun getRangeInElement(): TextRange =
-    element.getCalledExpression()?.textRange?.relativeTo(element) ?: TextRange.EMPTY_RANGE
+  override fun getRangeInElement(): TextRange = element.callee.textRangeInParent
 
-  override fun resolveReference(): Collection<Symbol?> =
-    listOf(BazelGlobalFunctionDocumentationSymbol(rule, element.project))
+  override fun resolveReference(): Collection<Symbol?> = listOf(BazelGlobalFunctionDocumentationSymbol(rule, element.project))
 }

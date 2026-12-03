@@ -5,18 +5,20 @@ import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
-import com.intellij.psi.util.elementType
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.config.isBazelProject
 import org.jetbrains.bazel.label.ResolvedLabel
-import org.jetbrains.bazel.languages.starlark.bazel.BazelFileType
-import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
-import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
-import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkExpressionStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkListLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.allStringContents
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.ruleTargetName
+import org.jetbrains.bazel.languages.starlark.psi.ext.callByCallee
+import org.jetbrains.bazel.languages.starlark.psi.ext.calledFunctionName
+import org.jetbrains.bazel.languages.starlark.psi.ext.keywordArgument
+import org.jetbrains.bazel.languages.starlark.psi.ext.referenceByIdentifier
+import org.jetbrains.bazel.languages.starlark.psi.ext.isTopLevel
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContents
 import org.jetbrains.bazel.languages.starlark.repomapping.calculateLabel
-import org.jetbrains.bazel.languages.starlark.repomapping.toCanonicalLabelOrThis
 import org.jetbrains.bazel.runnerAction.BuildTargetAction
 import org.jetbrains.bazel.sync.workspace.targetKind.TargetKindService
 import org.jetbrains.bazel.target.getTargetInfo
@@ -32,35 +34,16 @@ open class StarlarkRunLineMarkerContributor : RunLineMarkerContributor() {
 
   override fun getInfo(element: PsiElement): Info? {
     if (!isProjectApplicable(element.project)) return null
-    val grandParent = element.parent?.parent ?: return null
-    return if (element.shouldAddMarker(grandParent)) {
-      grandParent.calculateMarkerInfo()
-    }
-    else {
-      null
-    }
+    val call = element.referenceByIdentifier?.callByCallee?.takeIf { it.isTopLevel } ?: return null
+    return call.calculateMarkerInfo()
   }
 
-  private fun PsiElement.shouldAddMarker(grandParent: PsiElement): Boolean =
-    this.elementType == StarlarkTokenTypes.IDENTIFIER &&
-    grandParent is StarlarkCallExpression &&
-    isTopLevelCall(
-      grandParent,
-    )
-
-  private fun isTopLevelCall(element: PsiElement): Boolean =
-    element.parent is StarlarkExpressionStatement && element.parent?.parent is StarlarkFile
-
-  private fun PsiElement.calculateMarkerInfo(): Info? {
+  private fun StarlarkCallExpression.calculateMarkerInfo(): Info? {
     val virtualFile = containingFile.virtualFile ?: return null
-    if (BazelFileType.ofFileName(virtualFile.name) != BazelFileType.BUILD) return null
-    val visitor = StarlarkCallExpressionVisitor()
-    this.accept(visitor)
-    val ruleName = visitor.ruleName ?: return null
-    val targetName = visitor.targetName ?: return null
-    val tags = visitor.tags
+    val ruleName = calledFunctionName ?: return null
+    val targetName = ruleTargetName ?: return null
     val targetLabel = calculateLabel(project, virtualFile, targetName) ?: return null
-    return calculateLineMarkerInfo(project, targetLabel, ruleName, tags).takeIf { it.actions.isNotEmpty() }
+    return calculateLineMarkerInfo(project, targetLabel, ruleName, tags()).takeIf { it.actions.isNotEmpty() }
   }
 
   private fun calculateLineMarkerInfo(
@@ -98,14 +81,5 @@ open class StarlarkRunLineMarkerContributor : RunLineMarkerContributor() {
   }
 }
 
-private class StarlarkCallExpressionVisitor : StarlarkElementVisitor() {
-  var ruleName: String? = null
-  var targetName: String? = null
-  var tags: List<String>? = null
-
-  override fun visitCallExpression(node: StarlarkCallExpression) {
-    ruleName = node.getCalledFunctionName()
-    targetName = node.getNameAttributeValue()
-    tags = node.getTags()
-  }
-}
+private fun StarlarkCallExpression.tags(): List<String>? =
+  (keywordArgument("tags")?.expression as? StarlarkListLiteralExpression)?.allStringContents

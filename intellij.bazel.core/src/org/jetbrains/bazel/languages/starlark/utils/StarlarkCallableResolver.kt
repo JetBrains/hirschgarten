@@ -1,16 +1,15 @@
 package org.jetbrains.bazel.languages.starlark.utils
 
 import com.intellij.psi.PsiElement
-import com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.globbing.asGlobCallOrNull
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkLambdaExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkCallable
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAssignmentStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkNamedLoadValue
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallable
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkLambdaExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkNamedLoadValue
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.assignedValue
+import org.jetbrains.bazel.languages.starlark.psi.ext.unwrapParentheses
 
 
 @ApiStatus.Internal
@@ -18,22 +17,14 @@ object StarlarkCallableResolver {
   fun resolve(call: StarlarkCallExpression): StarlarkCallable? {
     // The callee of a glob call resolves to the matched files, not to a callable.
     if (call.asGlobCallOrNull() != null) return null
-    val expression = call.getCalledExpression() ?: return null
+    val callee = call.callee.unwrapParentheses()
+    if (callee is StarlarkLambdaExpression) return callee
 
-    findLambdaExpression(expression)?.let { return it }
-
-    val refExpr = findReferenceExpression(expression) ?: return null
+    val refExpr = callee as? StarlarkReferenceExpression ?: return null
     val resolved = refExpr.reference?.resolve() ?: return null
 
     return getCallableFromResolvedReference(resolved)
   }
-
-  private fun findLambdaExpression(expression: PsiElement): StarlarkLambdaExpression? =
-    PsiTreeUtil.getChildOfType(expression, StarlarkLambdaExpression::class.java)
-
-  private fun findReferenceExpression(expression: PsiElement): StarlarkReferenceExpression? =
-    expression as? StarlarkReferenceExpression
-    ?: PsiTreeUtil.getChildOfType(expression, StarlarkReferenceExpression::class.java)
 
   private fun getCallableFromResolvedReference(resolved: PsiElement): StarlarkCallable? =
     when (resolved) {
@@ -44,12 +35,11 @@ object StarlarkCallableResolver {
     }
 
   private fun resolveLambdaAlias(target: StarlarkReferenceExpression): StarlarkCallable? {
-    val assignment = PsiTreeUtil.getParentOfType(target, StarlarkAssignmentStatement::class.java, false) ?: return null
-    return findLambdaExpression(assignment)
+    return target.assignedValue as? StarlarkLambdaExpression
   }
 
   private fun resolveLoadedCallable(loadValue: StarlarkNamedLoadValue): StarlarkCallable? {
-    val loaded = PsiTreeUtil.getChildOfType(loadValue, StarlarkStringLiteralExpression::class.java) ?: return null
+    val loaded = loadValue.stringLiteralExpression ?: return null
     return loaded.reference?.resolve() as? StarlarkCallable
   }
 }

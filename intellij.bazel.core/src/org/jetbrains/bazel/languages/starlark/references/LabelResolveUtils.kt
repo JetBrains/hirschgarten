@@ -15,6 +15,7 @@ import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.label.Main
 import org.jetbrains.bazel.label.ResolvedLabel
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.findRuleTarget
 import org.jetbrains.bazel.languages.starlark.repomapping.canonicalRepoNameToPath
 import org.jetbrains.bazel.languages.starlark.repomapping.findContainingBazelRepo
 import org.jetbrains.bazel.languages.starlark.repomapping.singleTarget
@@ -39,7 +40,7 @@ fun resolveLabel(
     is BuildFilePsi -> {
       val buildFile = buildOrSource.file
       if (!acceptOnlyFileTarget) {
-        resolveBuildFileTarget(buildFile, label)?.let { return it }
+        label.singleTarget()?.let { buildFile.findRuleTarget(it.targetName) }?.let { return it }
       }
       resolveFileTarget(project, buildFile, label)?.let { return it }
       // Fall back to the BUILD file, as opposed to a specific target inside it.
@@ -101,11 +102,6 @@ private fun resolveBuildFileOrSourceFile(
     else -> resolveRelativePackageOrSourceFile(project, label, containingFile)
   }
 
-private fun resolveBuildFileTarget(buildFile: StarlarkFile, label: Label): PsiElement? {
-  val target = label.singleTarget() ?: return null
-  return buildFile.findTargetRule(target.targetName)
-}
-
 @ApiStatus.Internal
 fun findBuildFile(
   project: Project,
@@ -155,15 +151,12 @@ fun findReferredPackage(
   containingFile: VirtualFile? = null,
 ): VirtualFile? {
   val canonicalLabel = label.toCanonicalLabel(project) ?: return null
-  val repoRoot: VirtualFile? =
+  val repoRoot =
     if (canonicalLabel.repo is Main && containingFile != null) {
       findContainingBazelRepo(containingFile)
     } else {
       project.canonicalRepoNameToPath[canonicalLabel.repoName]?.findVirtualFile()
-    }
-  if (repoRoot == null)
-    return null
-
+    } ?: return null
   return repoRoot.findFileByRelativePath(label.packagePath.pathSegments.joinToString(VfsUtilCore.VFS_SEPARATOR))
 }
 

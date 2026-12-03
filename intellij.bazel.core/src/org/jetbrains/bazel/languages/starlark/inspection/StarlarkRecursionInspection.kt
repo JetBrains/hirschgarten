@@ -5,14 +5,15 @@ import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.PsiFile
-import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.descendants
+import com.intellij.psi.util.parentOfType
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallable
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkCallable
 import org.jetbrains.bazel.languages.starlark.utils.GraphUtils
 import org.jetbrains.bazel.languages.starlark.utils.StarlarkCallableResolver
 
@@ -30,7 +31,7 @@ class StarlarkRecursionInspection : LocalInspectionTool() {
       val callGraph = StarlarkCallGraph.build(file)
 
       callGraph.recursiveCalls().forEach { call ->
-        val element = call.firstChild ?: call
+        val element = call.callee
         if (reported.add(element)) {
           holder.registerProblem(
             element,
@@ -74,15 +75,14 @@ class StarlarkRecursionInspection : LocalInspectionTool() {
       private fun collectCallsByCallable(file: StarlarkFile): Map<StarlarkCallable, List<StarlarkCallExpression>> {
         val callsByCallable = linkedMapOf<StarlarkCallable, MutableList<StarlarkCallExpression>>()
 
-        PsiTreeUtil.processElements(file) { element ->
+        for (element in file.descendants()) {
           when (element) {
             is StarlarkCallable -> callsByCallable[element] = mutableListOf()
             is StarlarkCallExpression -> {
-              val owner = PsiTreeUtil.getParentOfType(element, StarlarkCallable::class.java, true)
+              val owner = element.parentOfType<StarlarkCallable>()
               if (owner != null) callsByCallable.getOrPut(owner) { mutableListOf() }.add(element)
             }
           }
-          true
         }
 
         return callsByCallable

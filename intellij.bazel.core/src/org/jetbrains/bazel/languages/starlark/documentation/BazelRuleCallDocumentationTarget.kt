@@ -8,9 +8,9 @@ import com.intellij.platform.backend.documentation.DocumentationTarget
 import com.intellij.platform.backend.presentation.TargetPresentation
 import com.intellij.psi.createSmartPointer
 import org.jetbrains.bazel.assets.BazelPluginIcons
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElement
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
 
 internal class BazelRuleCallDocumentationTarget(val targetExpression: StarlarkCallExpression) : DocumentationTarget {
 

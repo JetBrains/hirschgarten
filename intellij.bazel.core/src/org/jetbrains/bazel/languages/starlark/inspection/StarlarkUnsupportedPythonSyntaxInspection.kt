@@ -3,22 +3,25 @@ package org.jetbrains.bazel.languages.starlark.inspection
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.openapi.util.TextRange
+import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiWhiteSpace
 import com.intellij.psi.util.elementType
+import com.intellij.psi.util.siblings
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
 import org.jetbrains.bazel.languages.starlark.elements.StarlarkTokenSets
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkBinaryExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkDoubleStarExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkBinaryExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkDoubleStarExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkGeneratorExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStarExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkGeneratorExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStarExpression
 
 @ApiStatus.Internal
 class StarlarkUnsupportedPythonSyntaxInspection : LocalInspectionTool() {
@@ -28,7 +31,7 @@ class StarlarkUnsupportedPythonSyntaxInspection : LocalInspectionTool() {
 
   private class UnsupportedSyntaxVisitor(private val holder: ProblemsHolder) : StarlarkElementVisitor() {
     override fun visitElement(element: PsiElement) {
-      if (element.firstChild == null && StarlarkTokenSets.RESERVED_KEYWORDS.contains(element.elementType))
+      if (StarlarkTokenSets.RESERVED_KEYWORDS.contains(element.elementType))
         holder.registerProblem(
           element,
           StarlarkBundle.message("inspection.description.unsupported.keyword", element.text),
@@ -57,7 +60,7 @@ class StarlarkUnsupportedPythonSyntaxInspection : LocalInspectionTool() {
     }
 
     override fun visitBinaryExpression(node: StarlarkBinaryExpression) {
-      val operator = node.getOperatorElement() ?: return
+      val operator = node.operator
       when {
         operator.elementType == StarlarkTokenTypes.EXP ->
           holder.registerProblem(
@@ -67,39 +70,29 @@ class StarlarkUnsupportedPythonSyntaxInspection : LocalInspectionTool() {
         StarlarkTokenSets.COMPARISON_OPERATIONS.contains(operator.elementType) && node.isPartOfChainedComparison() ->
           holder.registerProblem(
             node,
-            node.operatorProblemRange(operator),
+            node.operatorProblemRange(),
             StarlarkBundle.message("inspection.description.unsupported.chained.comparison"),
           )
       }
     }
 
     private fun StarlarkBinaryExpression.isPartOfChainedComparison(): Boolean =
-      getLeftOperand().isComparisonExpression() || getRightOperand().isComparisonExpression()
+      left.isComparisonExpression() || right.isComparisonExpression()
 
-    private fun PsiElement?.isComparisonExpression(): Boolean {
+    private fun StarlarkExpression?.isComparisonExpression(): Boolean {
       val binaryExpression = this as? StarlarkBinaryExpression ?: return false
-      return binaryExpression.getOperator()?.let(StarlarkTokenSets.COMPARISON_OPERATIONS::contains) == true
+      return StarlarkTokenSets.COMPARISON_OPERATIONS.contains(binaryExpression.operator.elementType)
     }
 
-    private fun StarlarkBinaryExpression.operatorProblemRange(operator: PsiElement): TextRange {
+    private fun StarlarkBinaryExpression.operatorProblemRange(): TextRange {
       val endElement = when (operator.elementType) {
-        StarlarkTokenTypes.NOT_KEYWORD -> operator.nextRelevantSibling()?.takeIf { it.elementType == StarlarkTokenTypes.IN_KEYWORD } ?: operator
+        StarlarkTokenTypes.NOT_KEYWORD -> operator.nextNonTrivialSibling()?.takeIf { it.elementType == StarlarkTokenTypes.IN_KEYWORD } ?: operator
         else -> operator
       }
       return TextRange(operator.textRange.startOffset - textRange.startOffset, endElement.textRange.endOffset - textRange.startOffset)
     }
 
-    private fun PsiElement.nextRelevantSibling(): PsiElement? {
-      var current = nextSibling
-      while (current != null) {
-        if (current.isRelevant()) return current
-        current = current.nextSibling
-      }
-      return null
-    }
-
-    private fun PsiElement.isRelevant(): Boolean =
-      this !is PsiErrorElement && this !is PsiWhiteSpace && elementType != null &&
-      !StarlarkTokenSets.WHITESPACE_AND_COMMENTS.contains(elementType)
+    private fun PsiElement.nextNonTrivialSibling(): PsiElement? =
+      siblings(withSelf = false).firstOrNull { it !is PsiWhiteSpace && it !is PsiComment && it !is PsiErrorElement }
   }
 }

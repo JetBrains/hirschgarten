@@ -8,8 +8,9 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkNamedLoadValue
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkStringLoadValue
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkFilenameLoadValue
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkLoadValue
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContents
 
 
 @ApiStatus.Internal
@@ -18,20 +19,11 @@ class StarlarkLoadPrivateSymbolInspection : LocalInspectionTool() {
 
   override fun buildVisitor(holder: ProblemsHolder, isOnTheFly: Boolean): PsiElementVisitor = LoadPrivateSymbolVisitor(holder)
 
-  class LoadPrivateSymbolVisitor(private val holder: ProblemsHolder) : StarlarkElementVisitor() {
-    override fun visitStringLoadValue(node: StarlarkStringLoadValue) {
-      val name = node.getLoadValueExpressionContent() ?: return
-      if (name.firstOrNull() == '_') {
-        holder.registerProblem(
-          node,
-          StarlarkBundle.message("inspection.description.load.private.symbol")
-        )
-      }
-    }
-
-    override fun visitNamedLoadValue(node: StarlarkNamedLoadValue) {
-      val name = node.getLoadValueExpressionContent() ?: return
-      if (name.firstOrNull() == '_') {
+  private class LoadPrivateSymbolVisitor(private val holder: ProblemsHolder) : StarlarkElementVisitor() {
+    override fun visitLoadValue(node: StarlarkLoadValue) {
+      if (node is StarlarkFilenameLoadValue) return
+      val name = node.stringContents ?: return
+      if (name.startsWith('_')) {
         holder.registerProblem(
           node,
           StarlarkBundle.message("inspection.description.load.private.symbol")

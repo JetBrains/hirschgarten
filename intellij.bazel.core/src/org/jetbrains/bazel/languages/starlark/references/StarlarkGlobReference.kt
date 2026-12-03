@@ -12,8 +12,8 @@ import com.intellij.psi.PsiPolyVariantReferenceBase
 import com.intellij.psi.ResolveResult
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.globbing.asGlobCallOrNull
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.callByCallee
 
 @ApiStatus.Internal
 class StarlarkGlobReference(element: StarlarkReferenceExpression) :
@@ -26,7 +26,7 @@ class StarlarkGlobReference(element: StarlarkReferenceExpression) :
     val project = element.getProject()
 
     try {
-      val files: List<VirtualFile> = (element.parent as? StarlarkCallExpression)?.asGlobCallOrNull()?.matcher()?.execute() ?: emptyList()
+      val files: List<VirtualFile> = element.callByCallee?.asGlobCallOrNull()?.matcher()?.execute() ?: emptyList()
 
       val results: MutableList<ResolveResult> = arrayListOf()
       for (file in files) {

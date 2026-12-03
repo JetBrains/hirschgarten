@@ -4,21 +4,20 @@ import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.PsiFile
-import com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallable
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkLambdaExpression
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkCallable
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDeclaration
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkKeywordOnlyBoundary
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkKeywordVariadicParameter
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkMandatoryParameter
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkOptionalParameter
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkParameter
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkParameterList
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkVariadicParameter
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkFunctionDeclaration
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkKeywordOnlyBoundary
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkKeywordVariadicParameter
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkLambdaExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkMandatoryParameter
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkOptionalParameter
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkParameter
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkVariadicParameter
+import org.jetbrains.bazel.languages.starlark.psi.ext.signatureItems
 
 @ApiStatus.Internal
 class StarlarkFunctionParameterValidationInspection : LocalInspectionTool() {
@@ -36,8 +35,7 @@ class StarlarkFunctionParameterValidationInspection : LocalInspectionTool() {
     override fun visitLambdaExpression(node: StarlarkLambdaExpression) = validateCallable(node)
 
     private fun validateCallable(callable: StarlarkCallable) {
-      val parameterList = PsiTreeUtil.getChildOfType(callable, StarlarkParameterList::class.java) ?: return
-      val signatureItems = parameterList.children.filter { it is StarlarkParameter || it is StarlarkKeywordOnlyBoundary }
+      val signatureItems = callable.parameterList?.signatureItems ?: return
       if (signatureItems.isEmpty()) return
 
       val seenNames = mutableSetOf<String>()

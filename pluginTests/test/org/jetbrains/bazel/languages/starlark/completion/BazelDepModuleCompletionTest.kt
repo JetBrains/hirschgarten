@@ -74,6 +74,23 @@ class BazelDepModuleCompletionTest {
   }
 
   @Test
+  fun `should suggest module versions when the module name has single quotes`() {
+    myFixture.configureByText(
+      "BUILD",
+      """
+      bazel_dep(
+        name = 'module_name',
+        version = "<caret>",
+      )
+      """.trimMargin(),
+    )
+
+    val lookups = myFixture.completeBasicLookupStrings()
+
+    lookups.shouldContainExactly(listOf("\"1.0.0\"", "\"0.1.0\""))
+  }
+
+  @Test
   fun `should not suggest any version in bazel_dep version attribute if module name is incorrect`() {
     myFixture.configureByText(
       "BUILD",

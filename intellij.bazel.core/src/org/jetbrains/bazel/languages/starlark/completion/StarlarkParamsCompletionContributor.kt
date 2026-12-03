@@ -8,7 +8,7 @@ import com.intellij.codeInsight.completion.CompletionType
 import com.intellij.codeInsight.lookup.LookupElementBuilder
 import com.intellij.patterns.PlatformPatterns.psiElement
 import com.intellij.util.ProcessingContext
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkParameterList
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkParameterList
 
 internal class StarlarkParamsCompletionContributor : CompletionContributor() {
   init {

@@ -6,12 +6,14 @@ import com.intellij.lang.folding.FoldingDescriptor
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
-import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.descendantsOfType
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkListLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkParenthesizedExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkListLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkParenthesizedExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.nameArgumentValue
+import org.jetbrains.bazel.languages.starlark.psi.ext.calledFunctionName
 
 /**
  * Folds Starlark expressions.
@@ -27,11 +29,9 @@ internal class StarlarkFoldingBuilder : CustomFoldingBuilder() {
     quick: Boolean,
   ) {
     val blockElements =
-      listOf(
-        PsiTreeUtil.findChildrenOfType(root, StarlarkParenthesizedExpression::class.java),
-        PsiTreeUtil.findChildrenOfType(root, StarlarkListLiteralExpression::class.java),
-        PsiTreeUtil.findChildrenOfType(root, StarlarkCallExpression::class.java),
-      ).flatten()
+      root.descendantsOfType<StarlarkParenthesizedExpression>() +
+      root.descendantsOfType<StarlarkListLiteralExpression>() +
+      root.descendantsOfType<StarlarkCallExpression>()
 
     for (block in blockElements) {
       val startOffset = block.textRange.startOffset
@@ -51,8 +51,8 @@ internal class StarlarkFoldingBuilder : CustomFoldingBuilder() {
     }
 
   private fun getCallExpressionPlaceholder(callExpression: StarlarkCallExpression): String {
-    val functionName = callExpression.getCalledFunctionName() ?: "unknown_rule"
-    val targetName = callExpression.getNameAttributeValue() ?: ""
+    val functionName = callExpression.calledFunctionName ?: "unknown_rule"
+    val targetName = callExpression.nameArgumentValue ?: ""
     return "$functionName($targetName)"
   }
 

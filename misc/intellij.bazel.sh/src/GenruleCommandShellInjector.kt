@@ -3,17 +3,24 @@ package org.jetbrains.bazel.sh
 import com.intellij.lang.injection.MultiHostInjector
 import com.intellij.lang.injection.MultiHostRegistrar
 import com.intellij.psi.PsiElement
+import com.intellij.psi.util.elementType
 import com.intellij.sh.ShLanguage
-import org.jetbrains.bazel.languages.starlark.elements.StarlarkTokenSets
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkBinaryExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkListLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkParenthesizedExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkNamedArgumentExpression
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkArgumentList
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkBinaryExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkListLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkParenthesizedExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkPositionalArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTupleExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.arguments
+import org.jetbrains.bazel.languages.starlark.psi.ext.calledFunctionName
+import org.jetbrains.bazel.languages.starlark.psi.ext.keywordArgumentByValue
+import org.jetbrains.bazel.languages.starlark.psi.ext.ownerCall
+import org.jetbrains.bazel.languages.starlark.psi.ext.qualifier
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContentsOffset
 
 /**
  * Injects the Shell Script language (provided by the bundled Shell Script plugin) into the `cmd` and `cmd_bash`
@@ -35,7 +42,7 @@ internal class GenruleCommandShellInjector : MultiHostInjector {
 
   override fun getLanguagesToInject(registrar: MultiHostRegistrar, context: PsiElement) {
     // Injection happens once per argument value, from its outermost expression. Nested parts are skipped.
-    if (!isStringExpressionPart(context) || isStringExpressionPart(context.parent)) return
+    if (context !is StarlarkExpression || !isStringExpressionPart(context) || isStringExpressionPart(context.parent)) return
     if (!isGenruleCommand(context)) return
     val parts = mutableListOf<Part>()
     collectParts(context, parts)
@@ -55,7 +62,7 @@ internal class GenruleCommandShellInjector : MultiHostInjector {
     val injection = registrar.startInjecting(ShLanguage.INSTANCE)
     places.forEachIndexed { index, place ->
       val suffix = if (index == places.lastIndex) pendingText.toString() else ""
-      injection.addPlace(place.prefix.ifEmpty { null }, suffix.ifEmpty { null }, place.host, place.host.getStringContentsOffset())
+      injection.addPlace(place.prefix.ifEmpty { null }, suffix.ifEmpty { null }, place.host, place.host.stringContentsOffset)
     }
     injection.doneInjecting()
   }
@@ -74,39 +81,36 @@ internal class GenruleCommandShellInjector : MultiHostInjector {
   private fun isStringExpressionPart(element: PsiElement?): Boolean =
     when (element) {
       is StarlarkStringLiteralExpression -> true
-      is StarlarkBinaryExpression -> element.getOperator() == StarlarkTokenTypes.PLUS
-      is StarlarkParenthesizedExpression -> element.getTuple() == null
+      is StarlarkBinaryExpression -> element.operator.elementType == StarlarkTokenTypes.PLUS
+      is StarlarkParenthesizedExpression -> element.expression !is StarlarkTupleExpression
       is StarlarkCallExpression -> joinSeparator(element) != null
       else -> false
     }
 
   /** Collects the parts of a string expression in source order. */
-  private fun collectParts(element: PsiElement, parts: MutableList<Part>) {
-    when {
-      element is StarlarkStringLiteralExpression -> parts += Part.Literal(element)
-      element is StarlarkBinaryExpression && element.getOperator() == StarlarkTokenTypes.PLUS ->
-        element.getOperands().forEach { collectParts(it, parts) }
-
-      element is StarlarkParenthesizedExpression && element.getTuple() == null -> {
-        val inner = element.node.findChildByType(StarlarkTokenSets.EXPRESSIONS)?.psi
-        if (inner != null) collectParts(inner, parts) else addPlaceholder(parts)
-      }
-
-      element is StarlarkCallExpression && joinSeparator(element) != null -> collectJoinParts(element, parts)
-      else -> addPlaceholder(parts)
+  private fun collectParts(element: StarlarkExpression, parts: MutableList<Part>) {
+    if (!isStringExpressionPart(element)) {
+      addPlaceholder(parts)
+      return
+    }
+    when (element) {
+      is StarlarkStringLiteralExpression -> parts += Part.Literal(element)
+      is StarlarkBinaryExpression -> element.expressionList.forEach { collectParts(it, parts) }
+      is StarlarkParenthesizedExpression -> element.expression?.let { collectParts(it, parts) } ?: addPlaceholder(parts)
+      is StarlarkCallExpression -> collectJoinParts(element, parts)
     }
   }
 
   /** `"sep".join([a, b, ...])` contributes the parts of its elements, separated by the value of the separator. */
   private fun collectJoinParts(call: StarlarkCallExpression, parts: MutableList<Part>) {
     val separator = joinSeparator(call)
-    val list = call.getArgumentList()?.getArguments()?.singleOrNull()?.firstChild as? StarlarkListLiteralExpression
+    val list = (call.arguments.singleOrNull() as? StarlarkPositionalArgumentExpression)?.expression as? StarlarkListLiteralExpression
     if (separator == null || list == null) {
       addPlaceholder(parts)
       return
     }
     val separatorText = decodedValue(separator)
-    list.getElements().forEachIndexed { index, element ->
+    list.elements.forEachIndexed { index, element ->
       if (index > 0) parts += Part.Text(separatorText)
       collectParts(element, parts)
     }
@@ -121,28 +125,23 @@ internal class GenruleCommandShellInjector : MultiHostInjector {
 
   /** If [call] has the form `"sep".join(...)`, returns the separator literal. */
   private fun joinSeparator(call: StarlarkCallExpression): StarlarkStringLiteralExpression? {
-    val callee = call.getCalledExpression() as? StarlarkReferenceExpression ?: return null
+    val callee = call.callee as? StarlarkReferenceExpression ?: return null
     if (callee.name != JOIN_METHOD) return null
-    return callee.getQualifierExpression() as? StarlarkStringLiteralExpression
+    return callee.qualifier as? StarlarkStringLiteralExpression
   }
 
   private fun decodedValue(literal: StarlarkStringLiteralExpression): String {
     val decoded = StringBuilder()
-    literal.createLiteralTextEscaper().decode(literal.getStringContentsOffset(), decoded)
+    literal.createLiteralTextEscaper().decode(literal.stringContentsOffset, decoded)
     return decoded.toString()
   }
 
-  private fun isGenruleCommand(value: PsiElement): Boolean {
-    val argument = value.parent as? StarlarkNamedArgumentExpression ?: return false
-    val argumentName = argument.name ?: return false
-    if (argumentName !in SHELL_COMMAND_ARGUMENTS) return false
-    val call = (argument.parent as? StarlarkArgumentList)?.parent as? StarlarkCallExpression ?: return false
-    val functionName = call.getCalledFunctionName() ?: return false
-    return functionName in GENRULE_FUNCTIONS
+  private fun isGenruleCommand(value: StarlarkExpression): Boolean {
+    val argument = value.keywordArgumentByValue ?: return false
+    return argument.name in SHELL_COMMAND_ARGUMENTS && argument.ownerCall?.calledFunctionName in GENRULE_FUNCTIONS
   }
 }
 
-/** Both the language ID and the file type name of the Shell Script plugin. */
 private const val MISSING_VALUE = "missing_value"
 private const val JOIN_METHOD = "join"
 private val SHELL_COMMAND_ARGUMENTS = setOf("cmd", "cmd_bash")

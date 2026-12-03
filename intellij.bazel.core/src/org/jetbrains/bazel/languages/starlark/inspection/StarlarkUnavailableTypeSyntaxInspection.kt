@@ -12,10 +12,10 @@ import org.jetbrains.bazel.commons.toVersionString
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkEllipsisExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeAliasStatement
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeAnnotation
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkEllipsisExpression
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkTypeParameterList
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkTypeAliasStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeParameterList
 import org.jetbrains.bazel.languages.starlark.types.StarlarkTypeSyntaxSupportStatus
 import org.jetbrains.bazel.languages.starlark.types.isStarlarkTypeSyntaxEnabled
 

@@ -4,10 +4,11 @@ import com.intellij.util.Processor
 import org.jetbrains.bazel.languages.starlark.completion.lookups.StarlarkLoadLookupElement
 import org.jetbrains.bazel.languages.starlark.completion.lookups.StarlarkLookupElement
 import org.jetbrains.bazel.languages.starlark.completion.lookups.StarlarkNamedLookupElement
+import org.jetbrains.bazel.languages.starlark.elements.StarlarkQuote
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElement
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkNamedElement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkStringLoadValue
-import org.jetbrains.bazel.languages.starlark.utils.StarlarkQuote
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLoadValue
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContents
 
 internal class StarlarkCompletionProcessor(
   val results: MutableMap<String, StarlarkLookupElement>,
@@ -33,8 +34,6 @@ internal class StarlarkCompletionProcessor(
     }
 
   private fun processLoadValue(stringLoadValue: StarlarkStringLoadValue) {
-    stringLoadValue.getLoadValueExpressionContent()?.let {
-      results.putIfAbsent(it, StarlarkLoadLookupElement(stringLoadValue))
-    }
+    results.putIfAbsent(stringLoadValue.stringLiteralExpression.stringContents, StarlarkLoadLookupElement(stringLoadValue))
   }
 }

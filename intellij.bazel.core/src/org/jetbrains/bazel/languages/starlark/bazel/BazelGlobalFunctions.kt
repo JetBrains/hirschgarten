@@ -5,8 +5,10 @@ import com.intellij.openapi.externalSystem.autolink.mapExtensionSafe
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.bazelFileType
+import org.jetbrains.bazel.languages.starlark.psi.ext.calledFunctionName
 import org.jetbrains.bazel.languages.starlark.types.isStarlarkTypeSyntaxEnabled
 
 @ApiStatus.Internal
@@ -21,7 +23,7 @@ enum class Environment {
   companion object {
     fun from(psi: PsiElement): Environment? {
       val file = psi.containingFile as? StarlarkFile ?: return null
-      return when (file.getBazelFileType()) {
+      return when (file.bazelFileType) {
         BazelFileType.BUILD -> BUILD
         BazelFileType.EXTENSION -> BZL
         BazelFileType.MODULE, BazelFileType.WORKSPACE -> MODULE
@@ -100,7 +102,7 @@ class BazelGlobalFunctions {
     fun by(
       call: StarlarkCallExpression,
       ignoreEnv: Boolean = false,
-    ): BazelGlobalFunction? = call.getCalledFunctionName()
+    ): BazelGlobalFunction? = call.calledFunctionName
       ?.let { by(it, call, ignoreEnv) }
   }
 }

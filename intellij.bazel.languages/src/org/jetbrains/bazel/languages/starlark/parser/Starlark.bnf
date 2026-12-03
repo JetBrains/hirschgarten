@@ -1,6 +1,13 @@
 // The grammar of Starlark: https://github.com/bazelbuild/starlark/blob/master/spec.md
 {
-  generate=[psi="no" names="short"]
+  generate=[psi="yes" names="short"]
+  psiPackage="org.jetbrains.bazel.languages.starlark.psi"
+  psiImplPackage="org.jetbrains.bazel.languages.starlark.psi.impl"
+  psiClassPrefix="Starlark"
+  psiVisitorName="StarlarkElementVisitor"
+  psiImplUtilClass="org.jetbrains.bazel.languages.starlark.psi.impl.StarlarkPsiImplUtil"
+  implements="org.jetbrains.bazel.languages.starlark.psi.StarlarkElement"
+  extends="org.jetbrains.bazel.languages.starlark.psi.impl.StarlarkElementImpl"
   generateTokens=true
 
   parserClass="org.jetbrains.bazel.languages.starlark.parser.generated._StarlarkParser"
@@ -13,13 +20,26 @@
   // A name alone is a complete argument or parameter, so a message does not list the '=' after it.
   consumeTokenMethod("keyword_prefix|keyword_equals")="consumeTokenFast"
   // A message shows a named rule as one item, as "expression expected", not as its start tokens.
-  name("single_expression|expression|or_level|not_level|bitwise_or_level|unary_level|list_item|starred_operand|comprehension_condition")="expression"
-  name("statement_or_break|statement|simple_statement|suite|inline_statement_list")="statement"
-  name("argument_item|argument")="argument"
-  name("parameter_item|parameter|lambda_parameter_item|lambda_parameter")="parameter"
+  name("single_expression|expression_or_tuple|or_level|not_level|bitwise_or_level|unary_level|list_item|starred_operand|comprehension_condition")="expression"
+  name("statement_or_break|simple_statement|suite|inline_statement_list")="statement"
+  name("argument_item")="argument"
+  name("parameter_item|lambda_parameter_item")="parameter"
   name("type_parameter_item|type_parameter")="type parameter"
   name("load_filename_item|load_item|load_string|string_literal_expression")="string"
   name("dict_item|dict_entry")="dict entry"
+
+  extends("string_literal_expression|integer_literal_expression|float_literal_expression|none_literal_expression|true_literal_expression|false_literal_expression")=literal_expression
+  extends("tuple_expression|list_literal_expression")=sequence_expression
+  extends("generator_expression|list_comp_expression|dict_comp_expression")=comprehension_expression
+  extends("literal_expression|sequence_expression|comprehension_expression|binary_expression|prefix_expression|reference_expression|call_expression|lambda_expression|dict_literal_expression|subscription_expression|slice_expression|conditional_expression|parenthesized_expression|star_expression|ellipsis_expression")=expression
+  extends("if_statement|for_statement|function_declaration")=compound_statement
+  extends("pass_statement|break_statement|continue_statement|return_statement|expression_statement|assignment_statement|aug_assignment_statement|type_declaration_statement|type_alias_statement|load_statement|compound_statement")=statement
+  extends("positional_argument_expression|keyword_argument_expression|star_argument_expression")=argument
+  extends("mandatory_parameter|optional_parameter|variadic_parameter|keyword_variadic_parameter")=parameter
+  extends("filename_load_value|named_load_value|string_load_value")=load_value
+
+  // The named rules share one base class. A rule that is in a category cannot get it through "extends".
+  mixin("function_declaration|type_alias_statement|named_load_value|reference_expression|type_parameter|parameter")="org.jetbrains.bazel.languages.starlark.psi.impl.StarlarkNamedElementImpl"
 
   tokens=[
     SPACE='SPACE'
@@ -133,8 +153,7 @@
 starlark_file ::= <<withoutBracketGroups>> file_item*
 private file_item ::= !<<eof>> statement_or_break { pin=1 recoverWhile=statement_recover }
 private block_item ::= !(DEDENT | <<eof>>) statement_or_break { pin=1 recoverWhile=statement_recover }
-private statement_or_break ::= STATEMENT_BREAK | statement | unexpected_block | <<unexpectedStatementToken>>
-private statement ::= if_statement | for_statement | function_declaration | simple_line
+private statement_or_break ::= STATEMENT_BREAK | if_statement | for_statement | function_declaration | simple_line | unexpected_block | <<unexpectedStatementToken>>
 // An unexpected indent opens a block that ends at its own dedent, so only the indent is an error.
 private unexpected_block ::= <<unexpectedIndent>> block_item* (DEDENT | <<eof>>) { pin=1 }
 private statement_recover ::= !(<<atLineStart>> | STATEMENT_BREAK | DEDENT | ';')
@@ -158,12 +177,12 @@ private statement_end ::= <<statementEnd>>
 pass_statement ::= 'pass' statement_end { pin=1 }
 break_statement ::= 'break' statement_end { pin=1 }
 continue_statement ::= 'continue' statement_end { pin=1 }
-return_statement ::= 'return' expression? statement_end { pin=1 }
+return_statement ::= 'return' expression_or_tuple? statement_end { pin=1 }
 
 // The parser reads the left side once. An assignment operator after it changes the statement into an assignment.
-expression_statement ::= expression (annotated_suffix | assignment_suffix | aug_assignment_suffix)? statement_end { pin=1 }
-upper assignment_suffix ::= '=' expression { pin=1 elementType=assignment_statement }
-upper aug_assignment_suffix ::= aug_operator expression { pin=1 elementType=aug_assignment_statement }
+expression_statement ::= expression_or_tuple (annotated_suffix | assignment_suffix | aug_assignment_suffix)? statement_end { pin=1 }
+upper assignment_suffix ::= '=' expression_or_tuple { pin=1 elementType=assignment_statement }
+upper aug_assignment_suffix ::= aug_operator expression_or_tuple { pin=1 elementType=aug_assignment_statement }
 // A type after the left side, as in 'x: int = 1'. Bazel allows it only after a single name and not on an augmented assignment.
 // The parser accepts all these forms, so that the tree stays complete.
 // The annotation makes a declaration, as 'x: int'. A value after it makes an assignment again, because the last 'upper' rule sets the type.
@@ -171,12 +190,12 @@ private annotated_suffix ::= type_declaration_suffix (assignment_suffix | aug_as
 upper type_declaration_suffix ::= type_annotation { elementType=type_declaration_statement }
 private aug_operator ::= '+=' | '-=' | '*=' | '/=' | '//=' | '%=' | '&=' | '|=' | '^=' | '<<=' | '>>='
 
-type_alias_statement ::= <<softTypeKeyword>> IDENTIFIER type_parameter_list? '=' single_expression statement_end { pin=1 }
+type_alias_statement ::= <<softTypeKeyword>> IDENTIFIER type_parameter_list? '=' single_expression statement_end { pin=1 implements=["org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeParameterOwner" "org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeDeclaration"] methods=[typeExpression="expression"] }
 
 
 // Load
 
-load_statement ::= 'load' '(' load_values? ')' statement_end { pin=1 }
+load_statement ::= 'load' '(' load_values? ')' statement_end { pin=1 methods=[loadValues="load_value"] }
 // StarlarkLoadParametersInspection reports a load without symbols, so the parser accepts it.
 private load_values ::= !')' load_filename_item <<comma_tail load_value_start ')' load_item>>* ','? { pin=1 }
 private load_filename_item ::= filename_load_value { recoverWhile=load_recover }
@@ -184,7 +203,7 @@ private load_item ::= named_load_value | string_load_value { recoverWhile=load_r
 private load_recover ::= !(',' | open_bracket | close_bracket | STATEMENT_BREAK | load_value_start)
 private load_value_start ::= STRING | IDENTIFIER &'='
 filename_load_value ::= load_string
-named_load_value ::= keyword_prefix load_string { pin=1 }
+named_load_value ::= keyword_prefix load_string { pin=1 implements=["org.jetbrains.bazel.languages.starlark.psi.StarlarkNamedElement"] }
 string_load_value ::= load_string
 private load_string ::= &STRING string_literal_expression
 
@@ -195,26 +214,26 @@ if_statement ::= 'if' single_expression colon_suite elif_clause* else_clause? { 
 private elif_clause ::= 'elif' single_expression colon_suite { pin=1 }
 private else_clause ::= 'else' colon_suite { pin=1 }
 
-for_statement ::= 'for' loop_targets 'in' expression colon_suite { pin=1 }
+for_statement ::= 'for' loop_targets 'in' expression_or_tuple colon_suite { pin=1 implements=["org.jetbrains.bazel.languages.starlark.psi.StarlarkBindingSite"] methods=[getTargets] }
 // A loop target is a '|' expression. So it stops before 'in', which is also a comparison operator.
 private loop_targets ::= starred_operand loop_target_tuple?
 left loop_target_tuple ::= ',' (starred_operand (',' starred_operand)* ','?)? { elementType=tuple_expression }
 
-function_declaration ::= 'def' IDENTIFIER type_parameter_list? parameter_list return_type_annotation? colon_suite { pin=1 }
+function_declaration ::= 'def' IDENTIFIER type_parameter_list? parameter_list return_type_annotation? colon_suite { pin=1 implements=["org.jetbrains.bazel.languages.starlark.psi.StarlarkNamedElement" "org.jetbrains.bazel.languages.starlark.psi.StarlarkCallable" "org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeAnnotationOwner" "org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeParameterOwner"] }
 
 // The type parameters of a function or a type alias, as '[K, V]'. Bazel needs at least one name.
-type_parameter_list ::= type_parameter_list_start type_parameter_item <<comma_tail type_parameter_start ']' type_parameter_item>>* ','? ']' { pin=1 }
+type_parameter_list ::= type_parameter_list_start type_parameter_item <<comma_tail type_parameter_start ']' type_parameter_item>>* ','? ']' { pin=1 methods=[typeParameters="type_parameter"] }
 // The list is optional, so an error after the name does not list its '['.
 private type_parameter_list_start ::= '['
 private type_parameter_item ::= type_parameter { recoverWhile=type_parameter_recover }
 private type_parameter_recover ::= !(',' | open_bracket | close_bracket | '=' | ':' | STATEMENT_BREAK | type_parameter_start)
 private type_parameter_start ::= IDENTIFIER
-type_parameter ::= IDENTIFIER
+type_parameter ::= IDENTIFIER { implements=["org.jetbrains.bazel.languages.starlark.psi.StarlarkElement" "org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeDeclaration"] }
 
 private colon_suite ::= <<expectColon>> suite { pin=1 }
 private suite ::= block_suite | inline_statement_list
 private block_suite ::= STATEMENT_BREAK statement_list { pin=1 }
-statement_list ::= indented_statements | <<indentExpected>>
+statement_list ::= indented_statements | <<indentExpected>> { methods=[statements="statement"] }
 private indented_statements ::= INDENT block_item* (DEDENT | <<eof>>) { pin=1 }
 inline_statement_list ::= inline_statements | <<statementExpected>> inline_statements? { elementType=statement_list }
 private inline_statements ::= simple_line (<<atSameLine>> (simple_line | <<unexpectedStatementToken>>))*
@@ -222,27 +241,25 @@ private inline_statements ::= simple_line (<<atSameLine>> (simple_line | <<unexp
 
 // Parameters
 
-parameter_list ::= '(' parameters? ')' { pin=1 }
+parameter_list ::= '(' parameters? ')' { pin=1 methods=[parameters="parameter"] }
 private parameters ::= !')' parameter_item <<comma_tail parameter_start ')' parameter_item>>* ','? { pin=1 }
 lambda_parameter_list ::= lambda_parameters? { elementType=parameter_list }
 private lambda_parameters ::= !':' lambda_parameter_item <<comma_tail parameter_start ':' lambda_parameter_item>>* ','? { pin=1 }
-private parameter_item ::= parameter { recoverWhile=parameter_recover }
-private lambda_parameter_item ::= lambda_parameter { recoverWhile=parameter_recover }
 private parameter_recover ::= !(',' | open_bracket | close_bracket | ':' | STATEMENT_BREAK | parameter_start)
 private parameter_start ::= IDENTIFIER | '*' | '**'
 // Only a 'def' parameter has a type annotation. In a lambda, ':' ends the parameters.
-private parameter ::=
+private parameter_item ::=
     annotated_variadic_parameter
   | keyword_only_boundary
   | annotated_keyword_variadic_parameter
   | annotated_optional_parameter
-  | annotated_mandatory_parameter
-private lambda_parameter ::=
+  | annotated_mandatory_parameter { recoverWhile=parameter_recover }
+private lambda_parameter_item ::=
     variadic_parameter
   | keyword_only_boundary
   | keyword_variadic_parameter
   | optional_parameter
-  | mandatory_parameter
+  | mandatory_parameter { recoverWhile=parameter_recover }
 variadic_parameter ::= '*' IDENTIFIER
 keyword_only_boundary ::= '*'
 keyword_variadic_parameter ::= '**' IDENTIFIER { pin=1 }
@@ -253,11 +270,11 @@ annotated_keyword_variadic_parameter ::= '**' IDENTIFIER parameter_type_annotati
 annotated_optional_parameter ::= IDENTIFIER parameter_type_annotation? keyword_equals single_expression { pin=3 elementType=optional_parameter }
 annotated_mandatory_parameter ::= IDENTIFIER parameter_type_annotation? { elementType=mandatory_parameter }
 
-type_annotation ::= ':' single_expression { pin=1 }
+type_annotation ::= ':' single_expression { pin=1 methods=[typeExpression="expression"] }
 private parameter_type_annotation ::= !header_colon type_annotation
 return_type_annotation ::= '->' single_expression { pin=1 elementType=type_annotation }
 
-lambda_expression ::= 'lambda' lambda_parameter_list ':' single_expression { pin=1 }
+lambda_expression ::= 'lambda' lambda_parameter_list ':' single_expression { pin=1 implements=["org.jetbrains.bazel.languages.starlark.psi.StarlarkCallable"] }
 
 
 // Expressions, from the lowest priority to the highest
@@ -267,7 +284,7 @@ lambda_expression ::= 'lambda' lambda_parameter_list ':' single_expression { pin
 
 // An expression can be a tuple without parentheses, as 'a, b'. A single_expression does not allow that.
 // The 'if' condition uses it, because 'if 1, 2:' is not allowed.
-private expression ::= single_expression tuple_expression?
+private expression_or_tuple ::= single_expression tuple_expression?
 left tuple_expression ::= ',' (single_expression (',' single_expression)* ','?)?
 
 private single_expression ::= lambda_expression | conditional_level
@@ -315,7 +332,7 @@ private multiplicative_level ::= unary_level multiplicative_tail*
 left multiplicative_tail ::= ('*' | '//' | '/' | '%') unary_level { pin=1 elementType=binary_expression }
 
 private unary_level ::= prefix_expression | power_level
-prefix_expression ::= ('+' | '-' | '~') unary_level { pin=1 }
+prefix_expression ::= ('+' | '-' | '~') unary_level { pin=1 implements=["org.jetbrains.bazel.languages.starlark.psi.StarlarkOperation"] methods=[getOperator] }
 
 // The '**' operator is not Starlark. The parser accepts it, and StarlarkUnsupportedPythonSyntaxInspection reports it.
 private power_level ::= member_level power_tail?
@@ -330,19 +347,18 @@ private member_tail ::= qualified_reference_expression | call_expression | subsc
 left qualified_reference_expression ::= '.' reference_name { pin=1 elementType=reference_expression }
 private reference_name ::= IDENTIFIER
 
-left call_expression ::= argument_list
-argument_list ::= '(' arguments? ')' { pin=1 }
+left call_expression ::= argument_list { implements=["com.intellij.psi.PsiNameIdentifierOwner"] methods=[callee="expression" getName setName getNameIdentifier getTextOffset getPresentation] }
+argument_list ::= '(' arguments? ')' { pin=1 methods=[arguments="argument"] }
 private arguments ::= !')' argument_item <<comma_tail double_star_start ')' argument_item>>* ','? { pin=1 }
-private argument_item ::= argument { recoverWhile=argument_recover }
+private argument_item ::= star_argument_expression | keyword_argument_expression | positional_argument_expression { recoverWhile=argument_recover }
 private argument_recover ::= !(',' | close_bracket | header_colon | STATEMENT_BREAK | double_star_start)
-private argument ::= star_argument_expression | named_argument_expression | argument_expression
 star_argument_expression ::= ('*' | '**') single_expression { pin=1 }
-named_argument_expression ::= keyword_prefix single_expression { pin=1 }
-argument_expression ::= single_expression
+keyword_argument_expression ::= keyword_prefix single_expression { pin=1 }
+positional_argument_expression ::= single_expression
 
 left subscription_expression ::= '[' subscription_content subscription_end { pin=1 }
 private subscription_end ::= ']'
-private subscription_content ::= expression slice_suffix? | slice_suffix { recoverWhile=subscription_recover }
+private subscription_content ::= expression_or_tuple slice_suffix? | slice_suffix { recoverWhile=subscription_recover }
 private subscription_recover ::= !(']' | header_colon | STATEMENT_BREAK)
 upper slice_suffix ::= ':' single_expression? (':' single_expression?)? { elementType=slice_expression }
 
@@ -362,17 +378,17 @@ private primary_level ::=
   | dict_literal_expression
   | ellipsis_expression
 
-reference_expression ::= IDENTIFIER
+reference_expression ::= IDENTIFIER { implements=["org.jetbrains.bazel.languages.starlark.psi.StarlarkNamedElement"] }
 integer_literal_expression ::= INT
 float_literal_expression ::= FLOAT
-string_literal_expression ::= STRING | BYTES
+string_literal_expression ::= STRING | BYTES { implements=["com.intellij.psi.PsiLanguageInjectionHost"] methods=[isValidHost updateText createLiteralTextEscaper] }
 none_literal_expression ::= 'None'
 true_literal_expression ::= 'True'
 false_literal_expression ::= 'False'
 ellipsis_expression ::= '...'
 
 parenthesized_expression ::= '(' parenthesized_content ')' { pin=1 }
-private parenthesized_content ::= empty_tuple | expression generator_suffix? { recoverWhile=parenthesized_recover }
+private parenthesized_content ::= empty_tuple | expression_or_tuple generator_suffix? { recoverWhile=parenthesized_recover }
 private parenthesized_recover ::= !(')' | header_colon | STATEMENT_BREAK)
 upper empty_tuple ::= &')' { elementType=tuple_expression }
 // A generator expression is not Starlark. The parser accepts it, and StarlarkUnsupportedPythonSyntaxInspection reports it.
@@ -389,7 +405,7 @@ private dict_content ::= !'}' dict_item (&'for' dict_comp_suffix | <<comma_tail 
 private dict_item ::= dict_entry { recoverWhile=dict_recover }
 private dict_recover ::= !(',' | close_bracket | 'for' | header_colon | STATEMENT_BREAK | double_star_start)
 private dict_entry ::= double_star_expression | key_value_expression
-key_value_expression ::= single_expression ':' single_expression { pin=1 }
+key_value_expression ::= single_expression ':' single_expression { pin=1 methods=[key="expression[0]" value="expression[1]"] }
 // Unpacking in a dict, as '**d', is not Starlark. The parser accepts it, and StarlarkUnsupportedPythonSyntaxInspection reports it.
 double_star_expression ::= '**' bitwise_or_level { pin=1 }
 upper dict_comp_suffix ::= comprehension { elementType=dict_comp_expression recoverWhile=comprehension_recover }
@@ -431,11 +447,20 @@ private header_colon ::= ':' &STATEMENT_BREAK
 // Fake node types
 
 // The parser never runs these bodies. A rule gives its node one of these types with 'elementType'.
-fake assignment_statement ::= expression assignment_suffix
-fake aug_assignment_statement ::= expression aug_assignment_suffix
-fake type_declaration_statement ::= expression type_declaration_suffix
-fake binary_expression ::= single_expression single_expression
-fake slice_expression ::= single_expression slice_suffix
-fake generator_expression ::= single_expression comprehension
-fake list_comp_expression ::= single_expression comprehension
+fake assignment_statement ::= expression type_annotation? '=' expression { implements=["org.jetbrains.bazel.languages.starlark.psi.StarlarkBindingSite" "org.jetbrains.bazel.languages.starlark.psi.StarlarkAssignment" "org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeAnnotationOwner"] methods=[leftHandSide="expression[0]" rightHandSide="expression[1]" getTargets] }
+fake aug_assignment_statement ::= expression type_annotation? aug_operator expression { implements=["org.jetbrains.bazel.languages.starlark.psi.StarlarkAssignment" "org.jetbrains.bazel.languages.starlark.psi.StarlarkOperation"] methods=[leftHandSide="expression[0]" rightHandSide="expression[1]" getOperator] }
+fake type_declaration_statement ::= expression type_annotation { implements=["org.jetbrains.bazel.languages.starlark.psi.StarlarkBindingSite" "org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeAnnotationOwner"] methods=[getTargets] }
+fake binary_expression ::= expression expression { implements=["org.jetbrains.bazel.languages.starlark.psi.StarlarkOperation"] methods=[left="expression[0]" right="expression[1]" getOperator] }
+fake slice_expression ::= expression? ':' expression? (':' expression?)?
+fake generator_expression ::= expression comprehension
+fake list_comp_expression ::= expression comprehension
 fake dict_comp_expression ::= key_value_expression comprehension
+fake statement ::=
+fake compound_statement ::=
+fake expression ::=
+fake literal_expression ::=
+fake sequence_expression ::= expression* { methods=[elements="expression"] }
+fake comprehension_expression ::= { implements=["org.jetbrains.bazel.languages.starlark.psi.StarlarkBindingSite"] methods=[getTargets] }
+fake argument ::= expression?
+fake parameter ::= type_annotation? { implements=["org.jetbrains.bazel.languages.starlark.psi.StarlarkElement" "org.jetbrains.bazel.languages.starlark.psi.StarlarkNamedElement" "org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeAnnotationOwner"] }
+fake load_value ::=

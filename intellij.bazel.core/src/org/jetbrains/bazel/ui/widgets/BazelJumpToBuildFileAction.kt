@@ -18,7 +18,8 @@ import org.jetbrains.bazel.action.getPsiFile
 import org.jetbrains.bazel.config.BazelPluginBundle
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkExpressionStatement
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.nameArgumentValue
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.ruleTargets
 import org.jetbrains.bazel.languages.starlark.references.resolveLabel
 import org.jetbrains.bazel.target.targetStorage
 import org.jetbrains.bsp.protocol.BuildTargetInfo
@@ -91,26 +92,14 @@ private fun findDefinitionByLongestPrefix(file: StarlarkFile, target: Label): Ps
   var candidate: PsiElement? = null
   var candidateScore = 0
 
-  for (expr in file.findChildrenByClass(StarlarkExpressionStatement::class.java)) {
-    val score = getCallCommonPrefix(expr, name)
+  for (call in file.ruleTargets) {
+    val score = call.nameArgumentValue?.commonPrefixWith(name)?.length ?: 0
 
     if (score > candidateScore) {
-      candidate = expr
+      candidate = call
       candidateScore = score
     }
   }
 
   return candidate
-}
-
-private fun getCallCommonPrefix(expr: StarlarkExpressionStatement, value: String): Int {
-  val name = getCallName(expr) ?: return 0
-  return name.commonPrefixWith(value).length
-}
-
-private fun getCallName(expr: StarlarkExpressionStatement): String? {
-  val call = expr.callExpressionOrNull() ?: return null
-  val args = call.getArgumentList() ?: return null
-  val name = args.getKeywordArgument("name") ?: return null
-  return name.getArgumentStringValue()
 }

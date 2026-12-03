@@ -1,8 +1,10 @@
 #!/bin/bash
 # Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-# Regenerates _StarlarkParser.java and StarlarkTokenTypes.java from Starlark.bnf with Grammar-Kit, without the IDE.
+# Regenerates the parser, the token types and the PSI of Starlark.bnf with Grammar-Kit, without the IDE.
 # Needs JDK 25+ and one prior Bazel build, for the platform jars and languages.jar:
 #   ./tests.cmd --module intellij.bazel.pluginTests --test org.jetbrains.bazel.languages.starlark.parser.StarlarkParsingStatementTest
+# Grammar-Kit reads StarlarkParserUtil and StarlarkPsiImplUtil from languages.jar. So build first, then generate:
+# a new external rule or a new methods= entry needs its function in the jar. A failed build deletes the jar.
 # Usage: update_starlark_parser.sh, or GRAMMAR_KIT_JAR=... update_starlark_parser.sh to use a local jar.
 
 set -euo pipefail
@@ -19,7 +21,14 @@ MODULE_DIR="$REPO_DIR/plugins/bazel/intellij.bazel.languages"
 GEN_ROOT="$MODULE_DIR/gen"
 BNF_FILE="$MODULE_DIR/src/org/jetbrains/bazel/languages/starlark/parser/Starlark.bnf"
 GENERATED_DIR="$GEN_ROOT/org/jetbrains/bazel/languages/starlark/parser/generated"
-GENERATED_FILES=("$GENERATED_DIR/_StarlarkParser.java" "$GENERATED_DIR/StarlarkTokenTypes.java")
+PSI_DIR="$GEN_ROOT/org/jetbrains/bazel/languages/starlark/psi"
+GENERATED_FILES=(
+  "$GENERATED_DIR/_StarlarkParser.java"
+  "$GENERATED_DIR/StarlarkTokenTypes.java"
+  "$PSI_DIR/StarlarkElementVisitor.java"
+  "$PSI_DIR/StarlarkExpression.java"
+  "$PSI_DIR/impl/StarlarkCallExpressionImpl.java"
+)
 
 resolve_java() {
   local min="$1"
@@ -116,7 +125,9 @@ generate_parser() {
     printf '%s\n' "$GRAMMAR_KIT_JAR:$(tr '\n' ':' < "$jars")"
   } > "$argfile"
 
-  rm -f "${GENERATED_FILES[@]}"
+  rm -f "$GENERATED_DIR/_StarlarkParser.java" "$GENERATED_DIR/StarlarkTokenTypes.java"
+  # The PSI packages are generated as a whole. Their package-info.java files are hand-written.
+  "$FD" -t f -e java --exclude package-info.java . "$PSI_DIR" -X rm -f
 
   local log
   log="$work/generate.log"
@@ -131,14 +142,15 @@ generate_parser() {
 
   for f in "${GENERATED_FILES[@]}"; do
     [ -f "$f" ] || { echo "Error: Grammar-Kit did not produce $f" >&2; exit 1; }
-    if grep -qE '/(Users|home)/' "$f"; then
-      echo "Error: machine-specific absolute path leaked into $f" >&2; exit 1
-    fi
   done
-  if grep -qiE 'class not found|method not found' "$log"; then
-    echo "Error: Grammar-Kit did not see StarlarkParserUtil. Build the module, then re-run." >&2; exit 1
+  if grep -rlE '/(Users|home)/' "$GENERATED_DIR" "$PSI_DIR"; then
+    echo "Error: a machine-specific absolute path leaked into the files above" >&2; exit 1
   fi
-  echo "  parser: $(wc -l < "${GENERATED_FILES[0]}" | tr -d ' ') lines"
+  if grep -qiE 'class not found|method not found' "$log"; then
+    echo "Error: Grammar-Kit did not find StarlarkParserUtil, StarlarkPsiImplUtil or a function in them." >&2
+    echo "       Build the module, then re-run." >&2; exit 1
+  fi
+  echo "  parser: $(wc -l < "${GENERATED_FILES[0]}" | tr -d ' ') lines, PSI: $("$FD" -t f -e java . "$PSI_DIR" | wc -l | tr -d ' ') files"
 }
 
 generate_parser

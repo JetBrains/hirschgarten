@@ -5,100 +5,74 @@ import com.intellij.model.psi.PsiSymbolService
 import com.intellij.psi.PsiReference
 import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunctions
 import org.jetbrains.bazel.languages.starlark.globbing.asGlobCallOrNull
-import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
-import org.jetbrains.bazel.languages.starlark.psi.StarlarkBaseElement.Companion.relativeTo
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkKeywordArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkLoadStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkLoadValue
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkPositionalArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceSupport
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkListLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkArgumentExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkNamedArgumentExpression
-import org.jetbrains.bazel.languages.starlark.psi.isBinding
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkFilenameLoadValue
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkLoadStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkLoadValue
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.enclosingAttribute
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.isUseExtensionArgument
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.useExtensionLoadedFileNameLiteral
+import org.jetbrains.bazel.languages.starlark.psi.ext.callByCallee
+import org.jetbrains.bazel.languages.starlark.psi.ext.identifier
+import org.jetbrains.bazel.languages.starlark.psi.ext.isBinding
+import org.jetbrains.bazel.languages.starlark.psi.ext.isLoadedFileName
+import org.jetbrains.bazel.languages.starlark.psi.ext.isQualified
+import org.jetbrains.bazel.languages.starlark.psi.ext.loadedFileNameLiteral
 
 @Suppress("UnstableApiUsage")
 internal class StarlarkReferenceSupportImpl : StarlarkReferenceSupport {
   override fun getReference(element: StarlarkReferenceExpression): PsiReference? = with(element) {
     when {
-      isBinding() -> StarlarkLocalVariableReference(this, true)
+      isBinding -> StarlarkLocalVariableReference(this, true)
       isThrowaway() -> null
-      isQualified() -> StarlarkQualifiedReferenceExpressionReference(this)
-      (parent as? StarlarkCallExpression)?.asGlobCallOrNull() != null -> StarlarkGlobReference(this)
-      (parent as? StarlarkCallExpression)?.getCalledExpression() == this && !isBeforeDot() -> {
-        when (val identifier = getIdentifier()) {
-          null -> null
-          else -> StarlarkFunctionCallReference(this,  identifier.textRangeInParent)
-        }
-      }
+      isQualified -> StarlarkQualifiedReferenceExpressionReference(this)
+      callByCallee?.asGlobCallOrNull() != null -> StarlarkGlobReference(this)
+      callByCallee != null -> identifier?.let { StarlarkFunctionCallReference(this, it.textRangeInParent) }
       else -> StarlarkLocalVariableReference(this, false)
     }
   }
 
-  override fun getReference(element: StarlarkArgumentExpression): PsiReference = StarlarkArgumentReference(element, element.textRange)
+  override fun getReference(element: StarlarkPositionalArgumentExpression): PsiReference = StarlarkArgumentReference(element, element.textRange)
 
-  override fun getReference(element: StarlarkNamedArgumentExpression): PsiReference? = with(element) {
-    getNameNode()?.let {
-      val range = it.textRange.relativeTo(this)
-      StarlarkNamedArgumentReference(this, range)
-    }
-  }
+  override fun getReference(element: StarlarkKeywordArgumentExpression): PsiReference =
+    StarlarkKeywordArgumentReference(element, element.identifier.textRangeInParent)
 
-  override fun getOwnReferences(element: StarlarkNamedArgumentExpression): Collection<PsiSymbolReference> = with(element) {
-    name?.let { listOf(BazelGlobalFunctionArgumentReference(this)) } ?: emptyList()
-  }
+  override fun getOwnReferences(element: StarlarkKeywordArgumentExpression): Collection<PsiSymbolReference> =
+    listOf(BazelGlobalFunctionArgumentReference(element))
 
   override fun getReference(element: StarlarkStringLiteralExpression): PsiReference? {
     with(element) {
       if (isInVisibilityList()) return StarlarkVisibilityReference(this)
-      if (isLoadFilenameValue()) return BazelLabelReference(this, true)
-      if (isUseExtensionArgument()) {
-        val loadedFileNamePsi = useExtensionLoadedFileName() ?: return null
-        val loadedFileReference = BazelLabelReference(loadedFileNamePsi, true)
-        val reference = when (loadedFileNamePsi) {
-          this -> loadedFileReference
-          else -> StarlarkLoadReference(this, loadedFileReference)
+      if (isLoadedFileName) return BazelLabelReference(this, true)
+      val loadedFileNamePsi = when {
+        isUseExtensionArgument() -> useExtensionLoadedFileNameLiteral()
+        else -> {
+          val load = (parent as? StarlarkLoadValue)?.parent as? StarlarkLoadStatement ?: return BazelLabelReference(this, true)
+          load.loadedFileNameLiteral
         }
-        return reference
-      }
-      val loadAncestor = findLoadStatement() ?: return BazelLabelReference(this, true)
-      val loadedFileNamePsi = loadAncestor.getLoadedFileNamePsi() ?: return null
+      } ?: return null
       val loadedFileReference = BazelLabelReference(loadedFileNamePsi, true)
-      return when (loadedFileNamePsi) {
-        this -> loadedFileReference
-        else -> StarlarkLoadReference(this, loadedFileReference)
-      }
+      return if (loadedFileNamePsi == this) loadedFileReference else StarlarkLoadReference(this, loadedFileReference)
     }
   }
 
   override fun getOwnReferences(element: StarlarkCallExpression): Collection<PsiSymbolReference> {
     with(element) {
-      val name = getCalledFunctionName() ?: return emptyList()
       val function = BazelGlobalFunctions.by(element) ?: return emptyList()
       return listOfNotNull(
         BazelGlobalFunctionReference(this, function),
-        getCalledExpression()?.reference?.let { PsiSymbolService.getInstance().asSymbolReference(it) },
+        callee.reference?.let { PsiSymbolService.getInstance().asSymbolReference(it) },
       )
     }
   }
 }
 
-private fun StarlarkReferenceExpression.isBeforeDot(): Boolean =
-  generateSequence(node.treeNext) { it.treeNext }.any { it.elementType == StarlarkTokenTypes.DOT }
-
 private fun StarlarkReferenceExpression.isThrowaway(): Boolean = name == "_"
 
-private fun StarlarkStringLiteralExpression.isLoadFilenameValue(): Boolean = parent is StarlarkFilenameLoadValue
+private fun StarlarkStringLiteralExpression.isInVisibilityList(): Boolean = enclosingAttribute?.name in VISIBILITY_ATTRIBUTES
 
-private fun StarlarkStringLiteralExpression.findLoadStatement(): StarlarkLoadStatement? = (parent as? StarlarkLoadValue)?.getLoadStatement()
-
-private fun StarlarkStringLiteralExpression.isInVisibilityList(): Boolean =
-  (
-    parent is StarlarkListLiteralExpression && (parent.parent as? StarlarkNamedArgumentExpression)?.name in
-      listOf(
-        "visibility",
-        "default_visibility",
-      )
-  )
+private val VISIBILITY_ATTRIBUTES = setOf("visibility", "default_visibility")

@@ -2,8 +2,9 @@ package org.jetbrains.bazel.languages.starlark.findusages
 
 import com.intellij.codeInsight.TargetElementEvaluatorEx2
 import com.intellij.psi.PsiElement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkNamedElement
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.isRuleTarget
 
 /**
  * Decides which named Starlark elements are targets of find usages and refactorings.

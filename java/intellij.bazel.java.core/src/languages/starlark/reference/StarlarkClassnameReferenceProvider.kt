@@ -5,8 +5,8 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.PsiReferenceProvider
 import com.intellij.util.ProcessingContext
 import org.jetbrains.bazel.languages.starlark.bazel.StarlarkClassParametersProvider
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkNamedArgumentExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.keywordArgumentByValue
 import org.jetbrains.bazel.languages.starlark.references.StarlarkClassnameReference
 
 internal object StarlarkClassnameReferenceProvider : PsiReferenceProvider() {
@@ -25,5 +25,5 @@ internal object StarlarkClassnameReferenceProvider : PsiReferenceProvider() {
     return arrayOf()
   }
 
-  fun isClassnameValue(element: PsiElement): Boolean = (element.parent as? StarlarkNamedArgumentExpression)?.name in classParametersList()
+  fun isClassnameValue(element: StarlarkStringLiteralExpression): Boolean = element.keywordArgumentByValue?.name in classParametersList()
 }

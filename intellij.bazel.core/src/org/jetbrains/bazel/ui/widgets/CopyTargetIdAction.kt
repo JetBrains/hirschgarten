@@ -9,18 +9,22 @@ import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import com.intellij.psi.util.elementType
 import com.intellij.psi.util.findParentOfType
 import com.intellij.util.ui.TextTransferable
 import org.jetbrains.bazel.action.SuspendableAction
 import org.jetbrains.bazel.action.getEditor
 import org.jetbrains.bazel.action.getPsiFile
 import org.jetbrains.bazel.config.BazelPluginBundle
-import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkNamedArgumentExpression
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkExpressionStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.isBuildFile
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.isRuleTarget
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.ruleTargetName
+import org.jetbrains.bazel.languages.starlark.psi.ext.ownerCall
+import org.jetbrains.bazel.languages.starlark.psi.ext.callByCallee
+import org.jetbrains.bazel.languages.starlark.psi.ext.keywordArgumentByValue
+import org.jetbrains.bazel.languages.starlark.psi.ext.referenceByIdentifier
 import org.jetbrains.bazel.languages.starlark.repomapping.calculateLabel
 import org.jetbrains.bazel.languages.starlark.repomapping.toShortString
 import org.jetbrains.bazel.target.targetStorage
@@ -69,7 +73,7 @@ internal class CopyTargetIdAction : SuspendableAction({ BazelPluginBundle.messag
   }
 
   private fun StarlarkCallExpression.calculateTargetId(): String? {
-    val targetName = getNameAttributeValue() ?: return null
+    val targetName = ruleTargetName ?: return null
     val containingFile = containingFile?.virtualFile ?: return null
     return calculateLabel(project, containingFile, targetName)?.toShortString(project)
   }
@@ -91,7 +95,7 @@ internal class CopyTargetIdAction : SuspendableAction({ BazelPluginBundle.messag
   }
 
   private fun shouldAddActionToStarlarkFile(file: StarlarkFile, e: AnActionEvent): Boolean =
-    file.isBuildFile() && shouldAddActionToElement(e.getPsiElement())
+    file.isBuildFile && shouldAddActionToElement(e.getPsiElement())
 
   private fun shouldAddActionToElement(psiElement: PsiElement?): Boolean =
     psiElement != null &&
@@ -102,28 +106,12 @@ internal class CopyTargetIdAction : SuspendableAction({ BazelPluginBundle.messag
     return getData(CommonDataKeys.CARET)?.offset?.let { psiFile?.findElementAt(it) }
   }
 
-  private fun PsiElement.isValidTarget(): Boolean =
-    this.elementType == StarlarkTokenTypes.IDENTIFIER &&
-      isPartOfTopLevelCallExpression()
+  private fun PsiElement.isValidTarget(): Boolean = referenceByIdentifier
+    ?.callByCallee
+    ?.isRuleTarget == true
 
-  private fun PsiElement.isNameArgumentOfValidTarget(): Boolean {
-    val starlarkStringLiteralExpression = this.parent
-    val starlarkNamedArgumentExpression = starlarkStringLiteralExpression?.parent ?: return false
-    return starlarkNamedArgumentExpression is StarlarkNamedArgumentExpression &&
-      starlarkNamedArgumentExpression.isNameArgument() &&
-      starlarkNamedArgumentExpression.isPartOfTopLevelCallExpression()
-  }
-
-  private fun PsiElement.isPartOfTopLevelCallExpression(): Boolean {
-    val starlarkReferenceExpression = this.parent
-    val starlarkCallExpression = starlarkReferenceExpression?.parent ?: return false
-    return starlarkCallExpression is StarlarkCallExpression &&
-      isTopLevelCall(starlarkCallExpression) &&
-      starlarkCallExpression.getNameAttributeValue() != null
-  }
-
-  private fun isTopLevelCall(element: PsiElement): Boolean =
-    element.parent is StarlarkExpressionStatement && element.parent?.parent is StarlarkFile
+  private fun PsiElement.isNameArgumentOfValidTarget(): Boolean =
+    (parent as? StarlarkStringLiteralExpression)?.keywordArgumentByValue("name")?.ownerCall?.isRuleTarget == true
 }
 
 private val ALLOWED_ACTION_PLACES =

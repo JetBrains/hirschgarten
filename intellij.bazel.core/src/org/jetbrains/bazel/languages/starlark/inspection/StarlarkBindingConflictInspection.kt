@@ -23,13 +23,15 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.commons.constants.Constants
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkAssignmentStatement
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDeclaration
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkBindingStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkLoadStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkStringLoadValue
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkTypeAliasStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkFunctionDeclaration
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkLoadStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeAliasStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkTypeDeclarationStatement
+import org.jetbrains.bazel.languages.starlark.psi.ext.loadedSymbols
+import org.jetbrains.bazel.languages.starlark.psi.ext.localName
 import org.jetbrains.bazel.languages.starlark.types.isStarlarkTypeCheckingEnabled
 
 
@@ -49,28 +51,18 @@ class StarlarkBindingConflictInspection : LocalInspectionTool() {
 
       for (child in file.children) {
         when (child) {
-          is StarlarkFunctionDeclaration -> {
-            val name = child.name ?: continue
-            val element = child.nameIdentifier ?: child
-            collectDeclarationInfo(name, element, BindingScope.GLOBAL, declarationsByName)
-          }
-
-          is StarlarkBindingStatement -> {
-            if (!child.isTopLevel()) continue
-            val name = child.name ?: continue
-            collectDeclarationInfo(name, child, BindingScope.GLOBAL, declarationsByName)
-          }
-
-          is StarlarkTypeAliasStatement -> {
-            if (!typeAliasTakesName) continue
+          is StarlarkTypeAliasStatement if !typeAliasTakesName -> continue
+          is StarlarkFunctionDeclaration, is StarlarkTypeAliasStatement -> {
             val name = child.name ?: continue
             collectDeclarationInfo(name, child.nameIdentifier ?: child, BindingScope.GLOBAL, declarationsByName)
           }
-
+          is StarlarkAssignmentStatement, is StarlarkTypeDeclarationStatement -> {
+            val name = child.name ?: continue
+            collectDeclarationInfo(name, child, BindingScope.GLOBAL, declarationsByName)
+          }
           is StarlarkLoadStatement -> {
-            for (symbol in child.getLoadedSymbolsPsi()) {
-              val name = if (symbol is StarlarkStringLoadValue) symbol.getLoadValueExpression()?.getStringContents() else symbol.name
-              if (name == null) continue
+            for (symbol in child.loadedSymbols) {
+              val name = symbol.localName ?: continue
               collectDeclarationInfo(name, symbol, BindingScope.FILE_LOCAL, declarationsByName)
             }
           }

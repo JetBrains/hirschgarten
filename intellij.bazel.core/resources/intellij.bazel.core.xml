@@ -372,8 +372,9 @@
     <platform.backend.documentation.linkHandler
       implementation="org.jetbrains.bazel.languages.starlark.documentation.BazelRuleCallDocumentationLinkHandler"
     />
+    <!--suppress SplitModeXmlApiUsage -->
     <lang.elementManipulator
-      forClass="org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression"
+      forClass="org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression"
       implementationClass="org.jetbrains.bazel.languages.starlark.rename.StarlarkStringLiteralManipulator"
     />
     <annotator

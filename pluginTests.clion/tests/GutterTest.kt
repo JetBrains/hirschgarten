@@ -35,8 +35,9 @@ import org.jetbrains.bazel.fixtures.EXECUTION_TIMEOUT
 import org.jetbrains.bazel.fixtures.clionBazelProjectFixture
 import org.jetbrains.bazel.fixtures.executeBazelConfiguration
 import org.jetbrains.bazel.label.Label
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.nameArgumentValue
 import org.jetbrains.bazel.run.BazelTestRerunExtension
 import org.jetbrains.bazel.run.config.BazelRunConfiguration
 import org.jetbrains.bazel.run.state.HasTestFilter
@@ -92,7 +93,7 @@ class GutterTest {
   private fun findRule(label: Label): StarlarkCallExpression {
     val buildFile = findPsiFile("${label.packagePath}/BUILD")
     val rule = PsiTreeUtil.findChildrenOfType(buildFile, StarlarkCallExpression::class.java)
-      .firstOrNull { it.getNameAttributeValue() == label.targetName }
+      .firstOrNull { it.nameArgumentValue == label.targetName }
     return requireNotNull(rule) { "rule $label not found" }
   }
 

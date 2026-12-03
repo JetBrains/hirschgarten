@@ -10,7 +10,7 @@ import com.intellij.psi.ElementManipulators
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiReferenceBase
-import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.parentOfType
 import com.intellij.util.IconUtil
 import com.intellij.util.PlatformIcons
 import com.intellij.util.containers.reverse
@@ -22,14 +22,14 @@ import org.jetbrains.bazel.label.Package
 import org.jetbrains.bazel.label.ResolvedLabel
 import org.jetbrains.bazel.label.SingleTarget
 import org.jetbrains.bazel.languages.starlark.completion.getCompletionLookupElement
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkListLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkArgumentExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkNamedArgumentExpression
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkArgumentList
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkFilenameLoadValue
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkLoadStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkListLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkLoadStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.enclosingAttribute
+import org.jetbrains.bazel.languages.starlark.psi.ext.bazel.isUseExtensionArgument
+import org.jetbrains.bazel.languages.starlark.psi.ext.isLoadedFileName
+import org.jetbrains.bazel.languages.starlark.psi.ext.keywordArgumentByValue
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContents
 import org.jetbrains.bazel.languages.starlark.rename.StarlarkStringLiteralManipulator
 import org.jetbrains.bazel.languages.starlark.repomapping.canonicalRepoNameToPath
 import org.jetbrains.bazel.languages.starlark.repomapping.findContainingBazelRepo
@@ -45,19 +45,19 @@ internal class BazelLabelReference(element: StarlarkStringLiteralExpression, sof
   PsiReferenceBase<StarlarkStringLiteralExpression>(element, TextRange(0, element.textLength), soft) {
   override fun resolve(): PsiElement? {
     val project = element.project
-    if (!project.isBazelProject || isInNameArgument()) return null
-    val label = Label.parseOrNull(element.getStringContents()) ?: return null
-    val acceptOnlyFileTarget = PsiTreeUtil.getParentOfType(element, StarlarkLoadStatement::class.java, true) != null
+    if (!project.isBazelProject || element.keywordArgumentByValue("name") != null) return null
+    val label = Label.parseOrNull(element.stringContents) ?: return null
+    val acceptOnlyFileTarget = element.parentOfType<StarlarkLoadStatement>() != null
     return resolveLabel(project, label, element.containingFile.originalFile.virtualFile, acceptOnlyFileTarget)
   }
 
   override fun getVariants(): Array<LookupElement> {
-    if (!element.project.isBazelProject || isInNameArgument()) return emptyArray()
+    if (!element.project.isBazelProject || element.keywordArgumentByValue("name") != null) return emptyArray()
 
     if (isFileCompletionLocation()) return fileCompletion()
     if (isTargetCompletionLocation()) return targetCompletion()
-    if (isLoadFilenameCompletionLocation()) return loadFilenameCompletion()
-    if (isUseExtensionArgument()) return loadFilenameCompletion()
+    if (element.isLoadedFileName) return loadFilenameCompletion()
+    if (element.isUseExtensionArgument()) return loadFilenameCompletion()
 
     return emptyArray()
   }
@@ -86,7 +86,7 @@ internal class BazelLabelReference(element: StarlarkStringLiteralExpression, sof
   }
 
   override fun handleElementRename(newElementName: String): PsiElement {
-    val newContent = buildNewLabelContent(element.getStringContents(), newElementName)
+    val newContent = buildNewLabelContent(element.stringContents, newElementName)
     val range = ElementManipulators.getValueTextRange(element)
     return ElementManipulators.getManipulator(element)?.handleContentChange(element, range, newContent) ?: element
   }
@@ -104,13 +104,7 @@ internal class BazelLabelReference(element: StarlarkStringLiteralExpression, sof
   }
 
   // Checks whether it is the value of "src", "srcs" or "hdrs".
-  private fun isFileCompletionLocation(): Boolean {
-    if (element.parent is StarlarkListLiteralExpression) {
-      val parentName = (element.parent.parent as? StarlarkNamedArgumentExpression)?.name
-      return parentName in listOf("srcs", "hdrs")
-    }
-    return ((element.parent as? StarlarkNamedArgumentExpression)?.name == "src")
-  }
+  private fun isFileCompletionLocation(): Boolean = element.enclosingAttribute?.name in listOf("src", "srcs", "hdrs")
 
   // Returns an array of all files (excluding BUILD ones) from the current directory and its
   // subdirectories, excluding subpackages — that is, subdirectories that contain a BUILD file.
@@ -168,13 +162,6 @@ internal class BazelLabelReference(element: StarlarkStringLiteralExpression, sof
       .toTypedArray()
   }
 
-  private fun isInNameArgument(): Boolean {
-    val parent = element.parent ?: return false
-    return parent is StarlarkNamedArgumentExpression && parent.isNameArgument()
-  }
-
-  private fun isLoadFilenameCompletionLocation(): Boolean = element.parent is StarlarkFilenameLoadValue
-
   private fun loadFilenameCompletion(): Array<LookupElement> {
     val repoNameToBzlFiles = getCanonicalRepoNameToBzlFiles(element.project)
     val lookupElements = mutableListOf<LookupElement>()
@@ -190,10 +177,6 @@ internal class BazelLabelReference(element: StarlarkStringLiteralExpression, sof
     }
     return lookupElements.toTypedArray()
   }
-
-  private fun isUseExtensionArgument(): Boolean =
-    (((element.parent as? StarlarkArgumentExpression)?.parent as? StarlarkArgumentList)?.parent as? StarlarkCallExpression)
-      ?.getCalledFunctionName() == "use_extension"
 
   companion object {
   }

@@ -7,9 +7,11 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
 import org.jetbrains.bazel.languages.starlark.globbing.StarlarkGlob
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkListLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkExpressionStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkListLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.allStringContents
+import org.jetbrains.bazel.languages.starlark.psi.ext.arguments
+import org.jetbrains.bazel.languages.starlark.psi.ext.calledFunctionName
+import org.jetbrains.bazel.languages.starlark.psi.ext.topLevelCalls
 import org.jetbrains.bazel.utils.isUnder
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
@@ -77,19 +79,15 @@ object BazelIgnoreMatcherFactory {
       ) as StarlarkFile
 
       val ignoreDirectoriesCall =
-        fileElement.findChildrenByClass(StarlarkExpressionStatement::class.java)
-          .mapNotNull { it.callExpressionOrNull() }
-          .firstOrNull { it.getCalledFunctionName() == "ignore_directories" }
+        fileElement.topLevelCalls.firstOrNull { it.calledFunctionName == "ignore_directories" }
         ?: return@nonBlocking emptyList()
 
       val ignoreList: StarlarkListLiteralExpression =
-        ignoreDirectoriesCall.getArgumentList()?.getArguments()?.singleOrNull()?.getValue() as? StarlarkListLiteralExpression
+        ignoreDirectoriesCall.arguments.singleOrNull()?.expression as? StarlarkListLiteralExpression
         ?: return@nonBlocking emptyList()
 
       ignoreList
-        .getElements()
-        .filterIsInstance<StarlarkStringLiteralExpression>()
-        .map { it.getStringContents() }
+        .allStringContents
         .map { it.split('/') }
     }.executeSynchronously()
 

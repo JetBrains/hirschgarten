@@ -2,10 +2,11 @@ package org.jetbrains.bazel.languages.starlark.references
 
 import com.intellij.openapi.application.runReadActionBlocking
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkCallExpression
-import org.jetbrains.bazel.languages.starlark.psi.expressions.arguments.StarlarkNamedArgumentExpression
-import org.jetbrains.bazel.languages.starlark.psi.functions.StarlarkFunctionDeclaration
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkExpressionStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkExpressionStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkFunctionDeclaration
+import org.jetbrains.bazel.languages.starlark.psi.ext.keywordArguments
+import org.jetbrains.bazel.languages.starlark.psi.ext.parameters
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
 import org.junit.jupiter.api.Test
@@ -20,7 +21,7 @@ class StarlarkArgumentReferenceTest {
     myFixture.configureByFile("ArgumentReference.bzl")
     // when
     val expectedResolved = runReadActionBlocking { getParameters() }
-    val resolved = runReadActionBlocking { getNamedArguments()?.map { it.reference?.resolve() } }
+    val resolved = runReadActionBlocking { getKeywordArguments()?.map { it.reference?.resolve() } }
     // then
     resolved shouldContainExactlyInAnyOrder expectedResolved
   }
@@ -31,7 +32,7 @@ class StarlarkArgumentReferenceTest {
     myFixture.configureByFile("KeywordVariadicArgumentReference.bzl")
     // when
     val expectedResolved = runReadActionBlocking { getParameters() }
-    val resolved = runReadActionBlocking { getNamedArguments()?.map { it.reference?.resolve() } }
+    val resolved = runReadActionBlocking { getKeywordArguments()?.map { it.reference?.resolve() } }
     // then
     resolved shouldContainExactlyInAnyOrder expectedResolved
   }
@@ -40,16 +41,12 @@ class StarlarkArgumentReferenceTest {
     myFixture.file.children
       .filterIsInstance<StarlarkFunctionDeclaration>()
       .firstOrNull()
-      ?.getParameters()
+      ?.parameters
 
-  private fun getNamedArguments() =
+  private fun getKeywordArguments() =
     myFixture.file.children
       .filterIsInstance<StarlarkExpressionStatement>()
       .firstOrNull()
-      ?.children
-      ?.filterIsInstance<StarlarkCallExpression>()
-      ?.firstOrNull()
-      ?.getArgumentList()
-      ?.children
-      ?.filterIsInstance<StarlarkNamedArgumentExpression>()
+      ?.let { it.expression as? StarlarkCallExpression }
+      ?.keywordArguments
 }

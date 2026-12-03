@@ -4,7 +4,7 @@ import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.TextRange
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
-import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.descendantsOfType
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
@@ -12,10 +12,9 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContentsOffset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
@@ -63,10 +62,10 @@ class StarlarkStringLiteralExpressionTest {
 
   private fun checkContentRange(text: String, startOffset: Int, content: String) {
     val file = codeInsightFixture.configureByText("literal.bzl", "value = $text")
-    val literal = PsiTreeUtil.findChildOfType(file, StarlarkStringLiteralExpression::class.java)
+    val literal = file.descendantsOfType<StarlarkStringLiteralExpression>().firstOrNull()
       ?: error("No string literal in $text")
     assertEquals(text, literal.text)
-    val range = literal.getStringContentsOffset()
+    val range = literal.stringContentsOffset
     assertEquals(TextRange(startOffset, startOffset + content.length), range, text)
     assertEquals(content, range.substring(literal.text), text)
   }

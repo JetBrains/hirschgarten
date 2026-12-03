@@ -3,10 +3,10 @@ package org.jetbrains.bazel.languages.starlark.inspection
 import com.intellij.codeInspection.InspectionManager
 import com.intellij.codeInspection.ProblemsHolder
 import com.intellij.openapi.application.readAction
-import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.descendantsOfType
 import com.intellij.testFramework.common.timeoutRunBlocking
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkAssignmentStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkAssignmentStatement
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -248,7 +248,7 @@ class StarlarkAssignmentArityMismatchInspectionTest {
     readAction {
       val holder = ProblemsHolder(InspectionManager.getInstance(myFixture.project), file, false)
       val visitor = StarlarkAssignmentArityMismatchInspection().buildVisitor(holder, false)
-      val assignments = PsiTreeUtil.findChildrenOfType(file, StarlarkAssignmentStatement::class.java)
+      val assignments = file.descendantsOfType<StarlarkAssignmentStatement>().toList()
       assertEquals(6, assignments.size)
       for (assignment in assignments) {
         assignment.accept(visitor)

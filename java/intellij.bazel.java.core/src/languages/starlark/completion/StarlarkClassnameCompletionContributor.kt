@@ -18,7 +18,8 @@ import com.intellij.util.PlatformIcons
 import com.intellij.util.ProcessingContext
 import org.jetbrains.bazel.config.isBazelProject
 import org.jetbrains.bazel.languages.starlark.StarlarkLanguage
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.stringContents
 import org.jetbrains.bazel.languages.starlark.reference.StarlarkClassnameReferenceProvider
 
 internal class StarlarkClassnameCompletionContributor : CompletionContributor() {
@@ -58,7 +59,7 @@ private class StarlarkClassnameCompletionProvider : CompletionProvider<Completio
     val element = parameters.position.parent as? StarlarkStringLiteralExpression ?: return
     if (!element.project.isBazelProject) return
 
-    val fullText = element.getStringContents()
+    val fullText = element.stringContents
     val fragments = fullText.split('.')
     val prefix = fragments.dropLast(1).joinToString(".")
 

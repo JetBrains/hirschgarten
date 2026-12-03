@@ -15,10 +15,10 @@ import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.StarlarkFileType
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkElementVisitor
-import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
-import org.jetbrains.bazel.languages.starlark.psi.expressions.StarlarkStringLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkExpressionStatement
-import org.jetbrains.bazel.languages.starlark.psi.statements.StarlarkLoadStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkExpressionStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkLoadStatement
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.isTopLevel
 
 
 @ApiStatus.Internal
@@ -34,7 +34,7 @@ class StarlarkLoadPlacementInspection : LocalInspectionTool() {
           node,
           StarlarkBundle.message("inspection.description.load.not.allowed.in.module.bazel")
         )
-      } else if (node.parent !is StarlarkFile) {
+      } else if (!node.isTopLevel) {
         holder.registerProblem(
           node,
           StarlarkBundle.message("inspection.description.load.not.at.top.level")
@@ -51,11 +51,8 @@ class StarlarkLoadPlacementInspection : LocalInspectionTool() {
         .filter { it !is PsiWhiteSpace && it !is PsiComment && it.elementType !== StarlarkTokenTypes.SEMICOLON }
         .any { it !is StarlarkLoadStatement && !isStringComment(it) }
 
-    private fun isStringComment(node: PsiElement): Boolean {
-      val stmt = node as? StarlarkExpressionStatement ?: return false
-      val child = stmt.firstChild ?: return false
-      return child == stmt.lastChild && child is StarlarkStringLiteralExpression
-    }
+    private fun isStringComment(node: PsiElement): Boolean =
+      (node as? StarlarkExpressionStatement)?.expression is StarlarkStringLiteralExpression
   }
 
   companion object {
