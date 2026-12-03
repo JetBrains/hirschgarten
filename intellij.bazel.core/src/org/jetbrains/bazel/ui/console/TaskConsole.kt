@@ -24,6 +24,7 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.diagnostic.runAndLogException
 import com.intellij.openapi.project.DumbAwareAction
@@ -33,12 +34,12 @@ import com.intellij.terminal.TerminalExecutionConsoleBuilder
 import com.intellij.util.causeChain
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.action.SuspendableAction
-import org.jetbrains.bazel.config.BazelFeatureFlags
 import org.jetbrains.bazel.config.BazelPluginBundle
 import org.jetbrains.bazel.config.BazelPluginConstants
 import org.jetbrains.bazel.progress.ConsoleService
 import org.jetbrains.bazel.progress.ShowConsole
 import org.jetbrains.bazel.progress.TaskConsole
+import org.jetbrains.bazel.sync.environment.BazelApplicationContextService
 import org.jetbrains.bazel.sync.status.SyncStatusListener
 import org.jetbrains.bazel.sync.status.isSyncInProgress
 import org.jetbrains.bsp.protocol.TaskId
@@ -49,7 +50,7 @@ abstract class BaseTaskConsole(
   private val taskView: BuildProgressListener,
   private val basePath: String,
   private val project: Project,
-  private val usePty: Boolean = BazelFeatureFlags.usePty
+  private val usePty: Boolean = service<BazelApplicationContextService>().enablePty
 ) : TaskConsole {
   companion object {
     private val log = logger<BaseTaskConsole>()

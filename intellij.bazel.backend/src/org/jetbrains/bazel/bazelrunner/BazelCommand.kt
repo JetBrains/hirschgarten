@@ -81,7 +81,7 @@ data class BazelCommandExecutionDescriptor(
   val command: List<String>,
   val enablePty: Boolean,
   val environment: Map<String, String> = emptyMap(),
-  val alwaysShowStdout: Boolean = false,
+  val redirectErrorStream: Boolean = false,
   val finishCallback: () -> Unit = {},
 )
 
@@ -138,7 +138,7 @@ abstract class BazelCommand(val bazelBinary: String) {
 
       // Pass environment variables here to be set inside org.jetbrains.bazel.bazelrunner.BazelRunner
       // Run needs to be handled separately because the resulting process is not run in the sandbox
-      return BazelCommandExecutionDescriptor(commandLine, enablePty, environment = environment, alwaysShowStdout = true)
+      return BazelCommandExecutionDescriptor(commandLine, enablePty, environment = environment, redirectErrorStream = true)
     }
   }
 
@@ -169,6 +169,7 @@ abstract class BazelCommand(val bazelBinary: String) {
         commandLine,
         enablePty,
         finishCallback = { deleteBazelCommandFile(TARGET_PATTERN_FILE, targetPatternFile) },
+        redirectErrorStream = true,
       )
     }
 
@@ -201,7 +202,7 @@ abstract class BazelCommand(val bazelBinary: String) {
       commandLine.addAll(programArguments.map { "--test_arg=$it" })
       commandLine.addAll(targetCommandLine())
 
-      return BazelCommandExecutionDescriptor(commandLine, enablePty, alwaysShowStdout = true)
+      return BazelCommandExecutionDescriptor(commandLine, enablePty, redirectErrorStream = true)
     }
   }
 
@@ -230,7 +231,7 @@ abstract class BazelCommand(val bazelBinary: String) {
       commandLine.addAll(programArguments.map { "--test_arg=$it" })
       commandLine.addAll(targetCommandLine())
 
-      return BazelCommandExecutionDescriptor(commandLine, enablePty, alwaysShowStdout = true)
+      return BazelCommandExecutionDescriptor(commandLine, enablePty, redirectErrorStream = true)
     }
   }
 

@@ -9,13 +9,13 @@ import com.intellij.execution.testframework.sm.SMTestRunnerConnectionUtil
 import com.intellij.execution.ui.ConsoleView
 import com.intellij.execution.ui.RunContentManager
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.components.service
 import com.intellij.terminal.TerminalExecutionConsoleBuilder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.action.saveAllFiles
-import org.jetbrains.bazel.config.BazelFeatureFlags
 import org.jetbrains.bazel.coroutines.BazelCoroutineService
 import org.jetbrains.bazel.progress.ShowConsole
 import org.jetbrains.bazel.run.config.BazelRunConfiguration
@@ -23,6 +23,7 @@ import org.jetbrains.bazel.run.test.BazelTestConsoleProperties
 import org.jetbrains.bazel.server.BazelServerFacade
 import org.jetbrains.bazel.server.connection
 import org.jetbrains.bazel.server.tasks.runBuildConsoleTask
+import org.jetbrains.bazel.sync.environment.BazelApplicationContextService
 import org.jetbrains.bazel.taskEvents.BazelTaskEventsService
 import org.jetbrains.bazel.taskEvents.BazelTaskListener
 import org.jetbrains.bsp.protocol.RunResult
@@ -36,7 +37,7 @@ abstract class BazelCommandLineStateBase(environment: ExecutionEnvironment) : Co
 
   protected open val isIdBasedTestTree: Boolean get() = false
 
-  protected open val usePty: Boolean get() = BazelFeatureFlags.usePty
+  protected open val usePty: Boolean get() = service<BazelApplicationContextService>().enablePty
 
   protected abstract fun createAndAddTaskListener(handler: BazelProcessHandler): BazelTaskListener
 

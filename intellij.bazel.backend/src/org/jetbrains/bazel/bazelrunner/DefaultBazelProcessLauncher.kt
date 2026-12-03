@@ -3,17 +3,14 @@ package org.jetbrains.bazel.bazelrunner
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.GeneralCommandLine.ParentEnvironmentType
 import com.intellij.execution.configurations.PtyCommandLine
-import com.intellij.openapi.components.service
-import org.jetbrains.bazel.config.BazelFeatureFlags
-import org.jetbrains.bazel.sync.environment.BazelApplicationContextService
 import java.nio.file.Path
 
 internal class DefaultBazelProcessLauncher(private val workspaceRoot: Path, private val parentEnvironment: Map<String, String>) :
   BazelProcessLauncher {
   override fun launchProcess(executionDescriptor: BazelCommandExecutionDescriptor): Process {
-    val commandLine = if (executionDescriptor.enablePty && service<BazelApplicationContextService>().enablePty && BazelFeatureFlags.usePty) {
+    val commandLine = if (executionDescriptor.enablePty) {
       PtyCommandLine(executionDescriptor.command)
-        .withConsoleMode(true)
+        .withConsoleMode(false)  // withRedirectErrorStream on Windows only works if `withConsoleMode` is `false` here
         .withInitialColumns(512)
         .withInitialRows(25)
     }
@@ -32,7 +29,7 @@ internal class DefaultBazelProcessLauncher(private val workspaceRoot: Path, priv
                       executionDescriptor.environment
     commandLine.withEnvironment(environment)
     commandLine.withWorkingDirectory(workspaceRoot)
-    commandLine.withRedirectErrorStream(false)
+    commandLine.withRedirectErrorStream(executionDescriptor.redirectErrorStream)
 
     return commandLine.createProcess()
   }

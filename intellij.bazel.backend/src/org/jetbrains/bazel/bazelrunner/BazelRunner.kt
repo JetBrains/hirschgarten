@@ -4,7 +4,6 @@ import com.intellij.openapi.project.Project
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.bazelrunner.params.BazelFlag.color
 import org.jetbrains.bazel.bazelrunner.params.BazelFlag.curses
-import org.jetbrains.bazel.config.BazelFeatureFlags
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.languages.projectview.ProjectView
 import org.jetbrains.bazel.languages.projectview.bazelBinary
@@ -169,11 +168,10 @@ class BazelRunner(
     val outputLogger = taskLogger?.let { if (logProcessOutput) it else BazelTaskLoggerWithoutProcessOutput(delegate = it) }
 
     val process = bazelProcessLauncher.launchProcess(executionDescriptor)
-    val showStdout = BazelFeatureFlags.showBazelStdout || executionDescriptor.alwaysShowStdout
 
     return BazelProcess(
       process,
-      showStdout,
+      executionDescriptor.redirectErrorStream,
       outputLogger,
       finishCallback,
     ).also {

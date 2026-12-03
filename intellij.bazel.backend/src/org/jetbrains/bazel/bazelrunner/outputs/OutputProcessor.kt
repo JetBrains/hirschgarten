@@ -16,7 +16,7 @@ import kotlin.coroutines.cancellation.CancellationException
 typealias OutputHandler = (String) -> Unit
 
 @ApiStatus.Internal
-class OutputProcessor(private val process: Process, showStdout: Boolean = false, handler: OutputHandler? = null) {
+class OutputProcessor(private val process: Process, redirectErrorStream: Boolean = false, handler: OutputHandler? = null) {
   val stdoutCollector = OutputCollector()
   val stderrCollector = OutputCollector()
 
@@ -24,9 +24,8 @@ class OutputProcessor(private val process: Process, showStdout: Boolean = false,
   private val runningProcessors = mutableListOf<Future<*>>()
 
   init {
-    val stdoutHandler = handler.takeIf { showStdout }
-    start(CollectableInputStream(process.inputStream, stdoutCollector), stdoutHandler)
-    start(CollectableInputStream(process.errorStream, stderrCollector), handler)
+    start(CollectableInputStream(process.inputStream, stdoutCollector), handler.takeIf { redirectErrorStream })
+    start(CollectableInputStream(process.errorStream, stderrCollector), handler.takeIf { !redirectErrorStream })
   }
 
   private fun shutdown() {

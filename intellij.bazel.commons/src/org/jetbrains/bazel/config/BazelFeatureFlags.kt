@@ -27,7 +27,6 @@ object BazelFeatureFlags {
   const val RUN_CONFIG_RUN_WITH_BAZEL = "bazel.run.config.run.with.bazel"
   @VisibleForTesting
   const val USE_PTY = "bazel.use.pty"
-  private const val SHOW_BAZEL_STDOUT = "bazel.show.stdout"
   private const val HARD_LINK_OUTPUT_FILES = "bazel.hard.link.output.files"
 
   private const val QUERY_ON_FILE_EVENTS = "bazel.query.on.file.events"
@@ -74,9 +73,6 @@ object BazelFeatureFlags {
 
   val usePty: Boolean
     get() = isEnabled(USE_PTY)
-
-  val showBazelStdout: Boolean
-    get() = isEnabled(SHOW_BAZEL_STDOUT)
 
   val hardLinkOutputFiles: Boolean
     get() = isEnabled(HARD_LINK_OUTPUT_FILES)
