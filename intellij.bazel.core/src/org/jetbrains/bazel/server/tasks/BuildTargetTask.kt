@@ -20,7 +20,6 @@ import org.jetbrains.bazel.progress.TaskConsole
 import org.jetbrains.bazel.run.task.BazelBuildTaskListener
 import org.jetbrains.bazel.server.BazelServerFacade
 import org.jetbrains.bazel.server.connection
-import org.jetbrains.bazel.sync.BazelOutFileHardLinksState
 import org.jetbrains.bazel.taskEvents.BazelTaskEventsService
 import org.jetbrains.bsp.protocol.CompileParams
 import org.jetbrains.bsp.protocol.TaskGroupId
@@ -74,8 +73,7 @@ suspend fun runBuildTargetTask(
         // That can lead to long UI freezes, which is why asyncRefresh() is now deprecated in IJ platform.
         // On the other hand, BazelOutFileHardLinks handles VFS refresh granularly:
         // only on project sync, and only for changed Bazel outputs that are used in the current project.
-        if (!server.outFileHardLinks.allHardLinksCreatedSuccessfully ||
-            !BazelOutFileHardLinksState.getInstance(project).allHardLinksCreatedSuccessfully) {
+        if (!server.outFileHardLinks.allHardLinksCreatedSuccessfully) {
           VirtualFileManager.getInstance().asyncRefresh()
         }
         status

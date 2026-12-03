@@ -6,6 +6,7 @@ import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.bazel.bazelrunner.BazelInfoService
@@ -36,6 +37,18 @@ internal class DefaultBazelServerConnectionLifecycleTest {
 
     connection.runWithServer { it } shouldNotBeSameInstanceAs connection.runWithServer { it }
   }
+
+  @Test
+  fun `servers with the same output base share the hard links`(): Unit =
+    timeoutRunBlocking(timeout = 10.minutes, context = Dispatchers.Default) {
+      fixture.copyBazelTestProject("redcodes/partial_sync")
+      val bazelInfo = resolveBazelInfo()
+      val hardLinks = connection.runWithServer(bazelInfo = bazelInfo) { it.outFileHardLinks }
+
+      connection.runWithServer(bazelInfo = bazelInfo) { it.outFileHardLinks } shouldBeSameInstanceAs hardLinks
+      val otherOutputBase = bazelInfo.copy(outputBase = bazelInfo.outputBase.resolveSibling("other-output-base"))
+      connection.runWithServer(bazelInfo = otherOutputBase) { it.outFileHardLinks } shouldNotBeSameInstanceAs hardLinks
+    }
 
   private fun appendToBazelrc(line: String) {
     Files.writeString(

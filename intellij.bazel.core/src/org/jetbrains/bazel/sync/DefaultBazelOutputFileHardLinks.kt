@@ -1,6 +1,8 @@
 package org.jetbrains.bazel.sync.workspace.mapper.normal
 
 import com.intellij.diagnostic.rethrowControlFlowException
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.getProjectDataPath
@@ -45,12 +47,26 @@ import kotlin.io.path.walk
 @ApiStatus.Internal
 const val HARDLINKS_DIR_NAME: String = "intellij-hardlinks"
 
+@Service(Service.Level.PROJECT)
+internal class BazelOutputFileHardLinksService(private val project: Project) {
+  private var hardLinks: DefaultBazelOutputFileHardLinks? = null
+
+  @Synchronized
+  fun getHardLinks(bazelInfo: BazelInfo): DefaultBazelOutputFileHardLinks =
+    hardLinks?.takeIf { it.bazelOutputBase == bazelInfo.outputBase }
+    ?: DefaultBazelOutputFileHardLinks(project, bazelInfo).also { hardLinks = it }
+
+  companion object {
+    fun getInstance(project: Project): BazelOutputFileHardLinksService = project.service()
+  }
+}
+
 @ApiStatus.Internal
 class DefaultBazelOutputFileHardLinks(
   private val project: Project,
   bazelInfo: BazelInfo,
 ): BazelOutFileHardLinks {
-  private val bazelOutputBase: Path = bazelInfo.outputBase
+  internal val bazelOutputBase: Path = bazelInfo.outputBase
   private val bazelExternalDir: Path = bazelOutputBase.resolve("external")
 
   /**

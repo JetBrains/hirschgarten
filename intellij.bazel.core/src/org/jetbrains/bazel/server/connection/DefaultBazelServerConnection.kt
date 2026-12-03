@@ -26,7 +26,7 @@ import org.jetbrains.bazel.server.sync.firstPhase.FirstPhaseProjectResolver
 import org.jetbrains.bazel.sync.BazelOutFileHardLinks
 import org.jetbrains.bazel.sync.environment.BazelApplicationContextService
 import org.jetbrains.bazel.sync.workspace.DefaultOutputLocationResolver
-import org.jetbrains.bazel.sync.workspace.mapper.normal.DefaultBazelOutputFileHardLinks
+import org.jetbrains.bazel.sync.workspace.mapper.normal.BazelOutputFileHardLinksService
 import org.jetbrains.bazel.taskEvents.BazelTaskEventsService
 import org.jetbrains.bsp.protocol.OutputLocationParser
 import org.jetbrains.bsp.protocol.TaskId
@@ -65,7 +65,7 @@ internal class DefaultBazelServerConnection(private val project: Project) : Baze
 
     val outFileHardLinks = if (BazelFeatureFlags.hardLinkOutputFiles &&
                                !service<BazelApplicationContextService>().disableHardLinksOutputFiles)
-      DefaultBazelOutputFileHardLinks(project, bazelInfo)
+      BazelOutputFileHardLinksService.getInstance(project).getHardLinks(bazelInfo)
     else
       BazelOutFileHardLinks.NONE
 
