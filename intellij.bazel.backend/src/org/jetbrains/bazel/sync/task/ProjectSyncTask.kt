@@ -46,7 +46,6 @@ import org.jetbrains.bazel.progress.withSubtask
 import org.jetbrains.bazel.run.task.BazelBuildTaskListener
 import org.jetbrains.bazel.server.BazelServerFacade
 import org.jetbrains.bazel.server.BazelServerService
-import org.jetbrains.bazel.sync.BazelOutFileHardLinksState
 import org.jetbrains.bazel.sync.ProjectPostSyncHook
 import org.jetbrains.bazel.sync.ProjectPreSyncHook
 import org.jetbrains.bazel.sync.ProjectSyncAbortException
@@ -497,7 +496,6 @@ class ProjectSyncTask(
     }
     finally {
       outFileHardLinks.onAfterSync(projectModelUpdated())
-      BazelOutFileHardLinksState.getInstance(project).allHardLinksCreatedSuccessfully = outFileHardLinks.allHardLinksCreatedSuccessfully
     }
   }
 
