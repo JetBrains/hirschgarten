@@ -24,6 +24,11 @@
     />
     <extensionPoint
       dynamic="true"
+      interface="org.jetbrains.bazel.ui.status.BazelFileStatusDecorator"
+      qualifiedName="org.jetbrains.bazel.fileStatusDecorator"
+    />
+    <extensionPoint
+      dynamic="true"
       interface="org.jetbrains.bazel.ui.settings.BazelSettingsProvider"
       qualifiedName="org.jetbrains.bazel.bazelExperimentalSettingsProvider"
     />
