@@ -1,0 +1,16 @@
+load("@protobuf//bazel:proto_library.bzl", "proto_library")
+
+package(default_visibility = ["//visibility:public"])
+
+proto_library(
+    name = "stripped_proto",
+    srcs = ["src/foo/stripped.proto"],
+    strip_import_prefix = "src",
+)
+
+proto_library(
+    name = "prefixed_proto",
+    srcs = ["src/bar/prefixed.proto"],
+    import_prefix = "ppp",
+    strip_import_prefix = "src",
+)

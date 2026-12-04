@@ -1,0 +1,10 @@
+load("@protobuf//bazel:proto_library.bzl", "proto_library")
+
+package(default_visibility = ["//visibility:public"])
+
+proto_library(
+    name = "api_proto",
+    srcs = ["service.proto"],
+    import_prefix = "api",
+    strip_import_prefix = "/v1",
+)

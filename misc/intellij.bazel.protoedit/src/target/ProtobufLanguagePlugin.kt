@@ -26,12 +26,8 @@ internal class ProtobufLanguagePlugin : LanguagePlugin {
       return emptyList()
     }
     val mappings = target.protobufTargetInfo.sourceMappingsList
-    val locations = server.outputParser.parse(mappings.map { it.protoFile })
+    val locations = server.outputParser.parse(mappings.map { if (it.hasSourceFile()) it.sourceFile else it.protoFile })
     val sources = mappings.zip(locations) { mapping, location -> mapping.importPath to location }.toMap()
-    return listOf(
-      ProtobufBuildTarget(
-        sources = sources,
-      ),
-    )
+    return listOf(ProtobufBuildTarget(sources = sources))
   }
 }

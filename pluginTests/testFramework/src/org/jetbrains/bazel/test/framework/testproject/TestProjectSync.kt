@@ -5,6 +5,7 @@ import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.TargetKey
 import com.intellij.openapi.components.service
 import com.intellij.testFramework.LoggedErrorProcessor
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.commons.BazelRelease
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.server.model.AspectSyncProject
@@ -31,7 +32,7 @@ fun targetIdeInfo(label: String, kind: String): TargetIdeInfo =
  * Installs a build server whose aspect sync returns [targets]. All [targets] are root targets.
  * The function writes the protos to `target-protos` in the workspace root. Set [hasError] for a sync that ends with errors.
  */
-fun TestBazelProject.aspectSyncServer(vararg targets: TargetIdeInfo, hasError: Boolean = false) {
+fun TestBazelProject.aspectSyncServer(vararg targets: TargetIdeInfo, hasError: Boolean = false, bazelInfo: BazelInfo? = null) {
   val protoDirectory = workspaceRoot.resolve("target-protos")
   if (targets.isNotEmpty()) {
     protoDirectory.createDirectories()
@@ -39,18 +40,24 @@ fun TestBazelProject.aspectSyncServer(vararg targets: TargetIdeInfo, hasError: B
   val protoPaths = targets.mapIndexed { index, target ->
     protoDirectory.resolve("target$index.intellij-info.txt").apply { writeText(target.toString()) }
   }
+  val aspectSyncProject = AspectSyncProject(
+    workspaceRoot = Path(""),
+    bazelRelease = BazelRelease(9, 0),
+    hasError = hasError,
+    targetProtoPaths = protoPaths.toSet(),
+    rootTargets = targets.mapTo(mutableSetOf()) { WorkspaceTargetKey(label = Label.parse(it.key.label)) },
+    configurations = emptyMap(),
+    moduleDefinions = emptyMap(),
+  )
   buildServer(
-    BuildServerMock(
-      aspectSyncProject = AspectSyncProject(
-        workspaceRoot = Path(""),
-        bazelRelease = BazelRelease(9, 0),
-        hasError = hasError,
-        targetProtoPaths = protoPaths.toSet(),
-        rootTargets = targets.mapTo(mutableSetOf()) { WorkspaceTargetKey(label = Label.parse(it.key.label)) },
-        configurations = emptyMap(),
-        moduleDefinions = emptyMap(),
-      ),
-    ),
+    if (bazelInfo == null) {
+      BuildServerMock(aspectSyncProject = aspectSyncProject)
+    }
+    else {
+      object : BuildServerMock(aspectSyncProject = aspectSyncProject) {
+        override val bazelInfo: BazelInfo = bazelInfo
+      }
+    },
   )
 }
 

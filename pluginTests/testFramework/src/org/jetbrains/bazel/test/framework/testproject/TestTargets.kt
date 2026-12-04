@@ -25,6 +25,10 @@ class TestTargetBuilder internal constructor(private val label: Label, private v
     sources += locations(paths, generated)
   }
 
+  fun sourceLocations(vararg locations: OutputLocation) {
+    sources += locations
+  }
+
   fun resources(vararg paths: String, generated: Boolean = false) {
     resources += locations(paths, generated)
   }

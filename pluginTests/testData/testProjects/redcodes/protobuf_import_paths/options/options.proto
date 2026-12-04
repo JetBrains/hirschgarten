@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package example.options;
+
+import "google/protobuf/descriptor.proto";
+
+extend google.protobuf.FieldOptions {
+  string label = 50000;
+}

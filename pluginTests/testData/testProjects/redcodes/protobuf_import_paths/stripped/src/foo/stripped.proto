@@ -1,0 +1,7 @@
+syntax = "proto3";
+
+package example.foo;
+
+message Stripped {
+  string name = 1;
+}

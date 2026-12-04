@@ -1,0 +1,7 @@
+syntax = "proto3";
+
+package example.bar;
+
+message Prefixed {
+  string name = 1;
+}

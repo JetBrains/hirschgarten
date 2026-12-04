@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package app1;
+
+import "api/service.proto";
+
+message App {
+  v1.Service service = 1;
+}

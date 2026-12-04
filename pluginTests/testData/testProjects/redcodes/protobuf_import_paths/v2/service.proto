@@ -1,0 +1,7 @@
+syntax = "proto3";
+
+package v2;
+
+message Service {
+  string name = 1;
+}

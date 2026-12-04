@@ -6,12 +6,12 @@
     <module name="intellij.bazel.commons"/>
     <module name="intellij.bazel.core"/>
     <module name="intellij.libraries.bazel.aspect.sdk"/>
-    <module name="intellij.libraries.mvstore"/>
     <module name="intellij.platform.backend.workspace"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.ide"/>
     <module name="intellij.platform.ide.core"/>
     <module name="intellij.platform.projectModel"/>
+    <module name="intellij.platform.projectModel.impl"/>
     <module name="intellij.platform.util.ex"/>
     <module name="intellij.platform.workspace.storage"/>
     <module name="intellij.protoeditor.core"/>
@@ -19,7 +19,7 @@
   <!-- endregion -->
 
   <extensions defaultExtensionNs="org.jetbrains.bazel">
-    <projectSyncHook implementation="org.jetbrains.bazel.protobuf.BazelProtobufSyncHook" />
+    <syncWorkspaceImporterFactory implementation="org.jetbrains.bazel.protobuf.workspace.BazelProtoWorkspaceImporter$Factory"/>
     <targetKindProvider implementation="org.jetbrains.bazel.protobuf.ProtobufTargetKindProvider" />
     <languageClassProvider implementation="org.jetbrains.bazel.protobuf.ProtobufLanguageClassProvider" />
     <languagePlugin implementation="org.jetbrains.bazel.protobuf.ProtobufLanguagePlugin"/>
@@ -27,7 +27,11 @@
     <workspaceTypeContributor implementation="org.jetbrains.bazel.protobuf.target.ProtobufWorkspaceTypeContributor"/>
   </extensions>
 
+  <extensions defaultExtensionNs="com.intellij">
+    <workspaceModel.fileIndexContributor implementation="org.jetbrains.bazel.protobuf.workspace.BazelProtoWorkspaceFileIndexContributor"/>
+  </extensions>
+
   <extensions defaultExtensionNs="com.intellij.protobuf">
-    <fileResolveProvider implementation="org.jetbrains.bazel.protobuf.BazelProtobufFileResolveProvider" />
+    <fileResolveProvider implementation="org.jetbrains.bazel.protobuf.workspace.BazelProtobufFileResolveProvider" order="first, before settings"/>
   </extensions>
 </idea-plugin>

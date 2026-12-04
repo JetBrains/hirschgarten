@@ -1,0 +1,13 @@
+load("@protobuf//bazel:java_proto_library.bzl", "java_proto_library")
+load("@protobuf//bazel:proto_library.bzl", "proto_library")
+
+proto_library(
+    name = "app_proto",
+    srcs = ["app.proto"],
+    deps = ["//v1:api_proto"],
+)
+
+java_proto_library(
+    name = "app_java_proto",
+    deps = [":app_proto"],
+)
