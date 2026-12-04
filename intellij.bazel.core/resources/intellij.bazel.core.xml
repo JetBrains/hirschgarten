@@ -192,6 +192,7 @@
 
   <extensions defaultExtensionNs="com.intellij">
 
+    <vfs.projectBulkListener implementation="org.jetbrains.bazel.workspace.fileEvents.BazelFileEventListener"/>
     <activityTracker implementation="org.jetbrains.bazel.startup.BazelStartupActivityTracker"/>
     <runConfigurationProducer implementation="org.jetbrains.bazel.ui.gutters.BazelRunConfigurationFromTargetProducer"/>
     <runConfigurationProducer implementation="org.jetbrains.bazel.runnerAction.SyntheticRunConfigurationProducer"/>
@@ -803,12 +804,5 @@
       />
     </group>
   </actions>
-
-  <applicationListeners>
-    <listener
-      class="org.jetbrains.bazel.workspace.fileEvents.BazelFileEventListener"
-      topic="com.intellij.openapi.vfs.newvfs.BulkFileListenerBackgroundable"
-    />
-  </applicationListeners>
 
 </idea-plugin>

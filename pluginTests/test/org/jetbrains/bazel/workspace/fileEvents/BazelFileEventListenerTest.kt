@@ -229,6 +229,27 @@ class BazelFileEventListenerTest {
   }
 
   @Test
+  fun `source file in a renamed directory moves between modules`() {
+    val directory = project.rootDir.createDirectory("src").createDirectory("dir1")
+    val file = directory.createFile("aaa", "java")
+
+    createEvent(file).process().shouldBeTrue()
+    file.assertFileBelongsToTargets(
+      target1 to true,
+      target2 to false,
+    )
+
+    // the VFS sends one event for the directory
+    runWriteActionAndWait { directory.rename(requestor, "dir2") }
+    renameEvent(directory, "dir1", "dir2").process().shouldBeTrue()
+
+    file.assertFileBelongsToTargets(
+      target1 to false,
+      target2 to true,
+    )
+  }
+
+  @Test
   fun `source file copy`() {
     val src = project.rootDir.createDirectory("src")
     val file = src.createFile("aaa", "java")

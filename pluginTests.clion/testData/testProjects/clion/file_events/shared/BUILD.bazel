@@ -1,0 +1,14 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary")
+load(":copt_transition.bzl", "copt_transition_binary")
+
+cc_binary(
+    name = "shared",
+    srcs = glob(["*.cc"]),
+)
+
+# the transition builds the binary in a second configuration
+copt_transition_binary(
+    name = "shared_foo",
+    binary = ":shared",
+    copts = ["-DFOO"],
+)

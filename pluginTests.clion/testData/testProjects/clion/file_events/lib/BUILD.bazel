@@ -1,0 +1,15 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+cc_library(
+    name = "lib",
+    srcs = glob(
+        [
+            "*.c",
+            "*.cc",
+            "*.h",
+        ],
+        allow_empty = True,
+    ),
+    copts = ["-DGLOB_COPT"],
+    defines = ["GLOB_DEFINE=1"],
+)
