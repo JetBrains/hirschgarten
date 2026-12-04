@@ -19,6 +19,87 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
     val primitiveTypeBooleanNotNullable = ValueTypeMetadata.SimpleType.PrimitiveType(isNullable = false, type = "Boolean")
     var typeMetadata: StorageTypeMetadata
     typeMetadata = EntityMetadata(
+      fqName = "org.jetbrains.bazel.clion.workspace.entities.CcResolveConfigurationTargetsEntity",
+      entityDataFqName = "org.jetbrains.bazel.clion.workspace.entities.impl.CcResolveConfigurationTargetsEntityData",
+      supertypes = listOf("com.intellij.platform.workspace.storage.WorkspaceEntity"),
+      properties = listOf(
+        OwnPropertyMetadata(
+          isComputable = false,
+          isKey = false,
+          isOpen = false,
+          name = "entitySource",
+          valueType = ValueTypeMetadata.SimpleType.CustomType(
+            isNullable = false,
+            typeMetadata = FinalClassMetadata.KnownClass(
+              fqName = "com.intellij.platform.workspace.storage.EntitySource",
+            ),
+          ),
+          withDefault = false,
+        ),
+        OwnPropertyMetadata(
+          isComputable = false,
+          isKey = false,
+          isOpen = false,
+          name = "resolveConfigurationId",
+          valueType = primitiveTypeStringNotNullable,
+          withDefault = false,
+        ),
+        OwnPropertyMetadata(
+          isComputable = false,
+          isKey = false,
+          isOpen = false,
+          name = "targetKeys",
+          valueType = ValueTypeMetadata.ParameterizedType(
+            generics = listOf(
+              ValueTypeMetadata.SimpleType.CustomType(
+                isNullable = false,
+                typeMetadata = FinalClassMetadata.ClassMetadata(
+                  fqName = "org.jetbrains.bazel.workspacemodel.entities.WorkspaceModelTargetKey",
+                  properties = listOf(
+                    OwnPropertyMetadata(
+                      isComputable = false,
+                      isKey = false,
+                      isOpen = false,
+                      name = "aspectIds",
+                      valueType = ValueTypeMetadata.ParameterizedType(
+                        generics = listOf(
+                          primitiveTypeStringNotNullable,
+                        ),
+                        primitive = primitiveTypeListNotNullable,
+                      ),
+                      withDefault = false,
+                    ),
+                    OwnPropertyMetadata(
+                      isComputable = false,
+                      isKey = false,
+                      isOpen = false,
+                      name = "configuration",
+                      valueType = primitiveTypeStringNullable,
+                      withDefault = false,
+                    ),
+                    OwnPropertyMetadata(
+                      isComputable = false,
+                      isKey = false,
+                      isOpen = false,
+                      name = "label",
+                      valueType = primitiveTypeStringNotNullable,
+                      withDefault = false,
+                    ),
+                  ),
+                  supertypes = listOf(),
+                ),
+              ),
+            ),
+            primitive = primitiveTypeListNotNullable,
+          ),
+          withDefault = false,
+        ),
+      ),
+      extProperties = listOf(),
+      isAbstract = false,
+    )
+    addMetadata(typeMetadata)
+    typeMetadata = EntityMetadata(
       fqName = "org.jetbrains.bazel.clion.workspace.entities.CcToolchainCompilerInfoEntity",
       entityDataFqName = "org.jetbrains.bazel.clion.workspace.entities.impl.CcToolchainCompilerInfoEntityData",
       supertypes = listOf("com.intellij.platform.workspace.storage.WorkspaceEntity"),
@@ -440,8 +521,12 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
   }
 
   override fun initializeMetadataHash() {
-    addMetadataHash(typeFqn = "org.jetbrains.bazel.clion.workspace.entities.CcToolchainCompilerInfoEntity", metadataHash = 652374286)
+    addMetadataHash(
+      typeFqn = "org.jetbrains.bazel.clion.workspace.entities.CcResolveConfigurationTargetsEntity",
+      metadataHash = -1114914697,
+    )
     addMetadataHash(typeFqn = "org.jetbrains.bazel.workspacemodel.entities.WorkspaceModelTargetKey", metadataHash = -2063063629)
+    addMetadataHash(typeFqn = "org.jetbrains.bazel.clion.workspace.entities.CcToolchainCompilerInfoEntity", metadataHash = 652374286)
     addMetadataHash(typeFqn = "org.jetbrains.bsp.protocol.OutputLocation", metadataHash = 1431381847)
     addMetadataHash(typeFqn = "org.jetbrains.bsp.protocol.OutputLocation\$External", metadataHash = -449464191)
     addMetadataHash(typeFqn = "org.jetbrains.bsp.protocol.OutputLocation\$Host", metadataHash = -382012921)

@@ -83,6 +83,10 @@
     <buildConfigurationProvider implementation="org.jetbrains.bazel.clion.run.BazelBuildConfigurationProvider"/>
   </extensions>
 
+  <projectListeners>
+    <listener class="org.jetbrains.bazel.clion.workspace.CcRunConfigurationListener" topic="com.intellij.execution.RunManagerListener"/>
+  </projectListeners>
+
   <actions resource-bundle="messages.BazelCLionCoreBundle">
     <group id="Bazel.CLion.DebugActions">
       <action id="Bazel.CLion.DebugBazelConfiguration" class="org.jetbrains.bazel.clion.debug.DebugBazelConfigurationAction"/>
