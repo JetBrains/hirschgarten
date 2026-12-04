@@ -1,0 +1,14 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+# both targets compile common.cc, so the file is in the configurations of both
+cc_library(
+    name = "first",
+    srcs = glob(["common.cc", "first*.cc"]),
+    copts = ["-DFIRST_COPT"],
+)
+
+cc_library(
+    name = "second",
+    srcs = glob(["common.cc", "second*.cc"]),
+    copts = ["-DSECOND_COPT"],
+)

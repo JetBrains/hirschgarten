@@ -12,7 +12,6 @@ import com.intellij.platform.util.coroutines.flow.mapStateIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.commons.RepoMapping
 import org.jetbrains.bazel.commons.RuleType
@@ -63,6 +62,14 @@ class CachedSnapshotView(val snapshot: WorkspaceSnapshot) {
       .associateBy { it.key }
 
   val infos: List<BuildTargetInfo> = target2Info.values.toList()
+
+  /**
+   * All keys of a label: one for each configuration and set of aspects of the label.
+   * The map also has the keys beyond the import depth, for example the key of a target in a transition.
+   */
+  val label2AllKeys: Map<Label, List<WorkspaceTargetKey>> by lazy {
+    snapshot.targets.allTargetInfos().map { it.key }.groupBy { it.label }
+  }
 
   val label2Info: Map<Label, BuildTargetInfo> =
     label2Key.mapNotNull { (label, key) -> target2Info[key]?.let { label to it } }.toMap()
@@ -193,6 +200,17 @@ fun TargetStorage.getBuildTarget(label: Label): BuildTarget? {
   val view = views.value
   val key = canonicalLabel(label)?.let { view.label2Key[it] } ?: return null
   return view.snapshot.targets.findTargetByKey(key)
+}
+
+/**
+ * Returns all targets of [label], one for each configuration and set of aspects.
+ * [getBuildTarget] returns only one of them, and only a target within the import depth.
+ */
+@ApiStatus.Internal
+fun TargetStorage.getBuildTargets(label: Label): List<BuildTarget> {
+  val view = views.value
+  val keys = canonicalLabel(label)?.let { view.label2AllKeys[it] } ?: return emptyList()
+  return keys.mapNotNull { view.snapshot.targets.findTargetByKey(it) }
 }
 
 val Project.targetStorage: TargetStorage

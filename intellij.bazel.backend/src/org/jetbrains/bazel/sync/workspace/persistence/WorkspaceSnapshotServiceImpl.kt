@@ -2,8 +2,6 @@ package org.jetbrains.bazel.sync.workspace.persistence
 
 import com.intellij.configurationStore.SettingsSavingComponent
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.extensions.ExtensionPointName
-import com.intellij.openapi.externalSystem.autolink.mapExtensionSafe
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import kotlinx.coroutines.CoroutineScope

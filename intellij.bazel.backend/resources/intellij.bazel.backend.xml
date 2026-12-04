@@ -95,6 +95,11 @@
       interface="org.jetbrains.bazel.sync.workspace.importer.BazelWorkspaceImporterFactory"
       qualifiedName="org.jetbrains.bazel.syncWorkspaceImporterFactory"
     />
+    <extensionPoint
+      dynamic="true"
+      interface="org.jetbrains.bazel.sync.workspace.importer.BazelWorkspaceUpdaterFactory"
+      qualifiedName="org.jetbrains.bazel.workspaceUpdaterFactory"
+    />
     <extensionPoint qualifiedName="org.jetbrains.bazel.indexableContentContributor"
                     interface="org.jetbrains.bazel.workspace.indexing.IndexableContentContributor"
                     dynamic="true"

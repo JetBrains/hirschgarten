@@ -27,11 +27,11 @@ import org.jetbrains.bsp.protocol.TaskId
  * on external factors like other language data that its own.
  *
  * **NOTE:** Each [BazelWorkspaceImporter] should aim to be a pure function,
- * importers should only realy on [WorkspaceSnapshot] as a source of truth for import input data
+ * importers should only rely on [WorkspaceSnapshot] as a source of truth for import input data
  *
  * **RECOMMENDATION:** Each [BazelWorkspaceImporter] should import exactly single language/technology,
- * in case of importer outputing model being shared among multiple languages/technologies, it's
- * importer responsiblity to provide extensions for extending its own behavior.
+ * in case of importer output model being shared among multiple languages/technologies, it's
+ * importer responsibility to provide extensions for extending its own behavior.
  */
 @ApiStatus.Internal
 interface BazelWorkspaceImporter {
@@ -159,5 +159,5 @@ sealed interface WorkspaceImporterPhase {
    * application if concept of workspace model application is present in invocation environment.
    */
   data object PostProcessing : WorkspaceImporterPhase
-
 }
+

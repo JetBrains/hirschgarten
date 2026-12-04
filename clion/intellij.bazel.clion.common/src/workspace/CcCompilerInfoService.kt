@@ -10,6 +10,7 @@ import com.jetbrains.cidr.lang.workspace.compiler.OCCompilerId
 import com.jetbrains.cidr.lang.workspace.compiler.OCCompilerKind
 import com.jetbrains.cidr.lang.workspace.compiler.UnknownCompilerKind
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.bazel.clion.workspace.entities.CcToolchainCompilerInfoEntity
 import org.jetbrains.bazel.clion.workspace.entities.toolchainKey
 import org.jetbrains.bazel.sync.workspace.snapshot.OutputLocationCollectionBuilder
@@ -50,12 +51,18 @@ private fun loadCompilerSettings(storage: EntityStorage): Map<WorkspaceTargetKey
     .associate { entity -> entity.toolchainKey to entity.toCompilerInfo() }
 }
 
-private fun compilerKindById(id: String): OCCompilerKind = when (id) {
+/**
+ * Returns the compiler kind of [id], as [CcCompilerResolver] gave it to the sync: a wrapper of the plugin, else a kind of a provider.
+ * The id of a configuration takes the id of the kind, so the kind must keep its id, for example `clang-cl`.
+ */
+@ApiStatus.Internal
+@VisibleForTesting
+fun compilerKindById(id: String): OCCompilerKind = when (id) {
   OCCompilerId.CLANG.toString() -> CcCompilerKind.CLANG
   OCCompilerId.GCC.toString() -> CcCompilerKind.GCC
   OCCompilerId.APPLE_CLANG.toString() -> CcCompilerKind.APPLE_CLANG
   OCCompilerId.MSVC.toString() -> MSVCCompilerKind // no wrapper required for MSVC
-  else -> UnknownCompilerKind
+  else -> OCCompilerKind.values().firstOrNull { it.id.toString() == id } ?: UnknownCompilerKind
 }
 
 private fun CcToolchainCompilerInfoEntity.toCompilerInfo(): CcCompilerInfo = CcCompilerInfo(

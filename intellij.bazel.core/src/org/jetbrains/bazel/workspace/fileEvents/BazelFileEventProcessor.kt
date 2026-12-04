@@ -8,6 +8,7 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.externalSystem.autolink.mapExtensionSafe
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.roots.ProjectRootManager
@@ -53,6 +54,9 @@ import org.jetbrains.bazel.sync.ProjectDirtyStateService
 import org.jetbrains.bazel.sync.ProjectSyncService
 import org.jetbrains.bazel.sync.environment.bazelProjectInfo
 import org.jetbrains.bazel.sync.status.SyncStatusService
+import org.jetbrains.bazel.sync.workspace.importer.BazelWorkspaceUpdater
+import org.jetbrains.bazel.sync.workspace.importer.BazelWorkspaceUpdaterFactory
+import org.jetbrains.bazel.sync.workspace.importer.WorkspaceUpdaterContext
 import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotService
 import org.jetbrains.bazel.target.ModuleTargetService
 import org.jetbrains.bazel.target.targetStorage
@@ -61,6 +65,7 @@ import org.jetbrains.bazel.ui.status.BazelFileStatusRefresher
 import org.jetbrains.bazel.workspace.bazelProjectDirectoriesEntity
 import org.jetbrains.bazel.workspace.fileEvents.SimplifiedFileEvent.Create
 import org.jetbrains.bazel.workspace.fileEvents.SimplifiedFileEvent.CreateDirectory
+import org.jetbrains.bazel.workspace.fileEvents.SimplifiedFileEvent.MoveInDirectory
 import org.jetbrains.bazel.workspace.indexing.IndexableContentCollector
 import org.jetbrains.bazel.workspacemodel.entities.bazelModuleExtension
 import org.jetbrains.bazel.workspacemodel.entities.modifyBazelProjectDirectoriesEntity
@@ -269,15 +274,24 @@ open class DefaultBazelFileEventProcessor(private val project: Project) : BazelF
   ): BazelFileEventProcessorResult {
     val planarizedEvents = events.flatMap { event ->
       if (event is CreateDirectory) {
-        collectCreatedFiles(event.newVirtualFile)
+        collectFilesUnder(event.newVirtualFile) { file -> Create(file.path, file) }
       } else if (event.newVirtualFile?.isDirectory == true) {
-        emptyList() // ignore other directory events
+        collectMovedFiles(event)
       } else {
         listOf(event)
       }
     }
 
-    val sourceProcessingResult = doProcessSourceFileEvents(planarizedEvents.filter { it.affectsSourceFile(project) }, context)
+    val updaterContext = WorkspaceUpdaterContext(
+      project = project,
+      vfuManager = context.urlManager,
+      workspaceModel = context.workspaceModel,
+      currentSnapshot = context.workspaceSnapshot,
+      entityStorageDiff = context.entityStorageDiff,
+    )
+    val updaters = BazelWorkspaceUpdaterFactory.EP_NAME.mapExtensionSafe { it.createWorkspaceUpdater(updaterContext) }
+
+    val sourceProcessingResult = doProcessSourceFileEvents(planarizedEvents.filter { it.affectsSourceFile(project) }, context, updaters)
     val sourceModelChanged = sourceProcessingResult.removedFromModel.isNotEmpty() || sourceProcessingResult.addedToModel.isNotEmpty()
 
     doProcessBazelFileEvents(planarizedEvents.filter { it.affectsBazelConfigFile() })
@@ -293,27 +307,53 @@ open class DefaultBazelFileEventProcessor(private val project: Project) : BazelF
       }
     }
 
+    for (updater in updaters) {
+      try {
+        updater.commit()
+      }
+      catch (e: Throwable) {
+        rethrowControlFlowException(e)
+        logger.error(e)
+      }
+    }
+
     return sourceProcessingResult
   }
 
-  private fun collectCreatedFiles(root: VirtualFile?): List<Create> {
+  /**
+   * Turns a move or a rename of a directory into a [MoveInDirectory] for each file in it.
+   * The directory is at its new path after the event, so the walk finds its files there.
+   * Any other directory event gives nothing.
+   * A deleted directory has no files to walk, so its files stay in the model until the next sync.
+   */
+  private fun collectMovedFiles(event: SimplifiedFileEvent): List<SimplifiedFileEvent> {
+    val oldDirectory = event.fileRemoved ?: return emptyList()
+    if (event.fileAdded == null) return emptyList()
+    val directory = event.newVirtualFile ?: return emptyList()
+
+    return collectFilesUnder(directory) { file ->
+      VfsUtilCore.getRelativePath(file, directory)?.let { MoveInDirectory(oldDirectory.resolve(it), file) }
+    }
+  }
+
+  private fun collectFilesUnder(root: VirtualFile?, toEvent: (VirtualFile) -> SimplifiedFileEvent?): List<SimplifiedFileEvent> {
     if (root == null || !root.isValid) return emptyList()
     val projectRootPath = project.rootDir.toNioPath() // enqueue method ensures it exists
 
-    val filesInDirectory = ArrayList<Create>()
+    val filesInDirectory = ArrayList<SimplifiedFileEvent>()
     try {
       ProjectFileIndex.getInstance(project).iterateContentUnderDirectory(root) { file ->
         if (!file.isValid) return@iterateContentUnderDirectory true
         if (!file.isDirectory) {
-          val createFileEvent = Create(file.path, file)
-          if (createFileEvent.shouldBeProcessed(project, projectRootPath))
-            filesInDirectory.add(createFileEvent)
+          val fileEvent = toEvent(file)
+          if (fileEvent != null && fileEvent.shouldBeProcessed(project, projectRootPath))
+            filesInDirectory.add(fileEvent)
         }
         true
       }
     }
     catch (ex: IllegalArgumentException) {
-      logger.debug("Stopped collecting created files for stale directory ${root.path}", ex)
+      logger.debug("Stopped collecting files for stale directory ${root.path}", ex)
     }
     return filesInDirectory
   }
@@ -356,7 +396,11 @@ open class DefaultBazelFileEventProcessor(private val project: Project) : BazelF
     return true
   }
 
-  private suspend fun doProcessSourceFileEvents(events: List<SimplifiedFileEvent>, context: ProcessingContext): BazelFileEventProcessorResult {
+  private suspend fun doProcessSourceFileEvents(
+    events: List<SimplifiedFileEvent>,
+    context: ProcessingContext,
+    updaters: List<BazelWorkspaceUpdater>,
+  ): BazelFileEventProcessorResult {
     if (events.isEmpty()) return BazelFileEventProcessorResult.EMPTY
     val failedEvalPaths = ArrayDeque<Path>()
     val targetsByPath: Map<Path, List<Label>> =
@@ -397,6 +441,12 @@ open class DefaultBazelFileEventProcessor(private val project: Project) : BazelF
         if (removedFile != null && oldTargets.isNotEmpty() && visitedRemovedPaths.add(removedFile)) {
           targetUtils.removeFileToTargetIdEntry(removedFile)
           oldTargets.forEach { toRemove ->
+            val newPath = addedFile?.takeIf { toRemove !in newTargets }
+            if (updaters.any { it.handles { removeFileFromTarget(toRemove, removedFile, newPath) } }) {
+              removedFromWSM.add(removedFile)
+              return@forEach
+            }
+
             for (module in toRemove.toModuleEntities(context.workspaceSnapshot, project)) {
               val contentRoots = module.contentRoots.filter {
                 it.url == removedFileUrl ||
@@ -413,6 +463,11 @@ open class DefaultBazelFileEventProcessor(private val project: Project) : BazelF
         if (addedFile != null && newTargets.isNotEmpty() && visitedAddedPaths.add(addedFile) && addedFileUrl != null) {
           targetUtils.addFileToTargetIdEntry(addedFile, newTargets)
           newTargets.forEach { toAdd ->
+            if (updaters.any { it.handles { addFileToTarget(toAdd, addedFile) } }) {
+              addedToWSM.add(addedFile)
+              return@forEach
+            }
+
             for (module in toAdd.toModuleEntities(context.workspaceSnapshot, project)) {
               if (addFileToModule(addedFileUrl, context.entityStorageDiff, module)) {
                 addedToWSM.add(addedFile)
@@ -560,6 +615,18 @@ open class DefaultBazelFileEventProcessor(private val project: Project) : BazelF
     val taskId: TaskId,
     val progressReporter: BazelFileEventProgressReporter,
   )
+}
+
+/** Returns `false` when [action] fails, so the default processing handles the file. */
+private suspend fun BazelWorkspaceUpdater.handles(action: suspend BazelWorkspaceUpdater.() -> Boolean): Boolean {
+  return try {
+    action()
+  }
+  catch (e: Throwable) {
+    rethrowControlFlowException(e)
+    logger.error(e)
+    false
+  }
 }
 
 private fun Label.toModuleEntities(storage: ImmutableEntityStorage, project: Project): List<ModuleEntity> =

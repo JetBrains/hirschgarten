@@ -12,6 +12,7 @@ import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
+import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.commons.LanguageClass
@@ -130,6 +131,13 @@ sealed class SimplifiedFileEvent private constructor(
 
   class Rename(originalEvent: VFilePropertyChangeEvent)
     : SimplifiedFileEvent(fileRemoved = originalEvent.oldPath, fileAdded = originalEvent.newPath, newVirtualFile = originalEvent.file)
+
+  /**
+   * A file in a moved or a renamed directory. The VFS sends an event only for the directory.
+   * [fileRemoved] is the path of the file before the change of the directory.
+   */
+  class MoveInDirectory(fileRemoved: Path, file: VirtualFile)
+    : SimplifiedFileEvent(fileRemoved = fileRemoved, fileAdded = file.toNioPathOrNull(), newVirtualFile = file)
 
   companion object {
     fun from(event: VFileEvent): SimplifiedFileEvent? =

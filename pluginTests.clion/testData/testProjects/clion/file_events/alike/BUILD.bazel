@@ -1,0 +1,20 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+# both targets have only common.cc, so their files do not tell their configurations apart
+cc_library(
+    name = "first",
+    srcs = glob(
+        ["common.cc", "first*.cc"],
+        allow_empty = True,
+    ),
+    copts = ["-DFIRST_COPT"],
+)
+
+cc_library(
+    name = "second",
+    srcs = glob(
+        ["common.cc", "second*.cc"],
+        allow_empty = True,
+    ),
+    copts = ["-DSECOND_COPT"],
+)
