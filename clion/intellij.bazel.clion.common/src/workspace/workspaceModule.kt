@@ -7,13 +7,18 @@ import com.intellij.platform.workspace.jps.entities.ModuleId
 import com.intellij.platform.workspace.jps.entities.ModuleSourceDependency
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.MutableEntityStorage
+import org.jetbrains.bazel.clion.workspace.entities.CcResolveConfigurationTargetsEntity
 import org.jetbrains.bazel.clion.workspace.entities.CcToolchainCompilerInfoEntity
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
 import org.jetbrains.bazel.workspacemodel.entities.WorkspaceModelTargetKey
 
 internal const val CC_WORKSPACE_MODULE_NAME: String = ".cc-workspace"
 
-internal fun addCcWorkspaceModule(builder: MutableEntityStorage, entitySource: EntitySource) {
+internal fun addCcWorkspaceModule(
+  builder: MutableEntityStorage,
+  entitySource: EntitySource,
+  configurations: List<CcResolveConfiguration>,
+) {
   builder.addEntity(
     ModuleEntity(
       name = CC_WORKSPACE_MODULE_NAME,
@@ -21,6 +26,12 @@ internal fun addCcWorkspaceModule(builder: MutableEntityStorage, entitySource: E
       entitySource = entitySource,
     )
   )
+
+  for (configuration in configurations) {
+    builder.addEntity(
+      CcResolveConfigurationTargetsEntity.create(configuration.id.encode(), configuration.targets, entitySource),
+    )
+  }
 }
 
 /** `null` before the sync applies the project model, and for a project that Bazel did not import. */

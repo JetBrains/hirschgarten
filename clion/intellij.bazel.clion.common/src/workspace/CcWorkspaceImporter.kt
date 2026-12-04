@@ -15,7 +15,6 @@ import org.jetbrains.bazel.sync.workspace.importer.WorkspaceImporterContext
 import org.jetbrains.bazel.sync.workspace.importer.WorkspaceImporterPhase
 import org.jetbrains.bazel.sync.workspace.importer.WorkspaceImporterResult
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot
-import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
 import org.jetbrains.bsp.protocol.TaskId
 
 @ApiStatus.Internal
@@ -33,7 +32,6 @@ internal class CcWorkspaceImporter(val context: WorkspaceImporterContext) : Baze
   }
 
   private var configurations: List<CcResolveConfiguration> = emptyList()
-  private var toolchain2Compiler: Map<WorkspaceTargetKey, CcCompilerInfo> = emptyMap()
 
   /** The sync has no C/C++ target to import, but the model of a previous sync is still there. */
   private var clearPreviousModel = false
@@ -68,9 +66,8 @@ internal class CcWorkspaceImporter(val context: WorkspaceImporterContext) : Baze
     val target2Compiler = target2Toolchain.mapValues { toolchain2Compiler[it.value] }
 
     this.configurations = subtask(snapshot, "cc.import.task.equivalence.classes", taskId) { buildEquivalenceClasses(target2Compiler) }
-    this.toolchain2Compiler = toolchain2Compiler
 
-    addCcWorkspaceModule(phase.builder, phase.entitySource)
+    addCcWorkspaceModule(phase.builder, phase.entitySource, configurations)
     addCcCompilerInfoEntities(phase.builder, phase.entitySource, toolchain2Compiler)
 
     return WorkspaceImporterResult.Success
@@ -101,7 +98,6 @@ internal class CcWorkspaceImporter(val context: WorkspaceImporterContext) : Baze
     finally {
       Disposer.dispose(workspace)
       configurations = emptyList()
-      toolchain2Compiler = emptyMap()
     }
 
     return WorkspaceImporterResult.Success
