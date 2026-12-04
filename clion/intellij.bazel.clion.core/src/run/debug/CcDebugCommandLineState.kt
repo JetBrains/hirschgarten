@@ -15,6 +15,7 @@ import com.intellij.util.system.OS
 import com.intellij.xdebugger.XDebugProcess
 import com.intellij.xdebugger.XDebugSession
 import com.intellij.xdebugger.impl.XDebugSessionImpl
+import com.jetbrains.cidr.cpp.execution.CLionRunEnvironmentAwareLauncher
 import com.jetbrains.cidr.cpp.execution.debugger.backend.CLionGdbDebugProfileType
 import com.jetbrains.cidr.cpp.execution.debugger.backend.CLionLldbDebugProfileType
 import com.jetbrains.cidr.cpp.toolchains.CPPEnvironment
@@ -30,8 +31,11 @@ import com.jetbrains.cidr.execution.debugger.backend.dap.profile.DapDebugProfile
 import com.jetbrains.cidr.execution.debugger.backend.dap.profile.DapDebugProfileType
 import com.jetbrains.cidr.execution.runOnEDT
 import org.jetbrains.bazel.clion.sync.CC_TEST_KIND
+import org.jetbrains.bazel.clion.workspace.CcDebugSessionConfigurations
+import org.jetbrains.bazel.clion.workspace.CcTargetUtils
 import org.jetbrains.bazel.commons.RepoMapping
 import org.jetbrains.bazel.commons.getLocalRepositories
+import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.run.commandLine.scriptPathCommandLine
 import org.jetbrains.bazel.run.config.BazelRunConfiguration
 import org.jetbrains.bazel.run.state.AbstractGenericTestState
@@ -40,9 +44,12 @@ import org.jetbrains.bazel.run.state.HasTestFilter
 import org.jetbrains.bazel.run.task.BazelTestTaskListener
 import org.jetbrains.bazel.run.testResults.TestXmlParser
 import org.jetbrains.bazel.sync.environment.bazelProjectInfo
+import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot
+import org.jetbrains.bazel.sync.workspace.snapshot.allTargets
 import org.jetbrains.bazel.sync.workspace.snapshot.workspaceSnapshotOrNull
 import org.jetbrains.bazel.taskEvents.BazelTaskEventsService
 import org.jetbrains.bazel.utils.ExecutableInfo
+import org.jetbrains.bsp.protocol.BuildTarget
 import org.jetbrains.bsp.protocol.TaskGroupId
 import java.nio.file.Path
 
@@ -63,9 +70,13 @@ internal class CcDebugCommandLineState(
 }
 
 private class CcCidrLauncher(private val environment: ExecutionEnvironment, private val bazelState: GenericRunConfigurationState) :
-  CidrLauncher() {
+  CidrLauncher(), CLionRunEnvironmentAwareLauncher {
+
+  private val cachedRunEnvironment: CPPEnvironment? by lazy { findRunEnvironment() }
 
   override fun getProject(): Project = environment.project
+
+  override fun getRunEnvironment(): CPPEnvironment? = cachedRunEnvironment
 
   override fun createDebugProcess(state: CommandLineState, session: XDebugSession): XDebugProcess {
     val ccState = state as CcDebugCommandLineState
@@ -106,7 +117,7 @@ private class CcCidrLauncher(private val environment: ExecutionEnvironment, priv
       project = project,
       isElevated = false,
       isEmulateTerminal = false,
-      environment = DEBUG_ENVIRONMENT,
+      environment = cachedRunEnvironment ?: DEBUG_ENVIRONMENT,
     )
 
     // external paths must be mapped before the workspace root, since one is a prefix of the other
@@ -190,6 +201,29 @@ private class CcCidrLauncher(private val environment: ExecutionEnvironment, priv
 
   override fun createProcess(state: CommandLineState): ProcessHandler? {
     throw UnsupportedOperationException("run is handled by the generic Bazel handler")
+  }
+
+  private fun findRunEnvironment(): CPPEnvironment? {
+    val label = BazelRunConfiguration.get(environment).targets.singleOrNull() ?: return null
+    val snapshot = project.workspaceSnapshotOrNull ?: return null
+    val target = findDebugTarget(snapshot, label) ?: return null
+    val compiler = CcTargetUtils.findCompiler(project, snapshot, target) ?: return null
+
+    return compiler.toolEnvironment as? CPPEnvironment ?: DEBUG_ENVIRONMENT
+  }
+
+  /**
+   * Returns the target of the last debug session, because only the debug build knows the
+   * configuration of the target. Without such a session, fallback to manually resolving the label
+   * if possible i.e. unique.
+   */
+  private fun findDebugTarget(snapshot: WorkspaceSnapshot, label: Label): BuildTarget? {
+    val sessionTarget = CcDebugSessionConfigurations.getInstance(project).targets.firstOrNull()
+    if (sessionTarget != null && sessionTarget.label == label) {
+      snapshot.targets.findTargetByKey(sessionTarget)?.let { return it }
+    }
+
+    return snapshot.allTargets.singleOrNull { it.key.label == label }
   }
 }
 
