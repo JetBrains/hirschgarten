@@ -39,7 +39,8 @@ internal class BazelAttachSourcesProvider() : AttachSourcesProvider {
 
     private fun performInternal(libraries: List<Library>): ActionCallback {
       return ActionCallback().apply {
-        ApplicationManager.getApplication().executeOnPooledThread {
+        val application = ApplicationManager.getApplication()
+        application.executeOnPooledThread {
           try {
             val (libsWithEmptySources, libsWithSources) = libraries.partition { library ->
               library.getFiles(OrderRootType.SOURCES).isEmpty()
@@ -64,14 +65,12 @@ internal class BazelAttachSourcesProvider() : AttachSourcesProvider {
                     }
                     model.commit()
                   }
-                  setDone()
                 },
               )
-            } else {
-              setDone()
             }
+            application.invokeLater { setDone() }
           } catch (e: Exception) {
-            reject(e.message)
+            application.invokeLater { reject(e.message) }
           }
         }
       }
