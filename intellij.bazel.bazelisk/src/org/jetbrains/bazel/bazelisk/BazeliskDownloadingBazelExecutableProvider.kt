@@ -83,7 +83,9 @@ internal class BazeliskDownloadingBazelExecutableProvider : BazelExecutableProvi
 
     log.info("Downloading Bazelisk to the cache folder: ${bazeliskFile.toAbsolutePath()}")
 
-    // Each download has its own file. The plugin moves the download to bazeliskFile only after the checksum check.
+    // Each download has its own file. The plugin moves a copy of the download to bazeliskFile only after the checksum check.
+    // A process that the IDE starts during the download can inherit a write handle to downloadFile and keep it after its own exec.
+    // Linux refuses to run a file that is open for writing ("Text file busy"), so the plugin runs a copy with a new inode.
     val downloadFile = try {
       Files.createTempFile(cacheDir, "${bazeliskFile.fileName}-", ".download")
     }
@@ -91,6 +93,7 @@ internal class BazeliskDownloadingBazelExecutableProvider : BazelExecutableProvi
       log.error("Could not create a temporary file for the Bazelisk download", e)
       return null
     }
+    val executableFile = downloadFile.resolveSibling("${downloadFile.fileName}.executable")
     try {
       withBackgroundProgress(project, BazelBazeliskBundle.message("bazel.project.downloading.bazelisk")) {
         reportSequentialProgress { reporter ->
@@ -99,8 +102,9 @@ internal class BazeliskDownloadingBazelExecutableProvider : BazelExecutableProvi
           }
           reporter.nextStep(endFraction = 100, BazelBazeliskBundle.message("bazel.project.downloading.bazelisk.setting_permissions")) {
             checkFileSha256Checksum(downloadFile, expectedSha256)
-            NioFiles.setExecutable(downloadFile)
-            Files.move(downloadFile, bazeliskFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            Files.copy(downloadFile, executableFile)
+            NioFiles.setExecutable(executableFile)
+            Files.move(executableFile, bazeliskFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
           }
         }
       }
@@ -108,10 +112,13 @@ internal class BazeliskDownloadingBazelExecutableProvider : BazelExecutableProvi
       return bazeliskFile
     }
     catch (e: Throwable) {
-      Files.deleteIfExists(downloadFile)
+      Files.deleteIfExists(executableFile)
       rethrowControlFlowException(e)
       log.error("Failed to download bazelisk", e)
       return null
+    }
+    finally {
+      Files.deleteIfExists(downloadFile)
     }
   }
 
