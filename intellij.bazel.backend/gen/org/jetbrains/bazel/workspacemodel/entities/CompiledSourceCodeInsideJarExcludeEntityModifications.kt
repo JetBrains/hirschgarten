@@ -14,7 +14,6 @@ import org.jetbrains.bazel.workspacemodel.entities.impl.CompiledSourceCodeInside
 @Internal
 @GeneratedCodeApiVersion(3)
 interface CompiledSourceCodeInsideJarExcludeEntityBuilder : WorkspaceEntityBuilder<CompiledSourceCodeInsideJarExcludeEntity> {
-  override var entitySource: EntitySource
   var relativePathsInsideJarToExclude: MutableSet<String>
   var librariesFromInternalTargetsUrls: MutableSet<String>
   var excludeId: CompiledSourceCodeInsideJarExcludeId

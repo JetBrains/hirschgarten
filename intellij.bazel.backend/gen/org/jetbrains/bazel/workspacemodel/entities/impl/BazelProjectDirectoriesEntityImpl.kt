@@ -2,7 +2,6 @@
 
 package org.jetbrains.bazel.workspacemodel.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -27,7 +26,6 @@ import org.jetbrains.bazel.workspacemodel.entities.BazelProjectDirectoriesEntity
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class BazelProjectDirectoriesEntityImpl(private val dataSource: BazelProjectDirectoriesEntityData) : BazelProjectDirectoriesEntity,
                                                                                                               WorkspaceEntityBase(dataSource) {
-
   override val projectRoot: VirtualFileUrl
     get() {
       readField("projectRoot")
@@ -64,17 +62,12 @@ internal class BazelProjectDirectoriesEntityImpl(private val dataSource: BazelPr
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: BazelProjectDirectoriesEntityData?) :
     ModifiableWorkspaceEntityBase<BazelProjectDirectoriesEntity, BazelProjectDirectoriesEntityData>(result),
     BazelProjectDirectoriesEntityBuilder {
     internal constructor() : this(BazelProjectDirectoriesEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -96,10 +89,6 @@ internal class BazelProjectDirectoriesEntityImpl(private val dataSource: BazelPr
       if (!getEntityData().isIndexableNonRecursiveRootsInitialized()) {
         error("Field BazelProjectDirectoriesEntity#indexableNonRecursiveRoots should be initialized")
       }
-    }
-
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
     }
 
     override fun afterModification() {
@@ -125,7 +114,6 @@ internal class BazelProjectDirectoriesEntityImpl(private val dataSource: BazelPr
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as BazelProjectDirectoriesEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -140,28 +128,21 @@ internal class BazelProjectDirectoriesEntityImpl(private val dataSource: BazelPr
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var projectRoot: VirtualFileUrl
       get() = getEntityData().projectRoot
       set(value) {
         checkModificationAllowed()
         getEntityData(true).projectRoot = value
-        changedProperty.add("projectRoot")
+        addChangedProperty("projectRoot")
       }
     private val includedRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      changedProperty.add("includedRoots")
+      addChangedProperty("includedRoots")
     }
     override var includedRoots: MutableList<VirtualFileUrl>
       get() {
         val collection_includedRoots = getEntityData().includedRoots
         if (collection_includedRoots !is MutableWorkspaceList) return collection_includedRoots
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_includedRoots.setModificationUpdateAction(includedRootsUpdater)
         }
         else {
@@ -175,13 +156,13 @@ internal class BazelProjectDirectoriesEntityImpl(private val dataSource: BazelPr
         includedRootsUpdater.invoke(value)
       }
     private val excludedRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      changedProperty.add("excludedRoots")
+      addChangedProperty("excludedRoots")
     }
     override var excludedRoots: MutableList<VirtualFileUrl>
       get() {
         val collection_excludedRoots = getEntityData().excludedRoots
         if (collection_excludedRoots !is MutableWorkspaceList) return collection_excludedRoots
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_excludedRoots.setModificationUpdateAction(excludedRootsUpdater)
         }
         else {
@@ -195,13 +176,13 @@ internal class BazelProjectDirectoriesEntityImpl(private val dataSource: BazelPr
         excludedRootsUpdater.invoke(value)
       }
     private val indexPatternsUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("indexPatterns")
+      addChangedProperty("indexPatterns")
     }
     override var indexPatterns: MutableList<String>
       get() {
         val collection_indexPatterns = getEntityData().indexPatterns
         if (collection_indexPatterns !is MutableWorkspaceList) return collection_indexPatterns
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_indexPatterns.setModificationUpdateAction(indexPatternsUpdater)
         }
         else {
@@ -215,13 +196,13 @@ internal class BazelProjectDirectoriesEntityImpl(private val dataSource: BazelPr
         indexPatternsUpdater.invoke(value)
       }
     private val indexableRecursiveRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      changedProperty.add("indexableRecursiveRoots")
+      addChangedProperty("indexableRecursiveRoots")
     }
     override var indexableRecursiveRoots: MutableList<VirtualFileUrl>
       get() {
         val collection_indexableRecursiveRoots = getEntityData().indexableRecursiveRoots
         if (collection_indexableRecursiveRoots !is MutableWorkspaceList) return collection_indexableRecursiveRoots
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_indexableRecursiveRoots.setModificationUpdateAction(indexableRecursiveRootsUpdater)
         }
         else {
@@ -235,13 +216,13 @@ internal class BazelProjectDirectoriesEntityImpl(private val dataSource: BazelPr
         indexableRecursiveRootsUpdater.invoke(value)
       }
     private val indexableNonRecursiveRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      changedProperty.add("indexableNonRecursiveRoots")
+      addChangedProperty("indexableNonRecursiveRoots")
     }
     override var indexableNonRecursiveRoots: MutableList<VirtualFileUrl>
       get() {
         val collection_indexableNonRecursiveRoots = getEntityData().indexableNonRecursiveRoots
         if (collection_indexableNonRecursiveRoots !is MutableWorkspaceList) return collection_indexableNonRecursiveRoots
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_indexableNonRecursiveRoots.setModificationUpdateAction(indexableNonRecursiveRootsUpdater)
         }
         else {
@@ -306,11 +287,6 @@ internal class BazelProjectDirectoriesEntityData : WorkspaceEntityData<BazelProj
       indexableNonRecursiveRoots,
       entitySource,
     )
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

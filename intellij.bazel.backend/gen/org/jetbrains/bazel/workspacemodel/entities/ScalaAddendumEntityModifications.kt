@@ -15,7 +15,6 @@ import org.jetbrains.bazel.workspacemodel.entities.impl.ScalaAddendumEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface ScalaAddendumEntityBuilder : WorkspaceEntityBuilder<ScalaAddendumEntity> {
-  override var entitySource: EntitySource
   var compilerVersion: String
   var scalacOptions: MutableList<String>
   var sdkClasspaths: MutableList<VirtualFileUrl>

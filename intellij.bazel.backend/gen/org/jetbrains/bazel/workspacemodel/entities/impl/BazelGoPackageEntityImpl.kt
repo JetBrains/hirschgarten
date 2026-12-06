@@ -2,7 +2,6 @@
 
 package org.jetbrains.bazel.workspacemodel.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -31,7 +30,6 @@ import org.jetbrains.bazel.workspacemodel.entities.ImportPathId
 internal class BazelGoPackageEntityImpl(private val dataSource: BazelGoPackageEntityData) : BazelGoPackageEntity,
                                                                                             WorkspaceEntityBase(dataSource) {
   override val symbolicId: ImportPathId = super.symbolicId
-
   override val importPath: String
     get() {
       readField("importPath")
@@ -53,16 +51,11 @@ internal class BazelGoPackageEntityImpl(private val dataSource: BazelGoPackageEn
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: BazelGoPackageEntityData?) :
     ModifiableWorkspaceEntityBase<BazelGoPackageEntity, BazelGoPackageEntityData>(result), BazelGoPackageEntityBuilder {
     internal constructor() : this(BazelGoPackageEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -77,10 +70,6 @@ internal class BazelGoPackageEntityImpl(private val dataSource: BazelGoPackageEn
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
     override fun afterModification() {
       val collection_sources = getEntityData().sources
       if (collection_sources is MutableWorkspaceList<*>) {
@@ -92,7 +81,6 @@ internal class BazelGoPackageEntityImpl(private val dataSource: BazelGoPackageEn
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as BazelGoPackageEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -107,31 +95,24 @@ internal class BazelGoPackageEntityImpl(private val dataSource: BazelGoPackageEn
       index(this, "sources", this.sources)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var importPath: String
       get() = getEntityData().importPath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).importPath = value
-        changedProperty.add("importPath")
+        addChangedProperty("importPath")
       }
     private val sourcesUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      if (diff != null) {
+      if (inDiff()) {
         index(this, "sources", value)
       }
-      changedProperty.add("sources")
+      addChangedProperty("sources")
     }
     override var sources: MutableList<VirtualFileUrl>
       get() {
         val collection_sources = getEntityData().sources
         if (collection_sources !is MutableWorkspaceList) return collection_sources
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_sources.setModificationUpdateAction(sourcesUpdater)
         }
         else {
@@ -145,13 +126,13 @@ internal class BazelGoPackageEntityImpl(private val dataSource: BazelGoPackageEn
         sourcesUpdater.invoke(value)
       }
     private val directDepsImportPathsUpdater: (value: Set<String>) -> Unit = { value ->
-      changedProperty.add("directDepsImportPaths")
+      addChangedProperty("directDepsImportPaths")
     }
     override var directDepsImportPaths: MutableSet<String>
       get() {
         val collection_directDepsImportPaths = getEntityData().directDepsImportPaths
         if (collection_directDepsImportPaths !is MutableWorkspaceSet) return collection_directDepsImportPaths
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_directDepsImportPaths.setModificationUpdateAction(directDepsImportPathsUpdater)
         }
         else {
@@ -197,11 +178,6 @@ internal class BazelGoPackageEntityData : WorkspaceEntityData<BazelGoPackageEnti
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return BazelGoPackageEntity(importPath, sources, directDepsImportPaths, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -11,14 +11,12 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import org.jetbrains.annotations.ApiStatus.Internal
@@ -43,8 +41,7 @@ internal class JvmBinaryJarsEntityImpl(private val dataSource: JvmBinaryJarsEnti
       return dataSource.jars
     }
   override val module: ModuleEntity
-    get() = snapshot.instrumentation.getParent(MODULE_CONNECTION_ID, this) as? ModuleEntity
-            ?: error("Parent module not found for JvmBinaryJarsEntity")
+    get() = getParent(MODULE_CONNECTION_ID) ?: error("Parent module not found for JvmBinaryJarsEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -60,22 +57,14 @@ internal class JvmBinaryJarsEntityImpl(private val dataSource: JvmBinaryJarsEnti
     internal constructor() : this(JvmBinaryJarsEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isJarsInitialized()) {
         error("Field JvmBinaryJarsEntity#jars should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(MODULE_CONNECTION_ID, this) == null) {
-          error("Field JvmBinaryJarsEntity#module should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, MODULE_CONNECTION_ID)] == null) {
-          error("Field JvmBinaryJarsEntity#module should be initialized")
-        }
+      if (getParent(MODULE_CONNECTION_ID) == null) {
+        error("Field JvmBinaryJarsEntity#module should be initialized")
       }
     }
 
@@ -90,7 +79,6 @@ internal class JvmBinaryJarsEntityImpl(private val dataSource: JvmBinaryJarsEnti
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as JvmBinaryJarsEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -98,21 +86,14 @@ internal class JvmBinaryJarsEntityImpl(private val dataSource: JvmBinaryJarsEnti
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     private val jarsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      changedProperty.add("jars")
+      addChangedProperty("jars")
     }
     override var jars: MutableList<VirtualFileUrl>
       get() {
         val collection_jars = getEntityData().jars
         if (collection_jars !is MutableWorkspaceList) return collection_jars
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_jars.setModificationUpdateAction(jarsUpdater)
         }
         else {
@@ -129,7 +110,7 @@ internal class JvmBinaryJarsEntityImpl(private val dataSource: JvmBinaryJarsEnti
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for JvmBinaryJarsEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        changedProperty.add("module")
+        addChangedProperty("module")
       }
 
     override fun getEntityClass(): Class<JvmBinaryJarsEntity> = JvmBinaryJarsEntity::class.java

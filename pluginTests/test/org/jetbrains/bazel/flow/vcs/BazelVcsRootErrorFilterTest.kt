@@ -13,10 +13,10 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.jps.entities.ContentRootEntity
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
-import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.impl.url.toVirtualFileUrl
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.refreshVfs
+import com.intellij.workspaceModel.ide.NonPersistentEntitySource
 import com.intellij.workspaceModel.ide.registerProjectRoot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -174,8 +174,8 @@ class BazelVcsRootErrorFilterTest {
     val workspaceModel = WorkspaceModel.getInstance(project)
     val url = path.toVirtualFileUrl(workspaceModel.getVirtualFileUrlManager())
     workspaceModel.update("Add a content root under the execution root") { storage ->
-      storage.addEntity(ModuleEntity(name = "execroot-content", dependencies = emptyList(), entitySource = TestEntitySource) {
-        contentRoots = listOf(ContentRootEntity(url = url, excludedPatterns = emptyList(), entitySource = TestEntitySource))
+      storage.addEntity(ModuleEntity(name = "execroot-content", dependencies = emptyList(), entitySource = NonPersistentEntitySource) {
+        contentRoots = listOf(ContentRootEntity(url = url, excludedPatterns = emptyList(), entitySource = NonPersistentEntitySource))
       })
     }
   }
@@ -197,8 +197,6 @@ class BazelVcsRootErrorFilterTest {
       "Bazel output directories are registered as VCS roots: $bazelOutputMappings, all mappings: $mappings"
     }
   }
-
-  private object TestEntitySource : EntitySource
 }
 
 /**

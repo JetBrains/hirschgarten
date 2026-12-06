@@ -11,14 +11,12 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import org.jetbrains.bazel.workspacemodel.entities.ScalaAddendumEntity
@@ -51,8 +49,7 @@ internal class ScalaAddendumEntityImpl(private val dataSource: ScalaAddendumEnti
       return dataSource.sdkClasspaths
     }
   override val module: ModuleEntity
-    get() = snapshot.instrumentation.getParent(MODULE_CONNECTION_ID, this) as? ModuleEntity
-            ?: error("Parent module not found for ScalaAddendumEntity")
+    get() = getParent(MODULE_CONNECTION_ID) ?: error("Parent module not found for ScalaAddendumEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -68,7 +65,6 @@ internal class ScalaAddendumEntityImpl(private val dataSource: ScalaAddendumEnti
     internal constructor() : this(ScalaAddendumEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -81,15 +77,8 @@ internal class ScalaAddendumEntityImpl(private val dataSource: ScalaAddendumEnti
       if (!getEntityData().isSdkClasspathsInitialized()) {
         error("Field ScalaAddendumEntity#sdkClasspaths should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(MODULE_CONNECTION_ID, this) == null) {
-          error("Field ScalaAddendumEntity#module should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, MODULE_CONNECTION_ID)] == null) {
-          error("Field ScalaAddendumEntity#module should be initialized")
-        }
+      if (getParent(MODULE_CONNECTION_ID) == null) {
+        error("Field ScalaAddendumEntity#module should be initialized")
       }
     }
 
@@ -108,7 +97,6 @@ internal class ScalaAddendumEntityImpl(private val dataSource: ScalaAddendumEnti
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ScalaAddendumEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -118,28 +106,21 @@ internal class ScalaAddendumEntityImpl(private val dataSource: ScalaAddendumEnti
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var compilerVersion: String
       get() = getEntityData().compilerVersion
       set(value) {
         checkModificationAllowed()
         getEntityData(true).compilerVersion = value
-        changedProperty.add("compilerVersion")
+        addChangedProperty("compilerVersion")
       }
     private val scalacOptionsUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("scalacOptions")
+      addChangedProperty("scalacOptions")
     }
     override var scalacOptions: MutableList<String>
       get() {
         val collection_scalacOptions = getEntityData().scalacOptions
         if (collection_scalacOptions !is MutableWorkspaceList) return collection_scalacOptions
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_scalacOptions.setModificationUpdateAction(scalacOptionsUpdater)
         }
         else {
@@ -153,13 +134,13 @@ internal class ScalaAddendumEntityImpl(private val dataSource: ScalaAddendumEnti
         scalacOptionsUpdater.invoke(value)
       }
     private val sdkClasspathsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      changedProperty.add("sdkClasspaths")
+      addChangedProperty("sdkClasspaths")
     }
     override var sdkClasspaths: MutableList<VirtualFileUrl>
       get() {
         val collection_sdkClasspaths = getEntityData().sdkClasspaths
         if (collection_sdkClasspaths !is MutableWorkspaceList) return collection_sdkClasspaths
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_sdkClasspaths.setModificationUpdateAction(sdkClasspathsUpdater)
         }
         else {
@@ -176,7 +157,7 @@ internal class ScalaAddendumEntityImpl(private val dataSource: ScalaAddendumEnti
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for ScalaAddendumEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        changedProperty.add("module")
+        addChangedProperty("module")
       }
 
     override fun getEntityClass(): Class<ScalaAddendumEntity> = ScalaAddendumEntity::class.java

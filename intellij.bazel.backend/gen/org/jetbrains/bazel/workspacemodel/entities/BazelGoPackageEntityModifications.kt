@@ -16,7 +16,6 @@ import org.jetbrains.bazel.workspacemodel.entities.impl.BazelGoPackageEntityImpl
 @Internal
 @GeneratedCodeApiVersion(3)
 interface BazelGoPackageEntityBuilder : WorkspaceEntityBuilder<BazelGoPackageEntity> {
-  override var entitySource: EntitySource
   var importPath: String
   var sources: MutableList<VirtualFileUrl>
   var directDepsImportPaths: MutableSet<String>

@@ -2,7 +2,6 @@
 
 package org.jetbrains.bazel.clion.workspace.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -28,7 +27,6 @@ import org.jetbrains.bsp.protocol.OutputLocation
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class CcToolchainCompilerInfoEntityImpl(private val dataSource: CcToolchainCompilerInfoEntityData) : CcToolchainCompilerInfoEntity,
                                                                                                               WorkspaceEntityBase(dataSource) {
-
   override val _toolchainKey: WorkspaceModelTargetKey
     get() {
       readField("_toolchainKey")
@@ -90,17 +88,12 @@ internal class CcToolchainCompilerInfoEntityImpl(private val dataSource: CcToolc
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: CcToolchainCompilerInfoEntityData?) :
     ModifiableWorkspaceEntityBase<CcToolchainCompilerInfoEntity, CcToolchainCompilerInfoEntityData>(result),
     CcToolchainCompilerInfoEntityBuilder {
     internal constructor() : this(CcToolchainCompilerInfoEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -136,10 +129,6 @@ internal class CcToolchainCompilerInfoEntityImpl(private val dataSource: CcToolc
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
     override fun afterModification() {
       val collection_cSwitches = getEntityData().cSwitches
       if (collection_cSwitches is MutableWorkspaceList<*>) {
@@ -155,7 +144,6 @@ internal class CcToolchainCompilerInfoEntityImpl(private val dataSource: CcToolc
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as CcToolchainCompilerInfoEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -173,56 +161,49 @@ internal class CcToolchainCompilerInfoEntityImpl(private val dataSource: CcToolc
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var _toolchainKey: WorkspaceModelTargetKey
       get() = getEntityData()._toolchainKey
       set(value) {
         checkModificationAllowed()
         getEntityData(true)._toolchainKey = value
-        changedProperty.add("_toolchainKey")
+        addChangedProperty("_toolchainKey")
       }
     override var cCompilerPath: String
       get() = getEntityData().cCompilerPath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).cCompilerPath = value
-        changedProperty.add("cCompilerPath")
+        addChangedProperty("cCompilerPath")
       }
     override var cCompilerKindId: String
       get() = getEntityData().cCompilerKindId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).cCompilerKindId = value
-        changedProperty.add("cCompilerKindId")
+        addChangedProperty("cCompilerKindId")
       }
     override var cppCompilerPath: String
       get() = getEntityData().cppCompilerPath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).cppCompilerPath = value
-        changedProperty.add("cppCompilerPath")
+        addChangedProperty("cppCompilerPath")
       }
     override var cppCompilerKindId: String
       get() = getEntityData().cppCompilerKindId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).cppCompilerKindId = value
-        changedProperty.add("cppCompilerKindId")
+        addChangedProperty("cppCompilerKindId")
       }
     private val cSwitchesUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("cSwitches")
+      addChangedProperty("cSwitches")
     }
     override var cSwitches: MutableList<String>
       get() {
         val collection_cSwitches = getEntityData().cSwitches
         if (collection_cSwitches !is MutableWorkspaceList) return collection_cSwitches
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_cSwitches.setModificationUpdateAction(cSwitchesUpdater)
         }
         else {
@@ -236,13 +217,13 @@ internal class CcToolchainCompilerInfoEntityImpl(private val dataSource: CcToolc
         cSwitchesUpdater.invoke(value)
       }
     private val cppSwitchesUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("cppSwitches")
+      addChangedProperty("cppSwitches")
     }
     override var cppSwitches: MutableList<String>
       get() {
         val collection_cppSwitches = getEntityData().cppSwitches
         if (collection_cppSwitches !is MutableWorkspaceList) return collection_cppSwitches
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_cppSwitches.setModificationUpdateAction(cppSwitchesUpdater)
         }
         else {
@@ -260,23 +241,23 @@ internal class CcToolchainCompilerInfoEntityImpl(private val dataSource: CcToolc
       set(value) {
         checkModificationAllowed()
         getEntityData(true).compilerName = value
-        changedProperty.add("compilerName")
+        addChangedProperty("compilerName")
       }
     override var environment: Map<String, String>
       get() = getEntityData().environment
       set(value) {
         checkModificationAllowed()
         getEntityData(true).environment = value
-        changedProperty.add("environment")
+        addChangedProperty("environment")
       }
     private val builtinIncludesUpdater: (value: List<OutputLocation>) -> Unit = { value ->
-      changedProperty.add("builtinIncludes")
+      addChangedProperty("builtinIncludes")
     }
     override var builtinIncludes: MutableList<OutputLocation>
       get() {
         val collection_builtinIncludes = getEntityData().builtinIncludes
         if (collection_builtinIncludes !is MutableWorkspaceList) return collection_builtinIncludes
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_builtinIncludes.setModificationUpdateAction(builtinIncludesUpdater)
         }
         else {
@@ -294,7 +275,7 @@ internal class CcToolchainCompilerInfoEntityImpl(private val dataSource: CcToolc
       set(value) {
         checkModificationAllowed()
         getEntityData(true).sysroot = value
-        changedProperty.add("sysroot")
+        addChangedProperty("sysroot")
       }
 
     override fun getEntityClass(): Class<CcToolchainCompilerInfoEntity> = CcToolchainCompilerInfoEntity::class.java
@@ -361,11 +342,6 @@ internal class CcToolchainCompilerInfoEntityData : WorkspaceEntityData<CcToolcha
     ) {
       this.sysroot = this@CcToolchainCompilerInfoEntityData.sysroot
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

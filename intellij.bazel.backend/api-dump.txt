@@ -106,12 +106,10 @@ org.jetbrains.bazel.workspacemodel.entities.ScalaAddendumEntity
 org.jetbrains.bazel.workspacemodel.entities.ScalaAddendumEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
 - a:getCompilerVersion():java.lang.String
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getModule():com.intellij.platform.workspace.jps.entities.ModuleEntityBuilder
 - a:getScalacOptions():java.util.List
 - a:getSdkClasspaths():java.util.List
 - a:setCompilerVersion(java.lang.String):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setModule(com.intellij.platform.workspace.jps.entities.ModuleEntityBuilder):V
 - a:setScalacOptions(java.util.List):V
 - a:setSdkClasspaths(java.util.List):V

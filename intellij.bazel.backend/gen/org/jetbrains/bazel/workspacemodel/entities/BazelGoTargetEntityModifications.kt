@@ -13,7 +13,6 @@ import org.jetbrains.bazel.workspacemodel.entities.impl.BazelGoTargetEntityImpl
 @Internal
 @GeneratedCodeApiVersion(3)
 interface BazelGoTargetEntityBuilder : WorkspaceEntityBuilder<BazelGoTargetEntity> {
-  override var entitySource: EntitySource
   var _targetKey: WorkspaceModelTargetKey
   var importPath: ImportPathId
   val symbolicId: BazelGoTargetEntityId

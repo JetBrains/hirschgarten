@@ -15,7 +15,6 @@ import org.jetbrains.bazel.workspacemodel.entities.impl.BazelProjectDirectoriesE
 @Internal
 @GeneratedCodeApiVersion(3)
 interface BazelProjectDirectoriesEntityBuilder : WorkspaceEntityBuilder<BazelProjectDirectoriesEntity> {
-  override var entitySource: EntitySource
   var projectRoot: VirtualFileUrl
   var includedRoots: MutableList<VirtualFileUrl>
   var excludedRoots: MutableList<VirtualFileUrl>

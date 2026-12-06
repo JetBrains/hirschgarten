@@ -2,7 +2,6 @@
 
 package org.jetbrains.bazel.workspacemodel.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -31,7 +30,6 @@ import org.jetbrains.bazel.workspacemodel.entities.CompiledSourceCodeInsideJarEx
 internal class CompiledSourceCodeInsideJarExcludeEntityImpl(private val dataSource: CompiledSourceCodeInsideJarExcludeEntityData) :
   CompiledSourceCodeInsideJarExcludeEntity, WorkspaceEntityBase(dataSource) {
   override val symbolicId: CompiledSourceCodeInsideJarExcludeId = super.symbolicId
-
   override val relativePathsInsideJarToExclude: Set<String>
     get() {
       readField("relativePathsInsideJarToExclude")
@@ -53,17 +51,12 @@ internal class CompiledSourceCodeInsideJarExcludeEntityImpl(private val dataSour
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: CompiledSourceCodeInsideJarExcludeEntityData?) :
     ModifiableWorkspaceEntityBase<CompiledSourceCodeInsideJarExcludeEntity, CompiledSourceCodeInsideJarExcludeEntityData>(result),
     CompiledSourceCodeInsideJarExcludeEntityBuilder {
     internal constructor() : this(CompiledSourceCodeInsideJarExcludeEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -78,10 +71,6 @@ internal class CompiledSourceCodeInsideJarExcludeEntityImpl(private val dataSour
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
     override fun afterModification() {
       val collection_relativePathsInsideJarToExclude = getEntityData().relativePathsInsideJarToExclude
       if (collection_relativePathsInsideJarToExclude is MutableWorkspaceSet<*>) {
@@ -93,7 +82,6 @@ internal class CompiledSourceCodeInsideJarExcludeEntityImpl(private val dataSour
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as CompiledSourceCodeInsideJarExcludeEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -105,21 +93,14 @@ internal class CompiledSourceCodeInsideJarExcludeEntityImpl(private val dataSour
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     private val relativePathsInsideJarToExcludeUpdater: (value: Set<String>) -> Unit = { value ->
-      changedProperty.add("relativePathsInsideJarToExclude")
+      addChangedProperty("relativePathsInsideJarToExclude")
     }
     override var relativePathsInsideJarToExclude: MutableSet<String>
       get() {
         val collection_relativePathsInsideJarToExclude = getEntityData().relativePathsInsideJarToExclude
         if (collection_relativePathsInsideJarToExclude !is MutableWorkspaceSet) return collection_relativePathsInsideJarToExclude
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_relativePathsInsideJarToExclude.setModificationUpdateAction(relativePathsInsideJarToExcludeUpdater)
         }
         else {
@@ -133,13 +114,13 @@ internal class CompiledSourceCodeInsideJarExcludeEntityImpl(private val dataSour
         relativePathsInsideJarToExcludeUpdater.invoke(value)
       }
     private val librariesFromInternalTargetsUrlsUpdater: (value: Set<String>) -> Unit = { value ->
-      changedProperty.add("librariesFromInternalTargetsUrls")
+      addChangedProperty("librariesFromInternalTargetsUrls")
     }
     override var librariesFromInternalTargetsUrls: MutableSet<String>
       get() {
         val collection_librariesFromInternalTargetsUrls = getEntityData().librariesFromInternalTargetsUrls
         if (collection_librariesFromInternalTargetsUrls !is MutableWorkspaceSet) return collection_librariesFromInternalTargetsUrls
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_librariesFromInternalTargetsUrls.setModificationUpdateAction(librariesFromInternalTargetsUrlsUpdater)
         }
         else {
@@ -157,7 +138,7 @@ internal class CompiledSourceCodeInsideJarExcludeEntityImpl(private val dataSour
       set(value) {
         checkModificationAllowed()
         getEntityData(true).excludeId = value
-        changedProperty.add("excludeId")
+        addChangedProperty("excludeId")
       }
 
     override fun getEntityClass(): Class<CompiledSourceCodeInsideJarExcludeEntity> = CompiledSourceCodeInsideJarExcludeEntity::class.java
@@ -236,11 +217,6 @@ internal class CompiledSourceCodeInsideJarExcludeEntityData : WorkspaceEntityDat
       excludeId,
       entitySource,
     )
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

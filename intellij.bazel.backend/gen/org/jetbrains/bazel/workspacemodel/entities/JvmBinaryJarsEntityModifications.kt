@@ -17,7 +17,6 @@ import org.jetbrains.bazel.workspacemodel.entities.impl.JvmBinaryJarsEntityImpl
 @Internal
 @GeneratedCodeApiVersion(3)
 interface JvmBinaryJarsEntityBuilder : WorkspaceEntityBuilder<JvmBinaryJarsEntity> {
-  override var entitySource: EntitySource
   var jars: MutableList<VirtualFileUrl>
   var module: ModuleEntityBuilder
 }

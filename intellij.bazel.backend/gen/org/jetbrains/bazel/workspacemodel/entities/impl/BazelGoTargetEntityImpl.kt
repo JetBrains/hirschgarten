@@ -2,7 +2,6 @@
 
 package org.jetbrains.bazel.workspacemodel.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -31,7 +30,6 @@ import org.jetbrains.bazel.workspacemodel.entities.WorkspaceModelTargetKey
 internal class BazelGoTargetEntityImpl(private val dataSource: BazelGoTargetEntityData) : BazelGoTargetEntity,
                                                                                           WorkspaceEntityBase(dataSource) {
   override val symbolicId: BazelGoTargetEntityId = super.symbolicId
-
   override val _targetKey: WorkspaceModelTargetKey
     get() {
       readField("_targetKey")
@@ -48,16 +46,11 @@ internal class BazelGoTargetEntityImpl(private val dataSource: BazelGoTargetEnti
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: BazelGoTargetEntityData?) :
     ModifiableWorkspaceEntityBase<BazelGoTargetEntity, BazelGoTargetEntityData>(result), BazelGoTargetEntityBuilder {
     internal constructor() : this(BazelGoTargetEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -69,11 +62,6 @@ internal class BazelGoTargetEntityImpl(private val dataSource: BazelGoTargetEnti
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as BazelGoTargetEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -82,26 +70,19 @@ internal class BazelGoTargetEntityImpl(private val dataSource: BazelGoTargetEnti
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var _targetKey: WorkspaceModelTargetKey
       get() = getEntityData()._targetKey
       set(value) {
         checkModificationAllowed()
         getEntityData(true)._targetKey = value
-        changedProperty.add("_targetKey")
+        addChangedProperty("_targetKey")
       }
     override var importPath: ImportPathId
       get() = getEntityData().importPath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).importPath = value
-        changedProperty.add("importPath")
+        addChangedProperty("importPath")
       }
 
     override fun getEntityClass(): Class<BazelGoTargetEntity> = BazelGoTargetEntity::class.java
@@ -162,11 +143,6 @@ internal class BazelGoTargetEntityData : WorkspaceEntityData<BazelGoTargetEntity
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return BazelGoTargetEntity(_targetKey, importPath, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -2,7 +2,6 @@
 
 package org.jetbrains.bazel.clion.workspace.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -27,7 +26,6 @@ import org.jetbrains.bazel.workspacemodel.entities.WorkspaceModelTargetKey
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class CcResolveConfigurationTargetsEntityImpl(private val dataSource: CcResolveConfigurationTargetsEntityData) :
   CcResolveConfigurationTargetsEntity, WorkspaceEntityBase(dataSource) {
-
   override val resolveConfigurationId: String
     get() {
       readField("resolveConfigurationId")
@@ -44,17 +42,12 @@ internal class CcResolveConfigurationTargetsEntityImpl(private val dataSource: C
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: CcResolveConfigurationTargetsEntityData?) :
     ModifiableWorkspaceEntityBase<CcResolveConfigurationTargetsEntity, CcResolveConfigurationTargetsEntityData>(result),
     CcResolveConfigurationTargetsEntityBuilder {
     internal constructor() : this(CcResolveConfigurationTargetsEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -66,10 +59,6 @@ internal class CcResolveConfigurationTargetsEntityImpl(private val dataSource: C
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
     override fun afterModification() {
       val collection_targetKeys = getEntityData().targetKeys
       if (collection_targetKeys is MutableWorkspaceList<*>) {
@@ -77,7 +66,6 @@ internal class CcResolveConfigurationTargetsEntityImpl(private val dataSource: C
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as CcResolveConfigurationTargetsEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -86,28 +74,21 @@ internal class CcResolveConfigurationTargetsEntityImpl(private val dataSource: C
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var resolveConfigurationId: String
       get() = getEntityData().resolveConfigurationId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).resolveConfigurationId = value
-        changedProperty.add("resolveConfigurationId")
+        addChangedProperty("resolveConfigurationId")
       }
     private val targetKeysUpdater: (value: List<WorkspaceModelTargetKey>) -> Unit = { value ->
-      changedProperty.add("targetKeys")
+      addChangedProperty("targetKeys")
     }
     override var targetKeys: MutableList<WorkspaceModelTargetKey>
       get() {
         val collection_targetKeys = getEntityData().targetKeys
         if (collection_targetKeys !is MutableWorkspaceList) return collection_targetKeys
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_targetKeys.setModificationUpdateAction(targetKeysUpdater)
         }
         else {
@@ -152,11 +133,6 @@ internal class CcResolveConfigurationTargetsEntityData : WorkspaceEntityData<CcR
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return CcResolveConfigurationTargetsEntity(resolveConfigurationId, targetKeys, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

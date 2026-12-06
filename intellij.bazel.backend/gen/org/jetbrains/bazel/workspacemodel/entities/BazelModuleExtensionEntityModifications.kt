@@ -15,7 +15,6 @@ import org.jetbrains.bazel.workspacemodel.entities.impl.BazelModuleExtensionEnti
 @Internal
 @GeneratedCodeApiVersion(3)
 interface BazelModuleExtensionEntityBuilder : WorkspaceEntityBuilder<BazelModuleExtensionEntity> {
-  override var entitySource: EntitySource
   var module: ModuleEntityBuilder
   var _targetKey: WorkspaceModelTargetKey
   var rootTypeId: WorkspaceModelTargetSourceRootTypeId

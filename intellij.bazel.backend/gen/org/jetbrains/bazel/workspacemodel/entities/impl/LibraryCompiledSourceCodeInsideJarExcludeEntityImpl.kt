@@ -3,7 +3,6 @@
 package org.jetbrains.bazel.workspacemodel.entities.impl
 
 import com.intellij.platform.workspace.jps.entities.LibraryId
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -29,7 +28,6 @@ import org.jetbrains.bazel.workspacemodel.entities.LibraryCompiledSourceCodeInsi
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class LibraryCompiledSourceCodeInsideJarExcludeEntityImpl(private val dataSource: LibraryCompiledSourceCodeInsideJarExcludeEntityData) :
   LibraryCompiledSourceCodeInsideJarExcludeEntity, WorkspaceEntityBase(dataSource) {
-
   override val libraryId: LibraryId
     get() {
       readField("libraryId")
@@ -46,10 +44,6 @@ internal class LibraryCompiledSourceCodeInsideJarExcludeEntityImpl(private val d
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: LibraryCompiledSourceCodeInsideJarExcludeEntityData?) :
     ModifiableWorkspaceEntityBase<LibraryCompiledSourceCodeInsideJarExcludeEntity, LibraryCompiledSourceCodeInsideJarExcludeEntityData>(
       result,
@@ -57,7 +51,6 @@ internal class LibraryCompiledSourceCodeInsideJarExcludeEntityImpl(private val d
     internal constructor() : this(LibraryCompiledSourceCodeInsideJarExcludeEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -69,11 +62,6 @@ internal class LibraryCompiledSourceCodeInsideJarExcludeEntityImpl(private val d
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as LibraryCompiledSourceCodeInsideJarExcludeEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -83,26 +71,19 @@ internal class LibraryCompiledSourceCodeInsideJarExcludeEntityImpl(private val d
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var libraryId: LibraryId
       get() = getEntityData().libraryId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).libraryId = value
-        changedProperty.add("libraryId")
+        addChangedProperty("libraryId")
       }
     override var compiledSourceCodeInsideJarExcludeId: CompiledSourceCodeInsideJarExcludeId
       get() = getEntityData().compiledSourceCodeInsideJarExcludeId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).compiledSourceCodeInsideJarExcludeId = value
-        changedProperty.add("compiledSourceCodeInsideJarExcludeId")
+        addChangedProperty("compiledSourceCodeInsideJarExcludeId")
       }
 
     override fun getEntityClass(): Class<LibraryCompiledSourceCodeInsideJarExcludeEntity> =
@@ -183,11 +164,6 @@ internal class LibraryCompiledSourceCodeInsideJarExcludeEntityData : WorkspaceEn
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return LibraryCompiledSourceCodeInsideJarExcludeEntity(libraryId, compiledSourceCodeInsideJarExcludeId, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

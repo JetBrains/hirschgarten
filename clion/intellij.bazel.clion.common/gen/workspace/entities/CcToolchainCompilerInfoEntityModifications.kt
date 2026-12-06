@@ -16,7 +16,6 @@ import org.jetbrains.bsp.protocol.OutputLocation
 @Internal
 @GeneratedCodeApiVersion(3)
 interface CcToolchainCompilerInfoEntityBuilder : WorkspaceEntityBuilder<CcToolchainCompilerInfoEntity> {
-  override var entitySource: EntitySource
   var _toolchainKey: WorkspaceModelTargetKey
   var cCompilerPath: String
   var cCompilerKindId: String

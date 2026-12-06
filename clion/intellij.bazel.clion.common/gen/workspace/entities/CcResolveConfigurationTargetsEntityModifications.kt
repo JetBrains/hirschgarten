@@ -15,7 +15,6 @@ import org.jetbrains.bazel.workspacemodel.entities.WorkspaceModelTargetKey
 @Internal
 @GeneratedCodeApiVersion(3)
 interface CcResolveConfigurationTargetsEntityBuilder : WorkspaceEntityBuilder<CcResolveConfigurationTargetsEntity> {
-  override var entitySource: EntitySource
   var resolveConfigurationId: String
   var targetKeys: MutableList<WorkspaceModelTargetKey>
 }

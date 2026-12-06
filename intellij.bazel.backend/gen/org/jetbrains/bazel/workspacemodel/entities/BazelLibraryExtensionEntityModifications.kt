@@ -15,7 +15,6 @@ import org.jetbrains.bazel.workspacemodel.entities.impl.BazelLibraryExtensionEnt
 @Internal
 @GeneratedCodeApiVersion(3)
 interface BazelLibraryExtensionEntityBuilder : WorkspaceEntityBuilder<BazelLibraryExtensionEntity> {
-  override var entitySource: EntitySource
   var library: LibraryEntityBuilder
   var _targetKey: WorkspaceModelTargetKey
   var isSynthetic: Boolean

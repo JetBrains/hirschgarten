@@ -11,12 +11,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.bazel.workspacemodel.entities.BazelLibraryExtensionEntity
@@ -36,8 +34,7 @@ internal class BazelLibraryExtensionEntityImpl(private val dataSource: BazelLibr
   }
 
   override val library: LibraryEntity
-    get() = snapshot.instrumentation.getParent(LIBRARY_CONNECTION_ID, this) as? LibraryEntity
-            ?: error("Parent library not found for BazelLibraryExtensionEntity")
+    get() = getParent(LIBRARY_CONNECTION_ID) ?: error("Parent library not found for BazelLibraryExtensionEntity")
   override val _targetKey: WorkspaceModelTargetKey
     get() {
       readField("_targetKey")
@@ -64,19 +61,11 @@ internal class BazelLibraryExtensionEntityImpl(private val dataSource: BazelLibr
     internal constructor() : this(BazelLibraryExtensionEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(LIBRARY_CONNECTION_ID, this) == null) {
-          error("Field BazelLibraryExtensionEntity#library should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, LIBRARY_CONNECTION_ID)] == null) {
-          error("Field BazelLibraryExtensionEntity#library should be initialized")
-        }
+      if (getParent(LIBRARY_CONNECTION_ID) == null) {
+        error("Field BazelLibraryExtensionEntity#library should be initialized")
       }
       if (!getEntityData().is_targetKeyInitialized()) {
         error("Field BazelLibraryExtensionEntity#_targetKey should be initialized")
@@ -87,7 +76,6 @@ internal class BazelLibraryExtensionEntityImpl(private val dataSource: BazelLibr
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as BazelLibraryExtensionEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -96,32 +84,25 @@ internal class BazelLibraryExtensionEntityImpl(private val dataSource: BazelLibr
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var library: LibraryEntityBuilder
       get() = getParent(LIBRARY_CONNECTION_ID) as? LibraryEntityBuilder ?: error("library is null for BazelLibraryExtensionEntity")
       set(value) {
         changeParent(value, LIBRARY_CONNECTION_ID)
-        changedProperty.add("library")
+        addChangedProperty("library")
       }
     override var _targetKey: WorkspaceModelTargetKey
       get() = getEntityData()._targetKey
       set(value) {
         checkModificationAllowed()
         getEntityData(true)._targetKey = value
-        changedProperty.add("_targetKey")
+        addChangedProperty("_targetKey")
       }
     override var isSynthetic: Boolean
       get() = getEntityData().isSynthetic
       set(value) {
         checkModificationAllowed()
         getEntityData(true).isSynthetic = value
-        changedProperty.add("isSynthetic")
+        addChangedProperty("isSynthetic")
       }
 
     override fun getEntityClass(): Class<BazelLibraryExtensionEntity> = BazelLibraryExtensionEntity::class.java
