@@ -1,6 +1,9 @@
 package org.jetbrains.bazel.languages.bazelrc.flags
 
-internal object KnownFlags {
+import org.jetbrains.annotations.ApiStatus
+
+@ApiStatus.Internal
+object KnownFlags {
   @Option(
     name = "action_cache",
     defaultValue = "false",

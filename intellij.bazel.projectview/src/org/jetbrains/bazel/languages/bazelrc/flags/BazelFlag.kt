@@ -12,7 +12,36 @@ sealed class Flag {
 
   data class Void(override val name: String) : Flag()
 
-  data class Boolean(override val name: String) : Flag()
+  data class Boolean(override val name: String) : Flag() {
+    /**
+     * Returns the value that the command-line [argument] sets for this flag, or `null` when [argument] does not set this flag.
+     *
+     * The [argument] can be `--name`, `--noname` or `--name=value`, with the name or the old name of the flag.
+     * The value has the forms that the `BooleanConverter` of Bazel accepts, with no case sensitivity.
+     */
+    fun valueOf(argument: String): kotlin.Boolean? {
+      for (flagName in option.flagNames()) {
+        when {
+          argument == "--$flagName" -> return true
+          argument == "--no$flagName" -> return false
+          argument.startsWith("--$flagName=") -> return when (argument.substringAfter('=').lowercase()) {
+            in ENABLED_VALUES -> true
+            in DISABLED_VALUES -> false
+            else -> null
+          }
+        }
+      }
+      return null
+    }
+
+    /** Returns the value that the last of the command-line [arguments] sets for this flag, or `null` when no argument sets it. */
+    fun lastValueIn(arguments: List<String>): kotlin.Boolean? = arguments.asReversed().firstNotNullOfOrNull(::valueOf)
+
+    private companion object {
+      val ENABLED_VALUES = setOf("true", "1", "yes", "t", "y")
+      val DISABLED_VALUES = setOf("false", "0", "no", "f", "n")
+    }
+  }
 
   data class TriState(override val name: String) : Flag()
 
@@ -74,17 +103,19 @@ sealed class Flag {
 
 internal fun knownFlagNames(pair: Pair<Flag, Option>): List<Pair<String, Flag>> {
   val (flag, option) = pair
-  var names = listOf(option.name, option.oldName).filter { it.isNotEmpty() }
-
-  names =
+  val names = option.flagNames()
+  val arguments =
     when (flag) {
       is Flag.Boolean -> names.flatMap { listOf("--$it", "--no$it") }
       is Flag.TriState -> names.flatMap { listOf("--$it", "--no$it") }
       else -> names.map { "--$it" }
     }
 
-  return names.map { it to flag }
+  return arguments.map { it to flag }
 }
+
+/** Returns the name and the old name of the flag, without the `--` prefix. The list has no old name when the flag has none. */
+private fun Option.flagNames(): List<String> = listOf(name, oldName).filter { it.isNotEmpty() }
 
 internal abstract class LazyExtension<T, This> {
   private lateinit var value: T & Any

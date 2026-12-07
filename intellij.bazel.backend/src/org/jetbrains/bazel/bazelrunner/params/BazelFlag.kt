@@ -86,6 +86,9 @@ object BazelFlag {
   fun remoteDownloadOutputsTopLevel(): String = arg("remote_download_outputs", "toplevel")
 
   @JvmStatic
+  fun remoteDownloadOutputsAll(): String = arg("remote_download_outputs", "all")
+
+  @JvmStatic
   fun remoteDownloadRegex(pattern: String): String = arg("remote_download_regex", pattern)
 
   private fun yesNoArg(name: String, enable: Boolean) = arg(name, if (enable) "yes" else "no")

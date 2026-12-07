@@ -1,6 +1,7 @@
 package org.jetbrains.bazel.server.bsp.managers
 
 import com.intellij.aspect.lib.AspectConfig
+import com.intellij.aspect.lib.OutputGroups
 import com.intellij.aspect.lib.Rules
 import com.intellij.aspect.lib.deployAspectZip
 import org.jetbrains.annotations.ApiStatus
@@ -10,8 +11,10 @@ import org.jetbrains.bazel.bazelrunner.params.BazelFlag.buildManualTests
 import org.jetbrains.bazel.bazelrunner.params.BazelFlag.keepGoing
 import org.jetbrains.bazel.bazelrunner.params.BazelFlag.noRunValidations
 import org.jetbrains.bazel.bazelrunner.params.BazelFlag.outputGroups
+import org.jetbrains.bazel.bazelrunner.params.BazelFlag.remoteDownloadOutputsAll
 import org.jetbrains.bazel.bazelrunner.params.BazelFlag.remoteDownloadOutputsTopLevel
 import org.jetbrains.bazel.bazelrunner.params.BazelFlag.skipIncompatibleExplicitTargets
+import org.jetbrains.bazel.bazelrunner.requestedOutputGroups
 import org.jetbrains.bazel.commons.BazelRelease
 import org.jetbrains.bazel.commons.BazelStatus
 import org.jetbrains.bazel.commons.BzlmodRepoMapping
@@ -207,20 +210,11 @@ class BazelBspAspectsManager(
 
     val options = emptyBuild.bepOutput.options
     val existingBuildTagFilters = options.lastOrNull { it.startsWith("--build_tag_filters=") }?.removePrefix("--build_tag_filters=")
-    // Ensure remote_download_outputs is at least toplevel so that all required output files are downloaded
-    val remoteDownloadOverride =
-      if (options.lastOrNull { it.startsWith("--remote_download_outputs=") } == "--remote_download_outputs=minimal") {
-        listOf(remoteDownloadOutputsTopLevel())
-      }
-      else {
-        // Do not modify the value if remote_download_outputs is set to a higher value or the default (toplevel) is used
-        emptyList()
-      }
 
     return executeService
       .buildTargetsWithBep(
         targetsSpec = targetsSpec,
-        extraFlags = flagsToUse + remoteDownloadOverride +
+        extraFlags = flagsToUse + remoteDownloadOverride(options) +
                      listOf("--build_tag_filters=" + existingBuildTagFilters?.let { "$it," }.orEmpty() + "-${Constants.NO_IDE}"),
         taskId = taskId,
       ).let {
@@ -232,6 +226,25 @@ class BazelBspAspectsManager(
       }
   }
 }
+
+/**
+ * Returns the `--remote_download_outputs` flags that the aspect build adds to the effective [options].
+ *
+ * A build of the `intellij-info` output group alone gets `all`: its actions only write files locally, so `all` downloads nothing more.
+ * With `all`, Bazel also does not record each top-level output for download, and this work is slow for large projects.
+ * Any other build gets at least `toplevel`, so that the requested output files are downloaded.
+ * The output groups come from [options], so the `--output_groups` flags of the project view also count.
+ * The aspect build sets `--norun_validations`, so the validation output group does not prevent `all`.
+ */
+@ApiStatus.Internal
+fun remoteDownloadOverride(options: List<String>): List<String> =
+  when {
+    requestedOutputGroups(options) == setOf(OutputGroups.INFO.groupName) -> listOf(remoteDownloadOutputsAll())
+    options.lastOrNull { it.startsWith("--remote_download_outputs=") } == "--remote_download_outputs=minimal" ->
+      listOf(remoteDownloadOutputsTopLevel())
+    // keep a higher value or the default (toplevel)
+    else -> emptyList()
+  }
 
 /** Returns the label of an aspect deployed to the `.bazelbsp` directory. */
 @ApiStatus.Internal
