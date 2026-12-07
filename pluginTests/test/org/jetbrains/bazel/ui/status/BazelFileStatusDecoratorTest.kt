@@ -8,6 +8,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.testFramework.ExtensionTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.replaceService
 import com.intellij.ui.EditorNotificationProvider
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -19,6 +20,7 @@ import io.kotest.matchers.string.shouldEndWith
 import kotlinx.coroutines.CompletableDeferred
 import org.jetbrains.bazel.config.BazelPluginBundle
 import org.jetbrains.bazel.test.framework.BazelTestApplication
+import org.jetbrains.bazel.test.framework.testproject.clearSnapshot
 import org.jetbrains.bazel.test.framework.testproject.javaLibrary
 import org.jetbrains.bazel.test.framework.testproject.sync
 import org.jetbrains.bazel.test.framework.testproject.testBazelProjectFixture
@@ -129,6 +131,34 @@ class BazelFileStatusDecoratorTest {
     tabColor(unsynced) shouldBe Color.BLUE
   }
 
+  @Test
+  fun `a refresh of the file status refreshes the presentation of each decorator`() {
+    val first = TestDecorator(applicableTo = unsynced.name)
+    val second = TestDecorator(applicableTo = "Other.java")
+    useDecorators(first, second)
+
+    BazelFileStatusRefresher.getInstance(project).refreshAllFilesPresentation()
+
+    timeoutRunBlocking {
+      first.refreshed.await()
+      second.refreshed.await()
+    }
+  }
+
+  @Test
+  fun `a sync that imports no targets shows the files as unsynced`() {
+    testBazel.sync()
+
+    isUnsynced(unsynced).shouldBeTrue()
+  }
+
+  @Test
+  fun `before the first sync no file shows as unsynced`() {
+    testBazel.clearSnapshot()
+
+    isUnsynced(unsynced).shouldBeFalse()
+  }
+
   private fun useDecorators(vararg decorators: BazelFileStatusDecorator) {
     ExtensionTestUtil.maskExtensions(BazelFileStatusDecorator.EP_NAME, decorators.toList(), testBazel.disposable)
   }
@@ -166,6 +196,12 @@ private class TestDecorator(
   override fun isApplicable(project: Project, file: VirtualFile): Boolean = file.name == applicableTo
 
   override fun isUnsynced(project: Project, file: VirtualFile): Boolean = reportsUnsynced
+
+  val refreshed = CompletableDeferred<Unit>()
+
+  override fun refreshPresentation(project: Project) {
+    refreshed.complete(Unit)
+  }
 }
 
 private object IdleFileEventProcessor : BazelFileEventProcessor {

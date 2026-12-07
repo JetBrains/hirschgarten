@@ -88,6 +88,12 @@ interface BazelFileStatusDecorator {
   val editorNotification: FileStatusModifier<Function<in FileEditor, out JComponent?>?>?
     get() = null
 
+  /**
+   * The core calls this function of every extension on the EDT when the status of the files can change.
+   * Refresh each place outside the core that shows the status, e.g. the CLion project status banner.
+   */
+  fun refreshPresentation(project: Project) {}
+
   companion object {
     val EP_NAME: ExtensionPointName<BazelFileStatusDecorator> = ExtensionPointName("org.jetbrains.bazel.fileStatusDecorator")
   }
@@ -233,7 +239,7 @@ private fun canBeUnsynced(project: Project, file: VirtualFile): Boolean {
   if (!BazelFileEventProcessor.getInstance(project).isIdle()) return false
   if (BazelIgnoreService.getInstance(project).isIgnored(file)) return false
   if (ProjectFileIndex.getInstance(project).isExcluded(file)) return false
-  if (project.targetStorage.getTotalTargetCount() == 0) return false // not loaded yet
+  if (!project.targetStorage.isSynced()) return false
   return true
 }
 
@@ -292,6 +298,7 @@ class BazelFileStatusRefresher(private val project: Project, coroutineScope: Cor
             updateFilePresentation(it)
           }
         }
+        BazelFileStatusDecorator.EP_NAME.forEachExtensionSafe { it.refreshPresentation(project) }
       }
     }
   }
