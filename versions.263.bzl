@@ -1,6 +1,6 @@
 """Developer versions of plugins."""
 
-INTELLIJ_BAZEL_VERSION = "2026.3.3"
+INTELLIJ_BAZEL_VERSION = "2026.3.4"
 
 PLATFORM_VERSION = "263"
 
