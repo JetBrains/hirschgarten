@@ -19,7 +19,9 @@ private val GNU_PROCESSORS = listOf(
 
 private val MSVC_PROCESSORS = listOf(
   MsvcCoptsProcessor("/I") { withIncludePath(it) },
+  MsvcCoptsProcessor("-I") { withIncludePath(it) },
   MsvcCoptsProcessor("/external:I") { withSystemIncludePath(it) },
+  MsvcCoptsProcessor("-external:I") { withSystemIncludePath(it) },
 )
 
 private val CLANG_CL_PROCESSORS = MSVC_PROCESSORS + listOf(
