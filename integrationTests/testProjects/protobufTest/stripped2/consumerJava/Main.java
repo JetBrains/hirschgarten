@@ -1,4 +1,4 @@
-import com.jetbrains.proto.LibB;
+import com.jetbrains.prototwo.LibB;
 
 class Main {
 

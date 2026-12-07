@@ -5,8 +5,10 @@ import com.intellij.driver.sdk.ui.components.common.ideFrame
 import com.intellij.ide.starter.driver.engine.runIdeWithDriver
 import com.intellij.openapi.ui.playback.commands.AbstractCommand.CMD_PREFIX
 import com.intellij.tools.ide.performanceTesting.commands.CommandChain
+import com.intellij.tools.ide.performanceTesting.commands.assertCurrentFile
 import com.intellij.tools.ide.performanceTesting.commands.checkOnRedCode
 import com.intellij.tools.ide.performanceTesting.commands.goToDeclaration
+import com.intellij.tools.ide.performanceTesting.commands.goToImplementation
 import com.intellij.tools.ide.performanceTesting.commands.goto
 import com.intellij.tools.ide.performanceTesting.commands.openFile
 import org.jetbrains.bazel.data.IdeaBazelCases
@@ -117,6 +119,16 @@ class ProtobufResolveTest : IdeStarterBaseProjectTest() {
 
             execute { openFile("stripped2/consumerJava/Main.java") }
             takeScreenshot("afterStripped2LibAConsumerJavaOpenFile")
+            execute { checkOnRedCode() }
+          }
+
+          step("Check navigation into generated code") {
+            execute { openFile("stripped2/consumerJava/Main.java") }
+            execute { goto(6, 16) }
+            takeScreenshot("beforeGotoImplementation")
+            execute { goToImplementation() }
+            takeScreenshot("afterGotoImplementation")
+            execute { assertCurrentFile("LibB.java") }
             execute { checkOnRedCode() }
           }
         }
