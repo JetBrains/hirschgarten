@@ -28,13 +28,28 @@ To filter tests add:
 --test_env=JB_TEST_FILTER="fully qualified class name[:test name]"
 ```
 
+### Running the project tests
+
+The project tests sync a real open source project, for example Envoy or TensorFlow. Each project test has its own `manual` target, and CI does not run it.
+The first run downloads the archive of the project and builds the project, so it takes a long time.
+
+To run all the project tests:
+```bash
+bazel test //plugins/bazel/pluginTests.clion:pluginTests.clion_project_test --test_env=RESHARPER_HOST_BIN="$(pwd)/dotnet/Bin.RiderBackend"
+```
+
+To run one project test, use its target:
+```bash
+bazel test //plugins/bazel/pluginTests.clion:TensorflowTest --test_env=RESHARPER_HOST_BIN="$(pwd)/dotnet/Bin.RiderBackend"
+```
+
 ### Layout
 
 The CLion tests run only with Bazel. The JPS module `intellij.bazel.pluginTests.clion` lets you edit them in a JPS project.
 The generator does not write the targets of this module. `BUILD.bazel` skips its `build` and `test` sections.
 When you change a dependency, change it in `intellij.bazel.pluginTests.clion.iml` and in `test_defs.bzl`.
 
-- `tests/` holds the test files. Put a new test file there, and add it to the `srcs` of `pluginTests.clion_test` in `BUILD.bazel`. CI then runs it. A test that needs its own `data` (for example a real project) gets its own `manual` target, like `WorkerdTest`, and CI does not run it.
+- `tests/` holds the test files. Put a new test file there, and add it to the `srcs` of `pluginTests.clion_test` in `BUILD.bazel`. CI then runs it. A test that needs its own `data` (for example a real project) gets its own `manual` target, like `WorkerdTest`, and CI does not run it. Add a project test also to the `tests` of `pluginTests.clion_project_test`.
 - `framework/` holds the code that all the tests share. It compiles into the `pluginTests.clion_test_lib` library, the target of the JPS module. Each test target compiles its files into its own `<name>_classes` library.
 - `test_defs.bzl` holds the `clion_plugin_test` macro and the dependency lists of all the tests.
 - `extension.bzl` holds the `registry` module extension. It downloads the archives of real projects.
