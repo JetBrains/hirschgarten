@@ -241,6 +241,13 @@ class CcCoptsTest {
   )
 
   @Test
+  fun testMsvcExpandsDashIncludes() = doTest(
+    listOf(MSVCCompilerKind),
+    listOf("-Iinclude/default", "-external:Iinclude/system"),
+    expected = listOf("/I" + rooted("include/default"), "/I" + rooted("include/system")),
+  )
+
+  @Test
   fun testKeepsOptionsOfAnUnknownCompiler() {
     val options = listOf("-Iinclude/default", "--sysroot=path/to/sysroot")
 
