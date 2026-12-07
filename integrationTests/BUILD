@@ -13,7 +13,6 @@ kt_integration_test_suite(
         "ide-starter-test",
         "manual",
     ],
-    test_suffixes_excludes = ["BaseProjectTest.kt"],
     runtime_deps = INTELLIJ_RUNTIME_DEPS,
     deps = [
         "//commons/src/main/kotlin/org/jetbrains/bazel/commons",
