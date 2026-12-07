@@ -18,10 +18,13 @@ internal class BazelProjectFixesProvider : ProjectFixesProvider {
     if (file == null || !project.isBazelProject) return emptyList()
     if (!readAction { showAsUnsyncedSourceFile(project, file) }) return emptyList()
     return listOfNotNull(
-      ResyncSourceFileAction(file).asProjectFixAction(priority = 1),
+      ResyncSourceFileAction(file).asProjectFixAction(priority = RESYNC_PRIORITY),
       ActionManager.getInstance().getAction(OPEN_PROJECT_VIEW_ACTION_ID)?.asProjectFixAction(),
     )
   }
 }
+
+/** The banner selects the preferred fix only if one fix has the highest priority. This priority is higher than other build systems. */
+private const val RESYNC_PRIORITY = 110
 
 private const val OPEN_PROJECT_VIEW_ACTION_ID = "Bazel.OpenProjectViewFile"

@@ -1,5 +1,6 @@
 package org.jetbrains.bazel.clion.ui.status
 
+import com.intellij.clion.projectStatus.listeners.requestProjectStatusUpdate
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -28,4 +29,8 @@ internal class CcFileStatusDecorator : BazelFileStatusDecorator {
   }
 
   override val editorNotification: FileStatusModifier<Function<in FileEditor, out JComponent?>?> = FileStatusModifier { _, _ -> null }
+
+  override fun refreshPresentation(project: Project) {
+    project.requestProjectStatusUpdate()
+  }
 }

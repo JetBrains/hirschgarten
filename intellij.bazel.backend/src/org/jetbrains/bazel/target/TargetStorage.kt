@@ -152,6 +152,9 @@ class TargetStorage(private val project: Project, private val coroutineScope: Co
 
   fun getTotalTargetCount(): Int = view().infos.size
 
+  /** Returns true after a completed sync, also if the sync imported no targets. */
+  fun isSynced(): Boolean = view().snapshot !== WorkspaceSnapshot.EMPTY
+
   fun getTargetsForPath(path: Path): List<Label> = view().targetsForPath(path)
 
   fun getTargetsForFile(file: VirtualFile): List<Label> = file.toNioPathOrNull()?.let { getTargetsForPath(it) } ?: emptyList()
