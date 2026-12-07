@@ -21,6 +21,9 @@ CC_TEST_ADDITIONAL_MODULES = [
     "intellij.clion.test.google",
 ]
 
+# The tests use no WSL, Docker or remote target, so the dev build skips the IJent binaries.
+_SKIP_IJENT_FLAG = "-Dintellij.build.skip.build.steps=ijent.executable.downloading"
+
 # The tests compile only against the CLion LanguageEngine test abstraction. These packages load Radler and the Rider
 # backend at runtime, through `CC_TEST_RUNTIME_DEPS`.
 _RUNTIME_ONLY_PACKAGES = ["//CIDR/clion-radler", "//rider/"]
@@ -113,7 +116,7 @@ def _check_compile_deps(owner, deps):
             if dep.startswith(package):
                 fail("%s must not compile against %s. Radler and Rider are runtime dependencies only." % (owner, dep))
 
-def clion_plugin_test(name, srcs, data = [], env = {}, gutter = False, **kwargs):
+def clion_plugin_test(name, srcs, data = [], env = {}, jvm_flags = [], gutter = False, **kwargs):
     """Declares a dev-build test target for Kotlin files in `tests/`.
 
     The target runs the tests of `srcs` in a dev build of IntelliJ IDEA Ultimate, all of them in one JVM.
@@ -125,6 +128,7 @@ def clion_plugin_test(name, srcs, data = [], env = {}, gutter = False, **kwargs)
         srcs: The Kotlin files in `tests/`, for example `tests/CcCoptsTest.kt`.
         data: The additional runtime data of the test.
         env: The environment of the test.
+        jvm_flags: The additional JVM flags of the test.
         gutter: Whether a run gutter in a file of `tests/` runs this target. Set it on one target only: the gutter
             offers each target that has it, and the class name filter of another target drops the test.
     """
@@ -145,5 +149,6 @@ def clion_plugin_test(name, srcs, data = [], env = {}, gutter = False, **kwargs)
         additional_modules = CC_TEST_ADDITIONAL_MODULES,
         data = all_test_dep_targets + data,
         env = {"JB_TEST_JUNIT5_FILTERS": "include-classname=" + class_name_pattern} | env,
+        jvm_flags = [_SKIP_IJENT_FLAG] + jvm_flags,
         **kwargs
     )
