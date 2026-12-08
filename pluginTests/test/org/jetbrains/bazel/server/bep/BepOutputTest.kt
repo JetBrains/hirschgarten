@@ -2,6 +2,7 @@ package org.jetbrains.bazel.server.bep
 
 import com.google.devtools.build.lib.buildeventstream.BuildEventStreamProtos.BuildEvent
 import com.google.devtools.build.lib.buildeventstream.BuildEventStreamProtos.BuildEventId
+import com.google.devtools.build.lib.buildeventstream.BuildEventStreamProtos.Configuration
 import com.google.devtools.build.lib.buildeventstream.BuildEventStreamProtos.File
 import com.google.devtools.build.lib.buildeventstream.BuildEventStreamProtos.NamedSetOfFiles
 import com.google.devtools.build.lib.buildeventstream.BuildEventStreamProtos.OutputGroup
@@ -80,6 +81,23 @@ internal class BepOutputTest {
       .setId(BuildEventId.newBuilder().setTargetCompleted(BuildEventId.TargetCompletedId.newBuilder().setLabel(label).build()).build())
       .setCompleted(payloadBuilder.build())
       .build()
+  }
+
+  private fun configuration(id: String, binDir: String, isTool: Boolean): BuildEvent =
+    BuildEvent.newBuilder()
+      .setId(BuildEventId.newBuilder().setConfiguration(BuildEventId.ConfigurationId.newBuilder().setId(id).build()).build())
+      .setConfiguration(Configuration.newBuilder().setIsTool(isTool).putMakeVariable("BINDIR", binDir).build())
+      .build()
+
+  @Test
+  fun testTargetBinDirComesFromFirstTargetConfiguration() {
+    val server = newBepSever()
+    server.handleBuildEventStreamProtosEvent(configuration("exec", "bazel-out/darwin_arm64-opt-exec/bin", isTool = true))
+    server.handleBuildEventStreamProtosEvent(configuration("target", "bazel-out/darwin_arm64-fastbuild/bin", isTool = false))
+    server.handleBuildEventStreamProtosEvent(configuration("transition", "bazel-out/darwin_arm64-fastbuild-ST-1/bin", isTool = false))
+
+    val bepOutput = server.getOutputForTesting()
+    bepOutput.targetBinDir shouldBe "bazel-out/darwin_arm64-fastbuild/bin"
   }
 
   @Test

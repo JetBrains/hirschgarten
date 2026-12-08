@@ -14,8 +14,9 @@ interface BazelInfoService {
   /**
    * Calls `bazel info` with the current project view.
    * A sync calls it and passes the result to `BazelServerConnection.runWithServer`.
+   * Because of https://youtrack.jetbrains.com/issue/BAZEL-2749, querying bazel-bin destroys server caches
    */
-  suspend fun resolveBazelInfo(taskId: TaskId? = null): BazelInfo
+  suspend fun resolveBazelInfo(taskId: TaskId? = null, queryBazelBin: Boolean = true): BazelInfo
 
   companion object {
     fun getInstance(project: Project): BazelInfoService = project.service()

@@ -7,6 +7,7 @@ import org.jetbrains.bazel.bazelrunner.BazelInfoService
 import org.jetbrains.bazel.bazelrunner.BazelRunner
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.commons.BazelPathsResolver
+import org.jetbrains.bazel.commons.FullBazelInfo
 import org.jetbrains.bazel.config.BazelFeatureFlags
 import org.jetbrains.bazel.config.BazelPluginBundle
 import org.jetbrains.bazel.config.rootDir
@@ -30,9 +31,10 @@ import org.jetbrains.bazel.sync.workspace.mapper.normal.BazelOutputFileHardLinks
 import org.jetbrains.bazel.taskEvents.BazelTaskEventsService
 import org.jetbrains.bsp.protocol.OutputLocationParser
 import org.jetbrains.bsp.protocol.TaskId
+import java.nio.file.Path
 
 internal class DefaultBazelServerConnection(private val project: Project) : BazelServerConnection {
-  private val workspaceRoot = project.rootDir.toNioPath()
+  private val workspaceRoot: Path = project.rootDir.toNioPath()
   private val environmentCreator = EnvironmentCreator(workspaceRoot)
 
   @Volatile
@@ -50,15 +52,20 @@ internal class DefaultBazelServerConnection(private val project: Project) : Baze
     environmentCreator.create()
 
     val projectView = project.projectView()
-    val serverBazelInfo = bazelInfo
-                          ?: project.snapshotBazelInfo(workspaceRoot)
-                          ?: lastBazelInfo
-                          ?: BazelInfoService.getInstance(project).resolveBazelInfo(taskId)
-    lastBazelInfo = serverBazelInfo
-    return task(createServer(projectView, serverBazelInfo))
+    val snapshotBazelInfo = project.snapshotBazelInfo(workspaceRoot)
+    val serverBazelInfo = ConstructingBazelInfo(
+      bazelInfo = bazelInfo
+                  ?: snapshotBazelInfo
+                  ?: lastBazelInfo
+                  ?: BazelInfoService.getInstance(project).resolveBazelInfo(taskId),
+      lastBazelBin = snapshotBazelInfo?.bazelBin ?: lastBazelInfo?.bazelBin,
+    )
+    return task(createServer(projectView, serverBazelInfo)).also {
+      lastBazelInfo = serverBazelInfo.toFullBazelInfo()
+    }
   }
 
-  private suspend fun createServer(projectView: ProjectView, bazelInfo: BazelInfo): BazelServerFacadeImpl {
+  private suspend fun createServer(projectView: ProjectView, bazelInfo: ConstructingBazelInfo): BazelServerFacadeImpl {
     val taskEventsHandler = BazelTaskEventsService.getInstance(project)
     val bazelRunner = BazelRunner.create(project, taskEventsHandler, workspaceRoot, projectView)
     val bazelPathsResolver = BazelPathsResolver(bazelInfo)
@@ -84,6 +91,7 @@ internal class DefaultBazelServerConnection(private val project: Project) : Baze
         workspaceRoot = workspaceRoot,
         executeService = executeService,
         bazelRelease = bazelInfo.release,
+        onTargetBinDir = { bazelInfo.bazelBin = bazelInfo.execRoot.resolve(it) },
       )
 
     val projectResolver =
@@ -127,6 +135,41 @@ internal class DefaultBazelServerConnection(private val project: Project) : Baze
       outputParser = OutputLocationParser(bazelPathsResolver, outFileHardLinks),
     )
   }
+}
+
+private val EMPTY_PATH = Path.of("")
+
+/**
+ * A [BazelInfo] that gets `bazel-bin` during the sync, because `bazel info bazel-bin` drops the analysis cache (BAZEL-2749).
+ *
+ * The empty build of a sync sets [bazelBin] from its BEP.
+ * Before that, [bazelBin] is the value of [bazelInfo] when it is not empty, else [lastBazelBin].
+ * A sync passes a [bazelInfo] with an empty `bazel-bin`.
+ *
+ * @param lastBazelBin the `bazel-bin` of the workspace snapshot or of the last server.
+ * It keeps the value for a sync without an empty build, for example the first phase of a phased sync.
+ */
+private class ConstructingBazelInfo(
+  private val bazelInfo: BazelInfo,
+  private val lastBazelBin: Path? = null,
+) : BazelInfo by bazelInfo {
+  @Volatile
+  private var computedBazelBin: Path? = null
+
+  override var bazelBin: Path
+    get() = knownBazelBin() ?: error("bazel-bin is not computed yet")
+    set(value) {
+      computedBazelBin = value
+    }
+
+  private fun knownBazelBin(): Path? =
+    computedBazelBin
+    ?: bazelInfo.bazelBin.takeIf { it != EMPTY_PATH }
+    ?: lastBazelBin?.takeIf { it != EMPTY_PATH }
+
+  /** The workspace snapshot keeps an empty `bazel-bin` when no build of the sync reported it. */
+  override fun toFullBazelInfo(): FullBazelInfo =
+    bazelInfo.toFullBazelInfo().copy(bazelBin = knownBazelBin() ?: EMPTY_PATH)
 }
 
 internal class BazelServerServiceImpl(project: Project) : BazelServerService {

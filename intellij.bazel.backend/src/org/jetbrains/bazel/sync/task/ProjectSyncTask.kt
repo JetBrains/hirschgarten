@@ -325,7 +325,7 @@ class ProjectSyncTask(
       executePreSyncHooks(progressReporter, taskId)
 
       val connection = BazelServerService.getInstance(project).connection
-      val bazelInfo = BazelInfoService.getInstance(project).resolveBazelInfo(taskId)
+      val bazelInfo = BazelInfoService.getInstance(project).resolveBazelInfo(taskId, queryBazelBin = false)
       return connection.runWithServer(taskId, bazelInfo) { server ->
         server.withOutFileHardLinksSync(projectModelUpdated = { shouldUpdateProjectModel && syncScope is ProjectSyncScope.Full }) {
           server.bazelInfo.release.deprecated()?.let { deprecated ->

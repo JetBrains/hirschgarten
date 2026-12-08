@@ -18,6 +18,14 @@ class BepOutput(
   val configurations: Map<WorkspaceConfigurationId, WorkspaceConfiguration> = emptyMap(),
   var buildToolVersion: BazelRelease = BazelRelease.FALLBACK_VERSION,
 ) {
+  /**
+   * The `BINDIR` make variable of the first target configuration, relative to the execution root.
+   * [BepServer] sets it after it creates the output.
+   * In a build without targets, this is the configuration of the top-level targets, and `bazel info bazel-bin` gives the same directory.
+   * A merge or a rename of the output does not keep it.
+   */
+  var targetBinDir: String? = null
+    internal set
 
   fun rootTargets(): Set<WorkspaceTargetKey> = rootTargets
 

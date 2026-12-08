@@ -147,6 +147,11 @@ class BepServer(
       fragments = emptyList(),
     )
     bepOutputBuilder.storeConfiguration(workspaceConfiguration)
+
+    // The first target configuration is the configuration of the top-level targets
+    if (!config.isTool && bepOutput.targetBinDir == null) {
+      bepOutput.targetBinDir = config.makeVariableMap["BINDIR"]
+    }
   }
 
   private fun processTestResult(event: BuildEventStreamProtos.BuildEvent) {

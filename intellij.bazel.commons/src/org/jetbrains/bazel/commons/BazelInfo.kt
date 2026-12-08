@@ -8,26 +8,42 @@ import kotlin.io.path.isReadable
 import kotlin.io.path.readText
 
 @ApiStatus.Internal
-data class BazelInfo(
-  val execRoot: Path,
-  val outputBase: Path,
-  val workspaceRoot: Path,
-  val bazelBin: Path,
-  val release: BazelRelease,
-  val isBzlModEnabled: Boolean,
-  val isWorkspaceEnabled: Boolean,
+interface BazelInfo {
+  val execRoot: Path
+  val outputBase: Path
+  val workspaceRoot: Path
+  val bazelBin: Path
+  val release: BazelRelease
+  val isBzlModEnabled: Boolean
+  val isWorkspaceEnabled: Boolean
+
   /**
    * https://bazel.build/reference/command-line-reference#flag--incompatible_autoload_externally
    * May include rule names and/or provider names.
    */
-  val externalAutoloads: List<String>,
+  val externalAutoloads: List<String>
 
   /** `true` when plugin should support configurations  */
-  val isConfigurationSupportEnabled: Boolean = false,
-  val starlarkTypes: StarlarkTypeSemantics = StarlarkTypeSemantics.default(release),
-) {
+  val isConfigurationSupportEnabled: Boolean
+  val starlarkTypes: StarlarkTypeSemantics
+
+  /** Returns a copy with fixed values, for the workspace snapshot. */
+  fun toFullBazelInfo(): FullBazelInfo =
+    FullBazelInfo(
+      execRoot = execRoot,
+      outputBase = outputBase,
+      workspaceRoot = workspaceRoot,
+      bazelBin = bazelBin,
+      release = release,
+      isBzlModEnabled = isBzlModEnabled,
+      isWorkspaceEnabled = isWorkspaceEnabled,
+      externalAutoloads = externalAutoloads,
+      isConfigurationSupportEnabled = isConfigurationSupportEnabled,
+      starlarkTypes = starlarkTypes,
+    )
+
   companion object {
-    val DEFAULT: BazelInfo = BazelInfo(
+    val DEFAULT: BazelInfo = FullBazelInfo(
       execRoot = Path("execRoot"),
       outputBase = Path("outputBase"),
       workspaceRoot = Path("workspace"),
@@ -38,6 +54,28 @@ data class BazelInfo(
       externalAutoloads = emptyList(),
     )
   }
+}
+
+@ApiStatus.Internal
+data class FullBazelInfo(
+  override val execRoot: Path,
+  override val outputBase: Path,
+  override val workspaceRoot: Path,
+  override val bazelBin: Path,
+  override val release: BazelRelease,
+  override val isBzlModEnabled: Boolean,
+  override val isWorkspaceEnabled: Boolean,
+  /**
+   * https://bazel.build/reference/command-line-reference#flag--incompatible_autoload_externally
+   * May include rule names and/or provider names.
+   */
+  override val externalAutoloads: List<String>,
+
+  /** `true` when plugin should support configurations  */
+  override val isConfigurationSupportEnabled: Boolean = false,
+  override val starlarkTypes: StarlarkTypeSemantics = StarlarkTypeSemantics.default(release),
+) : BazelInfo {
+  override fun toFullBazelInfo(): FullBazelInfo = this
 }
 
 @ApiStatus.Internal

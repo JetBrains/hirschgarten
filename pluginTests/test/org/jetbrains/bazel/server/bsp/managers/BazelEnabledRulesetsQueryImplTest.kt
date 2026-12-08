@@ -63,7 +63,7 @@ class BazelEnabledRulesetsQueryImplTest {
       }
       finishedProcess(stdout = stdout)
     }
-    val info = BazelInfo.DEFAULT.copy(release = BazelRelease(9), isWorkspaceEnabled = false)
+    val info = BazelInfo.DEFAULT.toFullBazelInfo().copy(release = BazelRelease(9), isWorkspaceEnabled = false)
     val definitions = ModuleResolver(runner, projectView, TaskGroupId.EMPTY.task("qa-enabled-rules"))
       .resolveModules(externalNames.map { "@@$it+" }, info)
     definitions.warnings.shouldBeEmpty()

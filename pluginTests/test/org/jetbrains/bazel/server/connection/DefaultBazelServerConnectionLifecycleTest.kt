@@ -46,7 +46,7 @@ internal class DefaultBazelServerConnectionLifecycleTest {
       val hardLinks = connection.runWithServer(bazelInfo = bazelInfo) { it.outFileHardLinks }
 
       connection.runWithServer(bazelInfo = bazelInfo) { it.outFileHardLinks } shouldBeSameInstanceAs hardLinks
-      val otherOutputBase = bazelInfo.copy(outputBase = bazelInfo.outputBase.resolveSibling("other-output-base"))
+      val otherOutputBase = bazelInfo.toFullBazelInfo().copy(outputBase = bazelInfo.outputBase.resolveSibling("other-output-base"))
       connection.runWithServer(bazelInfo = otherOutputBase) { it.outFileHardLinks } shouldNotBeSameInstanceAs hardLinks
     }
 
@@ -72,21 +72,21 @@ internal class DefaultBazelServerConnectionLifecycleTest {
   fun `server without a workspace snapshot takes the bazel info of the last server`(): Unit =
     timeoutRunBlocking(timeout = 10.minutes, context = Dispatchers.Default) {
       fixture.copyBazelTestProject("redcodes/partial_sync")
-      val firstBazelInfo = connection.runWithServer { it.bazelInfo }
+      val firstBazelInfo = connection.runWithServer { it.bazelInfo.toFullBazelInfo() }
       firstBazelInfo.bazelBin.toString() shouldNotContain "-dbg"
       appendToBazelrc("build --compilation_mode=dbg")
 
       resolveBazelInfo().bazelBin.toString() shouldContain "-dbg"
-      connection.runWithServer { it.bazelInfo } shouldBe firstBazelInfo
+      connection.runWithServer { it.bazelInfo.toFullBazelInfo() } shouldBe firstBazelInfo
     }
 
   @Test
   fun `server gets the bazel info that the caller passes`(): Unit =
     timeoutRunBlocking(timeout = 10.minutes, context = Dispatchers.Default) {
       fixture.copyBazelTestProject("redcodes/partial_sync")
-      val bazelInfo = resolveBazelInfo().copy(bazelBin = Path.of("passed-bazel-bin"))
+      val bazelInfo = resolveBazelInfo().toFullBazelInfo().copy(bazelBin = Path.of("passed-bazel-bin"))
 
-      connection.runWithServer(bazelInfo = bazelInfo) { it.bazelInfo } shouldBe bazelInfo
+      connection.runWithServer(bazelInfo = bazelInfo) { it.bazelInfo.toFullBazelInfo() } shouldBe bazelInfo
     }
 
   @Test
@@ -94,11 +94,12 @@ internal class DefaultBazelServerConnectionLifecycleTest {
     timeoutRunBlocking(timeout = 10.minutes, context = Dispatchers.Default) {
       fixture.copyBazelTestProject("redcodes/partial_sync")
       fixture.performBazelSync()
-      val syncBazelInfo = connection.runWithServer { it.bazelInfo }
+      val syncBazelInfo = connection.runWithServer { it.bazelInfo.toFullBazelInfo() }
+      syncBazelInfo.bazelBin shouldBe resolveBazelInfo().bazelBin
       syncBazelInfo.bazelBin.toString() shouldNotContain "-dbg"
       appendToBazelrc("build --compilation_mode=dbg")
 
       resolveBazelInfo().bazelBin.toString() shouldContain "-dbg"
-      connection.runWithServer { it.bazelInfo } shouldBe syncBazelInfo
+      connection.runWithServer { it.bazelInfo.toFullBazelInfo() } shouldBe syncBazelInfo
     }
 }

@@ -53,7 +53,7 @@ class TestSnapshotBuilder internal constructor() {
     this.starlarkTypes = starlarkTypes
   }
 
-  internal fun bazelInfoFrom(current: BazelInfo): BazelInfo = current.copy(
+  internal fun bazelInfoFrom(current: BazelInfo): BazelInfo = current.toFullBazelInfo().copy(
     release = release ?: current.release,
     starlarkTypes = starlarkTypes ?: release?.let { StarlarkTypeSemantics.default(it) } ?: current.starlarkTypes,
   )

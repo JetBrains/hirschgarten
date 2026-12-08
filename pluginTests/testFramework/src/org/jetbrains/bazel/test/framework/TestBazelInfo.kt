@@ -2,6 +2,7 @@ package org.jetbrains.bazel.test.framework
 
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.commons.BazelRelease
+import org.jetbrains.bazel.commons.FullBazelInfo
 import java.nio.file.Path
 import kotlin.io.path.Path
 
@@ -10,7 +11,7 @@ fun testBazelInfo(
   outputBase: Path = Path("output-base"),
   execRoot: Path = outputBase.resolve("execroot").resolve("_main"),
 ): BazelInfo =
-  BazelInfo(
+  FullBazelInfo(
     execRoot = execRoot,
     outputBase = outputBase,
     workspaceRoot = workspaceRoot,

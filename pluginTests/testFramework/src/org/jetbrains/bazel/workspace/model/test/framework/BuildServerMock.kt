@@ -5,6 +5,7 @@ import org.jetbrains.bazel.bazelrunner.ResolvedModulesAndWarning
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.commons.BazelPathsResolver
 import org.jetbrains.bazel.commons.BazelRelease
+import org.jetbrains.bazel.commons.FullBazelInfo
 import org.jetbrains.bazel.commons.RepoMapping
 import org.jetbrains.bazel.commons.RepoMappingDisabled
 import org.jetbrains.bazel.commons.TargetCollection
@@ -70,8 +71,8 @@ open class BuildServerMock(
 
   override val projectView: ProjectView = ProjectView.EMPTY
 
-  override val bazelInfo =
-    BazelInfo(
+  override val bazelInfo: BazelInfo =
+    FullBazelInfo(
       execRoot = Paths.get("bazel-out/exec"),
       outputBase = Paths.get("bazel-out"),
       workspaceRoot = Paths.get(""),

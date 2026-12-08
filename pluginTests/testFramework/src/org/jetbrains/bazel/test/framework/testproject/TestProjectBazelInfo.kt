@@ -3,6 +3,7 @@ package org.jetbrains.bazel.test.framework.testproject
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.commons.BazelPathsResolver
 import org.jetbrains.bazel.commons.BazelRelease
+import org.jetbrains.bazel.commons.FullBazelInfo
 import org.jetbrains.bazel.sync.BazelOutFileHardLinks
 import org.jetbrains.bazel.sync.workspace.DefaultOutputLocationResolver
 import org.jetbrains.bazel.workspace.model.test.framework.TEST_OUTPUT_ROOT
@@ -17,7 +18,7 @@ fun testProjectBazelInfo(
   execRoot: Path = outputBase.resolve("execroot").resolve("_main"),
   release: BazelRelease = BazelRelease.FALLBACK_VERSION,
 ): BazelInfo =
-  BazelInfo(
+  FullBazelInfo(
     execRoot = execRoot,
     outputBase = outputBase,
     workspaceRoot = workspaceRoot,

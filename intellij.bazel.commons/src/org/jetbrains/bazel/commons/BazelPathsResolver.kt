@@ -20,8 +20,6 @@ import kotlin.io.path.toPath
 class BazelPathsResolver(private val bazelInfo: BazelInfo) {
   fun workspaceRoot(): Path = bazelInfo.workspaceRoot
 
-  fun bazelBin(): Path = bazelInfo.bazelBin
-
   fun resolvePaths(fileLocations: List<ArtifactLocation>, localRepositories: LocalRepositoryMapping): List<Path> =
     fileLocations.map { resolve(it, localRepositories) }
 

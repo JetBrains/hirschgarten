@@ -3,6 +3,7 @@ package org.jetbrains.bazel.sync.workspace.persistence
 import com.intellij.openapi.project.Project
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.commons.BazelRelease
+import org.jetbrains.bazel.commons.FullBazelInfo
 import org.jetbrains.bazel.commons.LanguageClass
 import org.jetbrains.bazel.commons.RepoMapping
 import org.jetbrains.bazel.commons.RuleType
@@ -59,7 +60,7 @@ internal class DefaultWorkspaceTypeContributor : WorkspaceTypeContributor {
     // would re-register the class with the default reflective serializer
     type<OutputLocationCollection>()
 
-    type<BazelInfo>()
+    type<FullBazelInfo>()
     type<BazelRelease>()
     type<StarlarkTypeSemantics>()
   }

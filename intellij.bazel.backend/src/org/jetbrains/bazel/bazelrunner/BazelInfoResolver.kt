@@ -4,6 +4,7 @@ import com.intellij.openapi.diagnostic.logger
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.commons.BazelRelease
+import org.jetbrains.bazel.commons.FullBazelInfo
 import org.jetbrains.bazel.commons.StarlarkTypeSemantics
 import org.jetbrains.bazel.commons.orFallbackVersion
 import org.jetbrains.bazel.commons.orFromBazelVersionFile
@@ -22,11 +23,17 @@ private const val STARLARK_SEMANTICS = "starlark-semantics"
 
 @ApiStatus.Internal
 class BazelInfoResolver(val workspaceRoot: Path) {
-  suspend fun resolveBazelInfo(bazelRunner: BazelRunner, projectView: ProjectView, taskId: TaskId?): BazelInfo {
+  /**
+   * See https://youtrack.jetbrains.com/issue/BAZEL-2749
+   * Querying bazel-bin destroys server cache, so this should be used only when necessary.
+   */
+  suspend fun resolveBazelInfo(bazelRunner: BazelRunner, projectView: ProjectView, taskId: TaskId?, queryBazelBin: Boolean): BazelInfo {
     val command =
       bazelRunner.buildBazelCommand(projectView) {
         info {
-          options.addAll(listOf(RELEASE, EXECUTION_ROOT, OUTPUT_BASE, WORKSPACE, BAZEL_BIN, STARLARK_SEMANTICS))
+          options.addAll(listOf(RELEASE, EXECUTION_ROOT, OUTPUT_BASE, WORKSPACE, STARLARK_SEMANTICS))
+          if (queryBazelBin)
+            options.add(BAZEL_BIN)
         }
       }
     val processResult =
@@ -39,10 +46,10 @@ class BazelInfoResolver(val workspaceRoot: Path) {
         "stdout: ${processResult.stdoutLines.joinToString("\n")}\n" +
         "stderr: ${processResult.stderrLines.joinToString("\n")}",
       )
-    return parseBazelInfo(processResult.stdoutLines, processResult.stderrLines)
+    return parseBazelInfo(processResult.stdoutLines, processResult.stderrLines, queryBazelBin)
   }
 
-  private fun parseBazelInfo(stdoutLines: List<String>, stderrLines: List<String>): BazelInfo {
+  private fun parseBazelInfo(stdoutLines: List<String>, stderrLines: List<String>, queryBazelBin: Boolean): BazelInfo {
     val outputMap =
       stdoutLines
         .mapNotNull { line ->
@@ -67,11 +74,11 @@ class BazelInfoResolver(val workspaceRoot: Path) {
 
     val starlarkSemantics = parseStarlarkSemantics(extract(STARLARK_SEMANTICS), bazelReleaseVersion)
 
-    return BazelInfo(
+    return FullBazelInfo(
       execRoot = Paths.get(extract(EXECUTION_ROOT)),
       outputBase = Paths.get(extract(OUTPUT_BASE)),
       workspaceRoot = workspaceRoot,
-      bazelBin = Paths.get(extract(BAZEL_BIN)),
+      bazelBin = if (queryBazelBin) Paths.get(extract(BAZEL_BIN)) else Path.of(""),
       release = bazelReleaseVersion,
       isBzlModEnabled = starlarkSemantics.isBzlModEnabled,
       isWorkspaceEnabled = starlarkSemantics.isWorkspaceEnabled,

@@ -112,7 +112,7 @@ private fun layoutBuildServer(layout: BazelInfo): BazelServerFacade =
   }
 
 private class MockBazelInfoService(private val server: BazelServerFacade) : BazelInfoService {
-  override suspend fun resolveBazelInfo(taskId: TaskId?): BazelInfo = server.bazelInfo
+  override suspend fun resolveBazelInfo(taskId: TaskId?, queryBazelBin: Boolean): BazelInfo = server.bazelInfo
 }
 
 private class MockBuildServerService(server: BazelServerFacade) : BazelServerService {

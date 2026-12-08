@@ -74,11 +74,16 @@ internal data class CanonicalRulesetName(val name: String) : RuleSetName
 @ApiStatus.Internal
 data class RulesetInstance(val rulesetName: RuleSetName?, val ruleset: BazelRuleSet)
 
+/**
+ * @param onTargetBinDir gets the `BINDIR` make variable of the top-level target configuration, relative to the execution root.
+ * The empty build of [fetchFilesFromOutputGroups] reports it.
+ */
 @ApiStatus.Internal
 class BazelBspAspectsManager(
   private val workspaceRoot: Path,
   private val executeService: ExecuteService,
   private val bazelRelease: BazelRelease,
+  private val onTargetBinDir: (String) -> Unit = {},
 ) {
   fun calculateRulesets(
     externalRulesetNames: List<String>,
@@ -208,6 +213,7 @@ class BazelBspAspectsManager(
       taskId = taskId,
     )
 
+    emptyBuild.bepOutput.targetBinDir?.let(onTargetBinDir)
     val options = emptyBuild.bepOutput.options
     val existingBuildTagFilters = options.lastOrNull { it.startsWith("--build_tag_filters=") }?.removePrefix("--build_tag_filters=")
 

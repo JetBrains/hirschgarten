@@ -45,7 +45,7 @@ object WorkspaceSnapshotBuilder {
       syncConfigs = listOf(commonSyncConfig) + LanguagePlugin.EP_NAME.extensionList
         .flatMap { it.createSyncConfigs(project, projectView) },
       repoMapping = repoMapping,
-      bazelInfo = bazelInfo,
+      bazelInfo = bazelInfo.toFullBazelInfo(),
       metadata = WorkspaceSnapshotMetadata(
         version = 1,
       ),
@@ -114,7 +114,7 @@ object WorkspaceSnapshotBuilder {
       syncConfigs = listOf(commonSyncConfig) + LanguagePlugin.EP_NAME.extensionList
         .flatMap { it.createSyncConfigs(project, projectView) },
       repoMapping = repoMapping,
-      bazelInfo = bazelInfo,
+      bazelInfo = bazelInfo.toFullBazelInfo(),
       metadata = WorkspaceSnapshotMetadata(
         version = 1,
       ),

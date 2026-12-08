@@ -196,7 +196,7 @@ class JavaLanguagePlugin : LanguagePlugin {
   private val replacementRegex = "[^0-9a-zA-Z]".toRegex()
 
   private fun syntheticLabel(server: BazelServerFacade, lib: Path): Label {
-    val relativeLibPath = lib.relativeToOrSelf(server.bazelPathsResolver.bazelBin())
+    val relativeLibPath = lib.relativeToOrSelf(server.bazelInfo.bazelBin)
     val shaOfPath = DigestUtil.sha1Hex(relativeLibPath.toString()).take(7) // just in case of a conflict in filename
     return Label.synthetic(
       lib
