@@ -1,8 +1,10 @@
 package org.jetbrains.bazel.languages.starlark.formatting
 
+import com.intellij.execution.util.ExecUtil
 import com.intellij.formatting.service.FormattingServiceUtil
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.vfs.refreshAndFindVirtualFile
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -13,19 +15,17 @@ import io.kotest.matchers.shouldBe
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
 import org.jetbrains.bazel.settings.bazel.bazelProjectSettings
 import org.jetbrains.bazel.test.framework.BazelTestApplication
-import org.junit.jupiter.api.condition.DisabledOnOs
-import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
-import java.nio.file.attribute.PosixFilePermissions
+import java.nio.file.Path
 import kotlin.io.path.exists
-import kotlin.io.path.setPosixFilePermissions
+import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
 @BazelTestApplication
 @SystemPropertyClassLevel(TrustedProjects.TRUST_HEADLESS_DISABLED_PROPERTY, "false")
-@DisabledOnOs(OS.WINDOWS)
-internal class StarlarkFormattingTrustTest {
+internal class StarlarkFormattingServiceTest {
   private val projectDir = tempPathFixture()
   private val project by projectFixture(pathFixture = projectDir, openAfterCreation = true)
 
@@ -34,9 +34,16 @@ internal class StarlarkFormattingTrustTest {
   fun `buildifier runs only in a trusted project`(trusted: Boolean): Unit = timeoutRunBlocking {
     val root = projectDir.get()
     val marker = root.resolve("buildifier-ran")
-    val buildifier = root.resolve("buildifier")
-    buildifier.writeText("#!/bin/sh\ntouch '$marker'\ncat\n")
-    buildifier.setPosixFilePermissions(PosixFilePermissions.fromString("rwx------"))
+    val buildifier = writeExecutableScript(
+      posixContent = """
+        #!/bin/sh
+        touch "$marker"
+      """.trimIndent(),
+      windowsContent = """
+        @echo off
+        type nul > "$marker"
+      """.trimIndent(),
+    )
     project.bazelProjectSettings = project.bazelProjectSettings.withNewBuildifierExecutablePath(buildifier)
     TrustedProjects.setProjectTrusted(project, trusted)
 
@@ -68,5 +75,48 @@ internal class StarlarkFormattingTrustTest {
     }
 
     (serviceName == "StarlarkFormattingService") shouldBe trusted
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+    "BUILD, build",
+    "BUILD.bazel, build",
+    "REPO.bazel, build",
+    "VENDOR.bazel, build",
+    "MODULE.bazel, module",
+    "WORKSPACE, workspace",
+    "WORKSPACE.bazel, workspace",
+    "defs.bzl, bzl",
+  )
+  fun `buildifier gets the type of the file`(fileName: String, type: String): Unit = timeoutRunBlocking {
+    val root = projectDir.get()
+    val arguments = root.resolve("buildifier-arguments")
+    val buildifier = writeExecutableScript(
+      posixContent = """
+        #!/bin/sh
+        echo "$@" > "$arguments"
+      """.trimIndent(),
+      windowsContent = """
+        @echo off
+        echo %*> "$arguments"
+      """.trimIndent(),
+    )
+    project.bazelProjectSettings = project.bazelProjectSettings.withNewBuildifierExecutablePath(buildifier)
+    TrustedProjects.setProjectTrusted(project, true)
+
+    val file = root.resolve(fileName)
+    file.writeText("x = 1\n")
+    val virtualFile = checkNotNull(file.refreshAndFindVirtualFile())
+    val psiFile = readAction { PsiManager.getInstance(project).findFile(virtualFile) } as StarlarkFile
+
+    formatBuildFile(psiFile)
+
+    arguments.readText().trim() shouldBe "--type=$type"
+  }
+
+  private fun writeExecutableScript(posixContent: String, windowsContent: String): Path {
+    val suffix = if (SystemInfo.isWindows) ".cmd" else ".sh"
+    val content = if (SystemInfo.isWindows) windowsContent else posixContent
+    return ExecUtil.createTempExecutableScript("buildifier", suffix, content).toPath()
   }
 }

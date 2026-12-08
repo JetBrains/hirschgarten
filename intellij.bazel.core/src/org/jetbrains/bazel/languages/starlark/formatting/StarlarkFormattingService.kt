@@ -113,12 +113,13 @@ internal class StarlarkFormattingService : AsyncDocumentFormattingService() {
 
   private fun fileTypeArgument(file: File) =
     when (BazelFileType.ofFileName(file.name)) {
-      BazelFileType.BUILD -> "build"
       BazelFileType.EXTENSION -> "bzl"
       BazelFileType.MODULE -> "module"
       BazelFileType.WORKSPACE -> "workspace"
-      BazelFileType.REPO -> "repo"
-      BazelFileType.VENDOR -> "vendor"
+      // Only buildifier 10+ accepts "repo" and "vendor" types. Passing it to older buildifier would fail.
+      // There are no significant difference between "build" and "repo" or "vendor" so we use "build".
+      // Using proper "repo" or "vendor" would require checking buildifier version before using.
+      BazelFileType.BUILD, BazelFileType.REPO, BazelFileType.VENDOR -> "build"
     }
 
   override fun getNotificationGroupId(): String = NOTIFICATION_GROUP_ID
