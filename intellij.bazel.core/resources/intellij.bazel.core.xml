@@ -318,12 +318,8 @@
     <statistics.projectUsagesCollector implementation="org.jetbrains.bazel.fus.BazelProjectStatisticsCollector"/>
 
     <projectService
-      serviceImplementation="org.jetbrains.bazel.server.connection.BazelServerServiceImpl"
-      serviceInterface="org.jetbrains.bazel.server.BazelServerService"
-    />
-    <projectService
-      serviceImplementation="org.jetbrains.bazel.server.connection.BazelInfoServiceImpl"
-      serviceInterface="org.jetbrains.bazel.bazelrunner.BazelInfoService"
+      serviceImplementation="org.jetbrains.bazel.server.connection.BazelTaskReportingServiceImpl"
+      serviceInterface="org.jetbrains.bazel.taskEvents.BazelTaskReportingService"
     />
 
     <consoleFilterProvider implementation="org.jetbrains.bazel.ui.console.BazelBuildTargetConsoleFilterProvider"/>

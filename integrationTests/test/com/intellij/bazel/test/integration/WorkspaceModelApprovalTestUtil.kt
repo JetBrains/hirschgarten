@@ -19,7 +19,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import org.jetbrains.bazel.bazelrunner.BazelInfoService
+import org.jetbrains.bazel.bazelrunner.BazelInfoResolver
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.commons.BazelPathsResolver
 import org.jetbrains.bazel.config.rootDir
@@ -125,7 +125,7 @@ internal suspend fun doWorkspaceModelTest(
 ) {
   val taskId = TaskGroupId.EMPTY.task("main")
   val server = BazelServerService.getInstance(project).connection
-  val bazelInfo = BazelInfoService.getInstance(project).resolveBazelInfo(taskId)
+  val bazelInfo = BazelInfoResolver.getInstance(project).resolveBazelInfo(taskId)
   val resolvedWorkspace = server.runWithServer(taskId, bazelInfo) { bazelServer ->
     BazelWorkspaceResolver.fetchAspectWorkspace(
       project = project,

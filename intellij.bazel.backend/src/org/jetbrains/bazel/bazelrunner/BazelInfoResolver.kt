@@ -1,6 +1,9 @@
 package org.jetbrains.bazel.bazelrunner
 
+import com.intellij.ide.trustedProjects.TrustedProjects
+import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.project.Project
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.commons.BazelRelease
@@ -8,8 +11,11 @@ import org.jetbrains.bazel.commons.FullBazelInfo
 import org.jetbrains.bazel.commons.StarlarkTypeSemantics
 import org.jetbrains.bazel.commons.orFallbackVersion
 import org.jetbrains.bazel.commons.orFromBazelVersionFile
-import org.jetbrains.bazel.languages.projectview.ProjectView
+import org.jetbrains.bazel.config.BazelBackendBundle
+import org.jetbrains.bazel.config.rootDir
+import org.jetbrains.bazel.languages.projectview.projectView
 import org.jetbrains.bazel.server.sync.isConfigurationSupportEnabled
+import org.jetbrains.bazel.taskEvents.BazelTaskReportingService
 import org.jetbrains.bsp.protocol.TaskId
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -21,13 +27,27 @@ private const val WORKSPACE = "workspace"
 private const val BAZEL_BIN = "bazel-bin"
 private const val STARLARK_SEMANTICS = "starlark-semantics"
 
+/**
+ * Gives the [BazelInfo] of a project. A test replaces this service to give a [BazelInfo] without Bazel.
+ */
 @ApiStatus.Internal
-class BazelInfoResolver(val workspaceRoot: Path) {
+open class BazelInfoResolver(private val project: Project) {
   /**
-   * See https://youtrack.jetbrains.com/issue/BAZEL-2749
-   * Querying bazel-bin destroys server cache, so this should be used only when necessary.
+   * Calls `bazel info` in the root directory of the project with its current project view.
+   * A sync calls it and passes the result to `BazelServerConnection.runWithServer`.
+   * [BazelTaskReportingService] gives the handler of the command events.
+   *
+   * `bazel info bazel-bin` drops the analysis cache of the Bazel server (BAZEL-2749).
+   * Without [queryBazelBin], the result has an empty `bazel-bin`.
    */
-  suspend fun resolveBazelInfo(bazelRunner: BazelRunner, projectView: ProjectView, taskId: TaskId?, queryBazelBin: Boolean): BazelInfo {
+  open suspend fun resolveBazelInfo(taskId: TaskId?, queryBazelBin: Boolean = true): BazelInfo {
+    if (!TrustedProjects.isProjectTrusted(project))
+      error(BazelBackendBundle.message("project.untrusted.bazel.not.run", project.name))
+
+    val workspaceRoot = project.rootDir.toNioPath()
+    val projectView = project.projectView()
+    val taskEventsHandler = BazelTaskReportingService.getInstance(project).taskEventsHandler
+    val bazelRunner = BazelRunner.create(project, taskEventsHandler, workspaceRoot, projectView)
     val command =
       bazelRunner.buildBazelCommand(projectView) {
         info {
@@ -46,10 +66,10 @@ class BazelInfoResolver(val workspaceRoot: Path) {
         "stdout: ${processResult.stdoutLines.joinToString("\n")}\n" +
         "stderr: ${processResult.stderrLines.joinToString("\n")}",
       )
-    return parseBazelInfo(processResult.stdoutLines, processResult.stderrLines, queryBazelBin)
+    return parseBazelInfo(workspaceRoot, processResult.stdoutLines, processResult.stderrLines, queryBazelBin)
   }
 
-  private fun parseBazelInfo(stdoutLines: List<String>, stderrLines: List<String>, queryBazelBin: Boolean): BazelInfo {
+  private fun parseBazelInfo(workspaceRoot: Path, stdoutLines: List<String>, stderrLines: List<String>, queryBazelBin: Boolean): BazelInfo {
     val outputMap =
       stdoutLines
         .mapNotNull { line ->
@@ -170,5 +190,7 @@ class BazelInfoResolver(val workspaceRoot: Path) {
     private val INFO_LINE_PATTERN = "([\\w-]+): (.*)".toRegex()
 
     private val log = logger<BazelInfoResolver>()
+
+    fun getInstance(project: Project): BazelInfoResolver = project.service()
   }
 }

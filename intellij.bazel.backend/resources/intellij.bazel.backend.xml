@@ -134,6 +134,9 @@
     />
     <projectService serviceInterface="org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotService"
                     serviceImplementation="org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotServiceImpl"/>
+    <projectService serviceImplementation="org.jetbrains.bazel.bazelrunner.BazelInfoResolver"/>
+    <projectService serviceInterface="org.jetbrains.bazel.server.BazelServerService"
+                    serviceImplementation="org.jetbrains.bazel.server.connection.BazelServerServiceImpl"/>
 
     <statistics.counterUsagesCollector implementationClass="org.jetbrains.bazel.fus.BazelBuildMetricsCollector"/>
     <statistics.counterUsagesCollector implementationClass="org.jetbrains.bazel.fus.BazelSyncCollector"/>

@@ -30,7 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.action.saveAllFiles
-import org.jetbrains.bazel.bazelrunner.BazelInfoService
+import org.jetbrains.bazel.bazelrunner.BazelInfoResolver
 import org.jetbrains.bazel.commons.constants.Constants
 import org.jetbrains.bazel.config.BazelBackendBundle
 import org.jetbrains.bazel.config.rootDir
@@ -129,7 +129,7 @@ class ProjectSyncTask(
   @Suppress("IncorrectCancellationExceptionHandling")
   private suspend fun runSyncTask(phase: SyncPhase, buildProject: Boolean): ProjectSyncResult {
     val syncConsole = project.syncConsole
-    val taskId = TaskGroupId("sync-${project.name}-${Random.nextBytes(8).toHexString()}").task("project-sync")
+    val taskId = TaskGroupId("sync-${project.name}-$phase-${Random.nextBytes(8).toHexString()}").task("project-sync")
 
     try {
       project.serviceAsync<SyncStatusService>().startSync()
@@ -325,7 +325,7 @@ class ProjectSyncTask(
       executePreSyncHooks(progressReporter, taskId)
 
       val connection = BazelServerService.getInstance(project).connection
-      val bazelInfo = BazelInfoService.getInstance(project).resolveBazelInfo(taskId, queryBazelBin = false)
+      val bazelInfo = BazelInfoResolver.getInstance(project).resolveBazelInfo(taskId, queryBazelBin = false)
       return connection.runWithServer(taskId, bazelInfo) { server ->
         server.withOutFileHardLinksSync(projectModelUpdated = { shouldUpdateProjectModel && syncScope is ProjectSyncScope.Full }) {
           server.bazelInfo.release.deprecated()?.let { deprecated ->

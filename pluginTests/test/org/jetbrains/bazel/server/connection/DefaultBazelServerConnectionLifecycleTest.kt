@@ -9,7 +9,7 @@ import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 import kotlinx.coroutines.Dispatchers
-import org.jetbrains.bazel.bazelrunner.BazelInfoService
+import org.jetbrains.bazel.bazelrunner.BazelInfoResolver
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.config.rootDir
 import org.jetbrains.bazel.server.connection
@@ -29,7 +29,7 @@ internal class DefaultBazelServerConnectionLifecycleTest {
 
   private val connection get() = fixture.project.connection
 
-  private suspend fun resolveBazelInfo(): BazelInfo = BazelInfoService.getInstance(fixture.project).resolveBazelInfo()
+  private suspend fun resolveBazelInfo(): BazelInfo = BazelInfoResolver.getInstance(fixture.project).resolveBazelInfo(taskId = null)
 
   @Test
   fun `each call gets a new server`(): Unit = timeoutRunBlocking(timeout = 10.minutes, context = Dispatchers.Default) {

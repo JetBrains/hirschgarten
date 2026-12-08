@@ -3,13 +3,13 @@ package org.jetbrains.bazel.server.connection
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
-import org.jetbrains.bazel.bazelrunner.BazelInfoService
 import org.jetbrains.bazel.bazelrunner.BazelRunner
+import org.jetbrains.bazel.bazelrunner.BazelInfoResolver
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.commons.BazelPathsResolver
 import org.jetbrains.bazel.commons.FullBazelInfo
 import org.jetbrains.bazel.config.BazelFeatureFlags
-import org.jetbrains.bazel.config.BazelPluginBundle
+import org.jetbrains.bazel.config.BazelBackendBundle
 import org.jetbrains.bazel.config.rootDir
 import org.jetbrains.bazel.install.EnvironmentCreator
 import org.jetbrains.bazel.languages.projectview.ProjectView
@@ -28,15 +28,16 @@ import org.jetbrains.bazel.sync.BazelOutFileHardLinks
 import org.jetbrains.bazel.sync.environment.BazelApplicationContextService
 import org.jetbrains.bazel.sync.workspace.DefaultOutputLocationResolver
 import org.jetbrains.bazel.sync.workspace.mapper.normal.BazelOutputFileHardLinksService
-import org.jetbrains.bazel.taskEvents.BazelTaskEventsService
+import org.jetbrains.bazel.taskEvents.BazelTaskReportingService
 import org.jetbrains.bsp.protocol.OutputLocationParser
 import org.jetbrains.bsp.protocol.TaskId
 import java.nio.file.Path
 
+/**
+ * Reads the root directory of [project] on each call.
+ * The language server imports several Bazel workspaces into one project, and the root directory names the current one.
+ */
 internal class DefaultBazelServerConnection(private val project: Project) : BazelServerConnection {
-  private val workspaceRoot: Path = project.rootDir.toNioPath()
-  private val environmentCreator = EnvironmentCreator(workspaceRoot)
-
   @Volatile
   private var lastBazelInfo: BazelInfo? = null
 
@@ -46,32 +47,35 @@ internal class DefaultBazelServerConnection(private val project: Project) : Baze
     task: suspend (server: BazelServerFacade) -> T,
   ): T {
     if (!TrustedProjects.isProjectTrusted(project))
-      error(BazelPluginBundle.message("project.untrusted.bazel.not.run", project.name))
+      error(BazelBackendBundle.message("project.untrusted.bazel.not.run", project.name))
 
+    val workspaceRoot = project.rootDir.toNioPath()
     // ensure `.bazelbsp` directory exists and functions
-    environmentCreator.create()
+    EnvironmentCreator(workspaceRoot).create()
 
     val projectView = project.projectView()
     val snapshotBazelInfo = project.snapshotBazelInfo(workspaceRoot)
+    val lastBazelInfo = lastBazelInfo?.takeIf { it.workspaceRoot == workspaceRoot }
     val serverBazelInfo = ConstructingBazelInfo(
       bazelInfo = bazelInfo
                   ?: snapshotBazelInfo
                   ?: lastBazelInfo
-                  ?: BazelInfoService.getInstance(project).resolveBazelInfo(taskId),
+                  ?: BazelInfoResolver.getInstance(project).resolveBazelInfo(taskId),
       lastBazelBin = snapshotBazelInfo?.bazelBin ?: lastBazelInfo?.bazelBin,
     )
-    return task(createServer(projectView, serverBazelInfo)).also {
-      lastBazelInfo = serverBazelInfo.toFullBazelInfo()
+    return task(createServer(workspaceRoot, projectView, serverBazelInfo)).also {
+      this.lastBazelInfo = serverBazelInfo.toFullBazelInfo()
     }
   }
 
-  private suspend fun createServer(projectView: ProjectView, bazelInfo: ConstructingBazelInfo): BazelServerFacadeImpl {
-    val taskEventsHandler = BazelTaskEventsService.getInstance(project)
+  private suspend fun createServer(workspaceRoot: Path, projectView: ProjectView, bazelInfo: ConstructingBazelInfo): BazelServerFacadeImpl {
+    val taskReporting = BazelTaskReportingService.getInstance(project)
+    val taskEventsHandler = taskReporting.taskEventsHandler
     val bazelRunner = BazelRunner.create(project, taskEventsHandler, workspaceRoot, projectView)
     val bazelPathsResolver = BazelPathsResolver(bazelInfo)
 
-    val outFileHardLinks = if (BazelFeatureFlags.hardLinkOutputFiles &&
-                               !service<BazelApplicationContextService>().disableHardLinksOutputFiles)
+    val outFileHardLinks = if (!service<BazelApplicationContextService>().disableHardLinksOutputFiles &&
+                               BazelFeatureFlags.hardLinkOutputFiles)
       BazelOutputFileHardLinksService.getInstance(project).getHardLinks(bazelInfo)
     else
       BazelOutFileHardLinks.NONE
@@ -84,6 +88,7 @@ internal class DefaultBazelServerConnection(private val project: Project) : Baze
         bazelRunner = bazelRunner,
         projectView = projectView,
         bazelPathsResolver = bazelPathsResolver,
+        rawProgressReporterProvider = taskReporting.rawProgressReporterProvider,
       )
 
     val bazelBspAspectsManager =

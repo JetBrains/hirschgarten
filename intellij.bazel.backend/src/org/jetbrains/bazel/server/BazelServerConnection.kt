@@ -3,7 +3,6 @@ package org.jetbrains.bazel.server
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.bazel.bazelrunner.BazelInfoService
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotService
 import org.jetbrains.bsp.protocol.TaskId

@@ -7,7 +7,7 @@ import java.nio.file.Path
 @ApiStatus.Internal
 sealed interface ProjectSyncScope {
   /**
-   * Invoke bazel build actions
+   * Invoke "bazel build" actions
    */
   val build: Boolean
 

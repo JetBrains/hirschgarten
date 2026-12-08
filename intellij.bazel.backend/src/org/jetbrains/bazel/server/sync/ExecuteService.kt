@@ -56,7 +56,7 @@ class ExecuteService(
   private val bazelRunner: BazelRunner,
   private val projectView: ProjectView,
   private val bazelPathsResolver: BazelPathsResolver,
-  private val rawProgressReporterProvider: RawProgressReporterProvider = RawProgressReporterProvider.current(),
+  private val rawProgressReporterProvider: RawProgressReporterProvider,
 ) {
   private suspend fun runWithBepServer(
     command: BazelCommand,

@@ -1,6 +1,7 @@
 package org.jetbrains.bazel.test.framework.testproject
 
 import com.intellij.openapi.application.runWriteActionAndWait
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.refreshAndFindVirtualDirectory
@@ -12,7 +13,7 @@ import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.refreshVfs
 import com.intellij.testFramework.registerOrReplaceServiceInstance
-import org.jetbrains.bazel.bazelrunner.BazelInfoService
+import org.jetbrains.bazel.bazelrunner.BazelInfoResolver
 import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.config.rootDir
 import org.jetbrains.bazel.languages.projectview.projectView
@@ -103,7 +104,7 @@ fun TestBazelProject.clearSnapshot() {
 
 fun TestBazelProject.buildServer(server: BazelServerFacade = layoutBuildServer(bazelInfo)) {
   project.registerOrReplaceServiceInstance(BazelServerService::class.java, MockBuildServerService(server), lifetime)
-  project.registerOrReplaceServiceInstance(BazelInfoService::class.java, MockBazelInfoService(server), lifetime)
+  project.registerOrReplaceServiceInstance(BazelInfoResolver::class.java, MockBazelInfoResolver(project, server), lifetime)
 }
 
 private fun layoutBuildServer(layout: BazelInfo): BazelServerFacade =
@@ -111,7 +112,7 @@ private fun layoutBuildServer(layout: BazelInfo): BazelServerFacade =
     override val bazelInfo: BazelInfo = layout
   }
 
-private class MockBazelInfoService(private val server: BazelServerFacade) : BazelInfoService {
+private class MockBazelInfoResolver(project: Project, private val server: BazelServerFacade) : BazelInfoResolver(project) {
   override suspend fun resolveBazelInfo(taskId: TaskId?, queryBazelBin: Boolean): BazelInfo = server.bazelInfo
 }
 
