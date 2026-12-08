@@ -21,8 +21,9 @@ CC_TEST_ADDITIONAL_MODULES = [
     "intellij.clion.test.google",
 ]
 
-# The tests use no WSL, Docker or remote target, so the dev build skips the IJent binaries.
-_SKIP_IJENT_FLAG = "-Dintellij.build.skip.build.steps=ijent.executable.downloading"
+# The tests use no WSL, Docker or remote target, so the dev build skips the IJent binaries. The dev build also skips the
+# `LLDBFrontend` binaries of the plugin: the debugger of a dev build finds them in the checkout.
+_SKIP_BUILD_STEPS_FLAG = "-Dintellij.build.skip.build.steps=ijent.executable.downloading,download_lldbfrontend"
 
 # The tests compile only against the CLion LanguageEngine test abstraction. These packages load Radler and the Rider
 # backend at runtime, through `CC_TEST_RUNTIME_DEPS`.
@@ -149,6 +150,6 @@ def clion_plugin_test(name, srcs, data = [], env = {}, jvm_flags = [], gutter = 
         additional_modules = CC_TEST_ADDITIONAL_MODULES,
         data = all_test_dep_targets + data,
         env = {"JB_TEST_JUNIT5_FILTERS": "include-classname=" + class_name_pattern} | env,
-        jvm_flags = [_SKIP_IJENT_FLAG] + jvm_flags,
+        jvm_flags = [_SKIP_BUILD_STEPS_FLAG] + jvm_flags,
         **kwargs
     )
