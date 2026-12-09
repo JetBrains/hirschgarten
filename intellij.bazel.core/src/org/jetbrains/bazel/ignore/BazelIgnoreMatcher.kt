@@ -68,6 +68,10 @@ object BazelIgnoreMatcherFactory {
    * `ignore_directories`: this function takes a list of strings and a directory is ignored
    * if any of the given strings matches its repository-relative path according
    * to the semantics of the glob() function.
+   * A pattern also ignores each descendant of a directory that it matches.
+   *
+   * Bazel: `IgnoredSubdirectories.matchingEntry`,
+   * https://github.com/bazelbuild/bazel/blob/9.1.0/src/main/java/com/google/devtools/build/lib/cmdline/IgnoredSubdirectories.java
    */
   fun fromRepoBazelFile(contents: String): BazelIgnoreMatcher {
 
@@ -99,7 +103,7 @@ object BazelIgnoreMatcherFactory {
       override fun match(relativePath: Path): Boolean {
         val pathString = relativePath.invariantSeparatorsPathString
         return patterns.any { pattern ->
-          StarlarkGlob.patternMatches(pattern, pathString, false, cache)
+          StarlarkGlob.patternMatches(pattern, pathString, StarlarkGlob.MatchMode.PREFIX, cache)
         }
       }
     }

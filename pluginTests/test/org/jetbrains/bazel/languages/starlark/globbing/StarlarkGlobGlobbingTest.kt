@@ -184,6 +184,42 @@ internal class StarlarkGlobGlobbingTest {
     result.relativePathsFrom(baseDir) shouldBe setOf("include/visible.txt")
   }
 
+  @Test
+  fun `should skip invalid patterns`() {
+    val baseDir = myFixture.tempDirFixture.findOrCreateDir("globInvalid")
+
+    myFixture.addFileToProject("globInvalid/include.java", "")
+    myFixture.addFileToProject("globInvalid/exclude.java", "")
+
+    val glob =
+      StarlarkGlob
+        .forPath(baseDir)
+        .addPatterns(listOf("", "/abs", "a**/b", "include.jav?", "*.java"))
+        .addExcludes(listOf("", "../x", "a**/b", "exclude.java"))
+        .build()
+
+    glob.executeWithProgress().relativePathsFrom(baseDir) shouldBe setOf("include.java")
+    glob.match("include.java") shouldBe true
+    glob.match("exclude.java") shouldBe false
+  }
+
+  @Test
+  fun `should match question mark in exclude`() {
+    val baseDir = myFixture.tempDirFixture.findOrCreateDir("globQuestionExclude")
+
+    myFixture.addFileToProject("globQuestionExclude/show.txt", "")
+    myFixture.addFileToProject("globQuestionExclude/keep.txt", "")
+
+    val glob =
+      StarlarkGlob
+        .forPath(baseDir)
+        .addPatterns(listOf("*.txt"))
+        .addExcludes(listOf("?how.txt"))
+        .build()
+
+    glob.executeWithProgress().relativePathsFrom(baseDir) shouldBe setOf("keep.txt")
+  }
+
   /** A JUnit 5 test runs off the EDT, so [StarlarkGlob.execute] needs a progress indicator, as in the background highlighting. */
   private fun StarlarkGlob.executeWithProgress(): List<VirtualFile> =
     ProgressManager.getInstance().runProcess<List<VirtualFile>>({ execute() }, EmptyProgressIndicator())

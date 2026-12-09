@@ -56,9 +56,21 @@ val StarlarkStringLiteralExpression.decodedValue: String?
     return decodeContent(literal.content, literal.quote.quote.first(), literal.isRaw, literal.quote.isTriple)
   }
 
+/**
+ * The value of the literal as Unicode text, or null for a literal that Bazel's lexer cannot read.
+ * [decodedValue] holds one char for each UTF-8 byte, as Bazel stores a string, but a file name is Unicode text.
+ */
+@get:ApiStatus.Internal
+val StarlarkStringLiteralExpression.decodedText: String?
+  get() = decodedValue?.let { value -> String(ByteArray(value.length) { value[it].code.toByte() }, UTF_8) }
+
 @get:ApiStatus.Internal
 val StarlarkSequenceExpression.allStringContents: List<String>
-  get() = elements.filterIsInstance<StarlarkStringLiteralExpression>().map { it.stringContents }
+  get() = allStringLiterals.map { it.stringContents }
+
+@get:ApiStatus.Internal
+val StarlarkSequenceExpression.allStringLiterals: List<StarlarkStringLiteralExpression>
+  get() = elements.filterIsInstance<StarlarkStringLiteralExpression>()
 
 @ApiStatus.Internal
 fun StarlarkListLiteralExpression.insertString(toInsert: String) {

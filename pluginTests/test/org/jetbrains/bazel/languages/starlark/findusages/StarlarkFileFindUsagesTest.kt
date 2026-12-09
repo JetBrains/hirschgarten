@@ -108,6 +108,36 @@ class StarlarkFileFindUsagesTest {
   }
 
   @Test
+  fun `should find usage for file in glob with an empty pattern`() {
+    val ktFile =
+      myFixture.addFileToProject(
+        "com/example/MyClass.kt",
+        """
+        package com.example
+        class MyClass
+        """.trimIndent(),
+      )
+
+    myFixture.configureByText(
+      "BUILD",
+      """
+      java_binary(
+          name = "test_example",
+          srcs = glob(["", "**/*.kt"]),
+          main_class = "com.example.MyClass",
+      )
+      """.trimIndent(),
+    )
+
+    val usages = timeoutRunBlocking { readAction { myFixture.findUsages(ktFile).mapNotNull { it.element?.parent?.text } } }
+    usages.shouldContain(
+      """
+      glob(["", "**/*.kt"])
+      """.trimIndent()
+    )
+  }
+
+  @Test
   fun `should not find usage for file in unmatching glob pattern`() {
     val ktFile =
       myFixture.addFileToProject(
@@ -134,6 +164,32 @@ class StarlarkFileFindUsagesTest {
   }
 
   @Test
+  fun `should not find usage for file in glob if excluded by the positional argument`() {
+    val ktFile =
+      myFixture.addFileToProject(
+        "com/example/MyClass.kt",
+        """
+        package com.example
+        class MyClass
+        """.trimIndent(),
+      )
+
+    myFixture.configureByText(
+      "BUILD",
+      """
+      java_binary(
+          name = "test_example",
+          srcs = glob(["**/*.kt"], ["**/MyClass.kt"]),
+          main_class = "com.example.MyClass",
+      )
+      """.trimIndent(),
+    )
+
+    val usages = timeoutRunBlocking { readAction { myFixture.findUsages(ktFile) } }
+    usages.shouldBeEmpty()
+  }
+
+  @Test
   fun `should not find usage for file in glob if excluded`() {
     val ktFile =
       myFixture.addFileToProject(
@@ -149,7 +205,7 @@ class StarlarkFileFindUsagesTest {
       """
       java_binary(
           name = "test_example",
-          srcs = glob(includes = ["**/*"], excludes = ["**/*.kt"]),
+          srcs = glob(include = ["**/*"], exclude = ["**/*.kt"]),
           main_class = "com.example.MyClass",
       )
       """.trimIndent(),

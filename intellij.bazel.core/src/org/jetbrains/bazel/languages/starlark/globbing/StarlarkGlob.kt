@@ -42,13 +42,14 @@ import java.util.regex.Pattern
  * `**` gets special treatment in include patterns. If it is used as a complete path
  * segment it matches the filenames in subdirectories recursively.
  *
- * Largely copied from old Bazel plugin's UnixGlob.java
+ * Largely copied from old Bazel plugin's UnixGlob.java, which follows Bazel's `UnixGlob`:
+ * https://github.com/bazelbuild/bazel/blob/9.1.0/src/main/java/com/google/devtools/build/lib/vfs/UnixGlob.java
  */
 @ApiStatus.Internal
 class StarlarkGlob private constructor(
   private val base: VirtualFile,
   private val patterns: List<List<String>>,
-  private val excludes: List<List<String>>,
+  private val excludes: List<ExcludePattern>,
   private val excludeDirectories: Boolean,
   private val pathFilter: Predicate<VirtualFile>,
 ) {
@@ -59,7 +60,7 @@ class StarlarkGlob private constructor(
    * Checks if given file matches the glob pattern.
    */
   fun match(file: VirtualFile): Boolean {
-    if (file.isDirectory && excludeDirectories) return false
+    if (file.isDirectory && (excludeDirectories || !pathFilter.test(file))) return false
     val relativePath = VfsUtil.getRelativePath(file, base)
                        ?: return false // relative path is null when file is not under base
 
@@ -70,20 +71,23 @@ class StarlarkGlob private constructor(
         return false
     }
 
-    return match(relativePath)
+    return match(relativePath, file.isDirectory)
   }
 
   /**
    * Checks if the given relative path matches the glob pattern.
+   *
+   * @param isDirectory `true` if the path is a directory, so that a trailing `**` can match zero segments after it
    */
-  fun match(relativePath: String): Boolean {
-    val included = patterns.any { include -> patternMatches(include, relativePath, excludeDirectories, cache) }
-    if (included) {
-      val excluded = excludes.any { exclude -> patternMatches(exclude, relativePath, excludeDirectories, cache) }
-      return !excluded
-    }
-    return false
+  fun match(relativePath: String, isDirectory: Boolean = false): Boolean {
+    // The empty path is the package directory, and a glob does not match it:
+    // `GlobFunctionWithMultipleRecursiveFunctions.compute`, https://github.com/bazelbuild/bazel/blob/9.1.0/src/main/java/com/google/devtools/build/lib/skyframe/GlobFunctionWithMultipleRecursiveFunctions.java
+    if (relativePath.isEmpty()) return false
+    val segments = relativePath.split('/')
+    return patterns.any { include -> includeMatches(include, segments, isDirectory, cache) } && !isExcluded(relativePath)
   }
+
+  private fun isExcluded(relativePath: String): Boolean = excludes.any { it.matches(relativePath, cache) }
 
   /**
    * Executes the glob.
@@ -120,14 +124,12 @@ class StarlarkGlob private constructor(
 
     val included = GlobVisitor(excludeDirectories, pathFilter)
       .globAsync(base, patterns)
-    if (included.isEmpty()) {
-      return emptyList()
-    }
 
-    val excluded = GlobVisitor(excludeDirectories, pathFilter)
-      .globAsync(base, excludes)
-
-    return (included - excluded).sortedBy { it.path }
+    // Bazel matches the exclude patterns against the paths of the results, not against the file system:
+    // `UnixGlob.removeExcludes`, https://github.com/bazelbuild/bazel/blob/9.1.0/src/main/java/com/google/devtools/build/lib/vfs/UnixGlob.java
+    return included
+      .filterNot { file -> VfsUtil.getRelativePath(file, base)?.let(::isExcluded) == true }
+      .sortedBy { it.path }
   }
 
   /**
@@ -150,10 +152,6 @@ class StarlarkGlob private constructor(
      *
      * `**` gets special treatment in include patterns. If it is used as a complete
      * path segment it matches the filenames in subdirectories recursively.
-     *
-     * @throws IllegalArgumentException if any glob or exclude pattern contains errors, or if any
-     * exclude pattern segment contains `**` or if any include pattern segment
-     * contains `**` but not equal to it.
      */
     suspend fun globAsync(
       base: VirtualFile,
@@ -200,7 +198,9 @@ class StarlarkGlob private constructor(
       }
 
       if (idx == patternParts.size) { // Base case.
-        if (!(excludeDirectories && baseIsDirectory)) {
+        // A recursive glob does not match the package directory:
+        // `GlobFunctionWithMultipleRecursiveFunctions.compute`, https://github.com/bazelbuild/bazel/blob/9.1.0/src/main/java/com/google/devtools/build/lib/skyframe/GlobFunctionWithMultipleRecursiveFunctions.java
+        if (!(excludeDirectories && baseIsDirectory) && base != this@StarlarkGlob.base) {
           results.add(base)
         }
         return
@@ -352,93 +352,81 @@ class StarlarkGlob private constructor(
     }
 
     /**
-     * Construct glob of this builder
+     * Constructs the glob of this builder.
+     *
+     * The glob skips each include pattern and each exclude pattern that Bazel rejects.
+     * [org.jetbrains.bazel.languages.starlark.annotation.StarlarkGlobAnnotator] reports these patterns.
      */
     fun build(): StarlarkGlob {
-      return StarlarkGlob(base, checkAndSplitPatterns(patterns), checkAndSplitPatterns(excludes), excludeDirectories, pathFilter)
+      val splitIncludes = patterns.filter { GlobPatternValidator.validateInclude(it) == null }.map { it.split('/') }
+      return StarlarkGlob(base, splitIncludes, excludes.mapNotNull(ExcludePattern::of), excludeDirectories, pathFilter)
     }
   }
 
   companion object {
-    /**
-     * Checks that each pattern is valid, splits it into segments and checks that each segment
-     * contains only valid wildcards.
-     *
-     * @return list of segment arrays
-     */
-    private fun checkAndSplitPatterns(patterns: Collection<String>): List<List<String>> {
-      return patterns.map { checkAndSplitPattern(it) }
-    }
-
-    private fun checkAndSplitPattern(pattern: String): List<String> {
-      val error = GlobPatternValidator.validate(pattern)
-      if (error != null)
-        throw IllegalArgumentException(error)
-
-      return pattern.split('/')
-    }
-
     /** Calls [matches(pattern, str, null)][.matches]  */
     fun partMatches(pattern: String, str: String): Boolean =
         partMatches(pattern, str, null)
 
+    /**
+     * Checks if the pattern matches the path by segments.
+     * [partMatches] compares each segment, also a segment without a wildcard.
+     *
+     * Bazel: `UnixGlob.matchesPattern`,
+     * https://github.com/bazelbuild/bazel/blob/9.1.0/src/main/java/com/google/devtools/build/lib/vfs/UnixGlob.java
+     */
     fun patternMatches(
       patternParts: List<String>,
       path: String,
-      excludeDirectories: Boolean,
-      patternCache: ConcurrentHashMap<String, Pattern>?
-    ): Boolean {
-      val pathPart = path.substringBefore("/")
-      val pathTail = path.substringAfter("/", "")
-      val isDirectory = pathTail.isNotEmpty()
+      matchMode: MatchMode,
+      patternCache: ConcurrentHashMap<String, Pattern>?,
+    ): Boolean = segmentsMatch(patternParts, path.split('/'), 0, 0, matchMode, lastIsDirectory = true) { pattern, segment ->
+      partMatches(pattern, segment, patternCache)
+    }
 
-      if (patternParts.isEmpty()) { // Base case.
-        if (!(excludeDirectories && isDirectory)) {
-          return true
-        }
+    /**
+     * Checks if the include pattern matches the path by segments, as the traversal of the file system does.
+     * The traversal finds a segment without a wildcard by its exact name, so that segment has no regex rules.
+     * The traversal stops at a file, so a `**` matches zero segments after the last segment only for a directory.
+     *
+     * Bazel: `UnixGlob.GlobVisitor.reallyGlob`,
+     * https://github.com/bazelbuild/bazel/blob/9.1.0/src/main/java/com/google/devtools/build/lib/vfs/UnixGlob.java
+     */
+    private fun includeMatches(
+      patternParts: List<String>,
+      pathSegments: List<String>,
+      isDirectory: Boolean,
+      patternCache: ConcurrentHashMap<String, Pattern>?,
+    ): Boolean = segmentsMatch(patternParts, pathSegments, 0, 0, MatchMode.EXACT, isDirectory) { pattern, segment ->
+      if (GlobPatternValidator.isWildcardFree(pattern)) pattern == segment else partMatches(pattern, segment, patternCache)
+    }
+
+    private fun segmentsMatch(
+      pattern: List<String>,
+      path: List<String>,
+      i: Int,
+      j: Int,
+      matchMode: MatchMode,
+      lastIsDirectory: Boolean,
+      segmentMatches: (String, String) -> Boolean,
+    ): Boolean {
+      if (i == pattern.size) {
+        return matchMode == MatchMode.PREFIX || j == path.size
+      }
+      // `**` matches zero or more segments.
+      // After a file, `**` can match no segment, and `**` can take the file only as the last pattern part.
+      if (pattern[i] == "**") {
+        val afterFile = j == path.size && !lastIsDirectory
+        if (!afterFile && segmentsMatch(pattern, path, i + 1, j, matchMode, lastIsDirectory, segmentMatches)) return true
+        if (j == path.size) return false
+        if (j + 1 == path.size && !lastIsDirectory) return i + 1 == pattern.size
+        return segmentsMatch(pattern, path, i, j + 1, matchMode, lastIsDirectory, segmentMatches)
+      }
+      if (j == path.size) {
         return false
       }
-
-      //if (!isDirectory) {
-      //  // Nothing to find here.
-      //  return false
-      //}
-
-      val pattern = patternParts.first()
-
-      // ** is special: it can match nothing at all.
-      // For example, x/** matches x, **/y matches y, and x/**/y matches x/y.
-      if ("**" == pattern) {
-        if (patternMatches(patternParts.tail(), path, excludeDirectories, patternCache))
-          return true
-      }
-
-      if (!pattern.contains("*") && !pattern.contains("?")) {
-        if (pathPart != pattern)
-          return false
-
-        patternMatches(patternParts.tail(), pathTail, excludeDirectories, patternCache)
-      }
-
-      if ("**" == pattern && isDirectory) {
-        // Recurse without shifting the pattern.
-        if (patternMatches(patternParts, pathTail, excludeDirectories, patternCache))
-          return true
-      }
-
-      if (partMatches(pattern, pathPart, patternCache)) {
-        // Recurse and consume one segment of the pattern.
-        if (isDirectory) {
-          if (patternMatches(patternParts.tail(), pathTail, excludeDirectories, patternCache))
-            return true
-        }
-        else {
-          if (patternParts.size == 1)
-            return true
-        }
-      }
-
-      return false
+      return segmentMatches(pattern[i], path[j]) &&
+             segmentsMatch(pattern, path, i + 1, j + 1, matchMode, lastIsDirectory, segmentMatches)
     }
 
     /**
@@ -528,6 +516,10 @@ class StarlarkGlob private constructor(
             regexp.append(c)
           }
 
+          // Bazel drops parentheses, so `*foo (bar)*` matches `foo bar`, and an unpaired parenthesis is no error:
+          // `UnixGlob.makePatternFromWildcard`, https://github.com/bazelbuild/bazel/blob/9.1.0/src/main/java/com/google/devtools/build/lib/vfs/UnixGlob.java
+          '(', ')' -> {}
+
           else -> regexp.append(c)
         }
         i++
@@ -539,5 +531,60 @@ class StarlarkGlob private constructor(
 
     fun createCache(): ConcurrentHashMap<String, Pattern> = ConcurrentHashMap()
 
+  }
+
+  /**
+   * How [patternMatches] compares a pattern with a path.
+   *
+   * Bazel: `UnixGlob.MatchMode`,
+   * https://github.com/bazelbuild/bazel/blob/9.1.0/src/main/java/com/google/devtools/build/lib/vfs/UnixGlob.java
+   */
+  enum class MatchMode {
+    /** The pattern matches the whole path. */
+    EXACT,
+
+    /** The pattern matches a prefix of the path. */
+    PREFIX,
+  }
+
+  /**
+   * An exclude pattern in one of the three forms that Bazel matches in different ways.
+   *
+   * Bazel: `UnixGlob.removeExcludes`,
+   * https://github.com/bazelbuild/bazel/blob/9.1.0/src/main/java/com/google/devtools/build/lib/vfs/UnixGlob.java
+   */
+  private sealed interface ExcludePattern {
+    fun matches(relativePath: String, patternCache: ConcurrentHashMap<String, Pattern>): Boolean
+
+    /** A pattern without a wildcard excludes the equal path. */
+    class ExactPath(private val path: String) : ExcludePattern {
+      override fun matches(relativePath: String, patternCache: ConcurrentHashMap<String, Pattern>): Boolean = relativePath == path
+    }
+
+    /**
+     * A head-tail pattern excludes each path that starts with the head and ends with the tail.
+     * Bazel compares only the strings, with no check of the segments.
+     */
+    class HeadTail(private val head: String, private val tail: String) : ExcludePattern {
+      override fun matches(relativePath: String, patternCache: ConcurrentHashMap<String, Pattern>): Boolean =
+        relativePath.startsWith(head) && relativePath.endsWith(tail)
+    }
+
+    /** Each other pattern excludes each path that it matches by segments. */
+    class Segments(private val patternParts: List<String>) : ExcludePattern {
+      override fun matches(relativePath: String, patternCache: ConcurrentHashMap<String, Pattern>): Boolean =
+        patternMatches(patternParts, relativePath, MatchMode.EXACT, patternCache)
+    }
+
+    companion object {
+      /**
+       * Returns the form of the pattern, or `null` for a pattern that Bazel rejects.
+       */
+      fun of(pattern: String): ExcludePattern? {
+        if (GlobPatternValidator.isWildcardFree(pattern)) return ExactPath(pattern)
+        GlobPatternValidator.splitHeadTail(pattern)?.let { (head, tail) -> return HeadTail(head, tail) }
+        return if (GlobPatternValidator.validatePath(pattern) == null) Segments(pattern.split('/')) else null
+      }
+    }
   }
 }

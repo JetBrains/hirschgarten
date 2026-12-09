@@ -307,4 +307,198 @@ class StarlarkGlobAnnotatorTest {
     )
     myFixture.checkHighlighting(true, false, false)
   }
+
+  @Test
+  fun testEmptyPatternAnnotator() {
+    val empty = StarlarkBundle.message("annotator.glob.pattern.empty")
+    myFixture.configureByText(
+      "BUILD",
+      """
+      java_library(
+          name = "myLib",
+          srcs = <error descr="$globMsg">glob</error>([<error descr="$empty">""</error>]),
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun testEmptyPatternNextToMatchingPatternAnnotator() {
+    val empty = StarlarkBundle.message("annotator.glob.pattern.empty")
+    myFixture.addFileToProject("Main.java", "")
+    myFixture.configureByText(
+      "BUILD",
+      """
+      java_library(
+          name = "myLib",
+          srcs = glob(["*.java", <error descr="$empty">""</error>]),
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun testMalformedIncludePatternsAnnotator() {
+    val absolute = StarlarkBundle.message("annotator.glob.pattern.absolute")
+    val emptySegment = StarlarkBundle.message("annotator.glob.pattern.empty.segment")
+    val segment = StarlarkBundle.message("annotator.glob.pattern.illegal.segment", "..")
+    val recursive = StarlarkBundle.message("annotator.glob.pattern.recursive.wildcard")
+    val questionMark = StarlarkBundle.message("annotator.glob.pattern.question.mark")
+    myFixture.configureByText(
+      "BUILD",
+      """
+      java_library(
+          name = "myLib",
+          srcs = glob(
+              include = [
+                  <error descr="$absolute">"/abs"</error>,
+                  <error descr="$emptySegment">"a//b"</error>,
+                  <error descr="$segment">"../x"</error>,
+                  <error descr="$recursive">"a**/b"</error>,
+                  <error descr="$questionMark">"a?.txt"</error>,
+                  "*.java",
+                  "a[b].txt",
+                  "b(c).txt",
+                  "d{e}.txt",
+              ],
+              allow_empty = True,
+          ),
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun testExactExcludePatternsAnnotator() {
+    myFixture.configureByText(
+      "BUILD",
+      """
+      java_library(
+          name = "myLib",
+          srcs = glob(
+              ["*.java"],
+              exclude = ["", "/abs", "../x", "a//b", "a/./b", "x/", "a[b].txt"],
+              allow_empty = True,
+          ),
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun testWildcardExcludePatternsAnnotator() {
+    val absolute = StarlarkBundle.message("annotator.glob.pattern.absolute")
+    val emptySegment = StarlarkBundle.message("annotator.glob.pattern.empty.segment")
+    val parentSegment = StarlarkBundle.message("annotator.glob.pattern.illegal.segment", "..")
+    val currentSegment = StarlarkBundle.message("annotator.glob.pattern.illegal.segment", ".")
+    val recursive = StarlarkBundle.message("annotator.glob.pattern.recursive.wildcard")
+    myFixture.configureByText(
+      "BUILD",
+      """
+      java_library(
+          name = "myLib",
+          srcs = glob(
+              ["*.java"],
+              exclude = [
+                  <error descr="$parentSegment">"../*.txt"</error>,
+                  <error descr="$absolute">"/*.txt"</error>,
+                  <error descr="$currentSegment">"./*.txt"</error>,
+                  <error descr="$emptySegment">"a//*.txt"</error>,
+                  <error descr="$parentSegment">"../?.txt"</error>,
+                  <error descr="$recursive">"a**/b"</error>,
+                  <error descr="$recursive">"a**"</error>,
+                  <error descr="$recursive">"k**/*.t?t"</error>,
+                  "a**/*.txt",
+                  "../**/*.txt",
+                  "/**/*.txt",
+                  "?how.txt",
+                  "a/**",
+                  "**/x",
+                  "[*].txt",
+              ],
+              allow_empty = True,
+          ),
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun testMalformedPositionalExcludePatternAnnotator() {
+    val recursive = StarlarkBundle.message("annotator.glob.pattern.recursive.wildcard")
+    myFixture.configureByText(
+      "BUILD",
+      """
+      java_library(
+          name = "myLib",
+          srcs = glob(["*.java"], [<error descr="$recursive">"a**/b"</error>], allow_empty = True),
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun testExcludePatternMatchingNoFileAnnotator() {
+    myFixture.addFileToProject("Main.java", "")
+    myFixture.configureByText(
+      "BUILD",
+      """
+      java_library(
+          name = "myLib",
+          srcs = glob(["*.java"], exclude = ["Nothing.java", "**/nothing/*.java"]),
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  /** Bazel 9.1.0 and 7.7.1 decode an octal escape, but they keep `\x` as text, so `"M\x61in.java"` matches no file. */
+  @Test
+  fun testPatternWithEscapeSequenceAnnotator() {
+    val segment = StarlarkBundle.message("annotator.glob.pattern.illegal.segment", "..")
+    myFixture.addFileToProject("Main.java", "")
+    myFixture.configureByText(
+      "BUILD",
+      """
+      java_library(
+          name = "myLib",
+          srcs = glob(["M\141in.java", <error descr="$segment">"\056\056/x"</error>, <warning descr="$patternMsg">"M\x61in.java"</warning>]),
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun testNonAsciiPatternAnnotator() {
+    val name = "\u0442\u0435\u0441\u0442"
+    myFixture.addFileToProject("$name.txt", "")
+    myFixture.configureByText(
+      "BUILD",
+      """
+      filegroup(
+          name = "files",
+          srcs = glob(["$name.txt", "${name.first()}*.txt"]),
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun testMalformedPatternOutsideOfGlobAnnotator() {
+    myFixture.configureByText(
+      "BUILD",
+      """
+      exports_files([""])
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
 }

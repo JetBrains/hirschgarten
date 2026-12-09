@@ -2,7 +2,6 @@ package org.jetbrains.bazel.languages.starlark.globbing
 
 import com.intellij.openapi.components.service
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.psi.PsiElement
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
@@ -15,8 +14,10 @@ import org.jetbrains.bazel.languages.starlark.psi.StarlarkFalseLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkListLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkKeywordArgumentExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkTrueLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.ext.allStringContents
+import org.jetbrains.bazel.languages.starlark.psi.ext.decodedText
+import org.jetbrains.bazel.languages.starlark.psi.ext.allStringLiterals
 import org.jetbrains.bazel.languages.starlark.psi.ext.arguments
 import org.jetbrains.bazel.languages.starlark.psi.ext.calledFunctionName
 import org.jetbrains.bazel.languages.starlark.psi.ext.keywordArgument
@@ -48,15 +49,18 @@ value class StarlarkGlobCall internal constructor(val call: StarlarkCallExpressi
     CachedValueProvider.Result.create(buildMatcher(), PsiModificationTracker.MODIFICATION_COUNT)
   }
 
+  /**
+   * Returns the string literals of the include list.
+   */
+  fun includeLiterals(): List<StarlarkStringLiteralExpression> = includes()?.allStringLiterals.orEmpty()
+
+  /**
+   * Returns the string literals of the exclude list.
+   */
+  fun excludeLiterals(): List<StarlarkStringLiteralExpression> = excludes()?.allStringLiterals.orEmpty()
+
   private fun buildMatcher(): StarlarkGlob? {
     val containingDirectory = call.containingFile?.parent?.virtualFile ?: return null
-
-    fun listContents(expr: PsiElement?): List<String> {
-      if (expr !is StarlarkListLiteralExpression) {
-        return emptyList()
-      }
-      return expr.allStringContents
-    }
 
     fun directoryFilter(base: String): (VirtualFile) -> Boolean = { dir ->
       dir.path == base || findBuildFile(dir) == null
@@ -64,19 +68,22 @@ value class StarlarkGlobCall internal constructor(val call: StarlarkCallExpressi
 
     return StarlarkGlob
       .forPath(containingDirectory)
-      .addPatterns(listContents(includes()))
-      .addExcludes(listContents(excludes()))
+      .addPatterns(includeLiterals().mapNotNull { it.decodedText })
+      .addExcludes(excludeLiterals().mapNotNull { it.decodedText })
       .setExcludeDirectories(areDirectoriesExcluded())
       .setDirectoryFilter(directoryFilter(containingDirectory.path))
       .build()
   }
 
-  private fun includes(): PsiElement? {
+  private fun includes(): StarlarkListLiteralExpression? {
     val include = call.keywordArgument(INCLUDE) ?: call.arguments.firstOrNull() as? StarlarkPositionalArgumentExpression
-    return include?.expression
+    return include?.expression as? StarlarkListLiteralExpression
   }
 
-  private fun excludes(): PsiElement? = call.keywordArgument(EXCLUDE)?.expression
+  private fun excludes(): StarlarkListLiteralExpression? {
+    val exclude = call.keywordArgument(EXCLUDE) ?: call.arguments.getOrNull(1) as? StarlarkPositionalArgumentExpression
+    return exclude?.expression as? StarlarkListLiteralExpression
+  }
 
   private fun areDirectoriesExcluded(): Boolean {
     // '0' and '1' are the only accepted values

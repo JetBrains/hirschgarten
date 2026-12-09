@@ -6,53 +6,70 @@ import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.project.DumbAware
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiPolyVariantReference
-import com.intellij.psi.util.parentOfType
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
+import org.jetbrains.bazel.languages.starlark.globbing.GlobPatternValidator
 import org.jetbrains.bazel.languages.starlark.globbing.StarlarkGlob
 import org.jetbrains.bazel.languages.starlark.globbing.StarlarkGlobCall
 import org.jetbrains.bazel.languages.starlark.globbing.asGlobCallOrNull
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
-import org.jetbrains.bazel.languages.starlark.psi.ext.stringContents
+import org.jetbrains.bazel.languages.starlark.psi.ext.decodedText
 import org.jetbrains.bazel.languages.starlark.quickFixes.StarlarkGlobAllowEmptyQuickFix
 
 internal class StarlarkGlobAnnotator : Annotator, DumbAware {
   override fun annotate(element: PsiElement, holder: AnnotationHolder) {
-    val glob = (element as? StarlarkCallExpression)?.asGlobCallOrNull()
-    if (glob != null && !isGlobValid(glob)) {
+    val glob = (element as? StarlarkCallExpression)?.asGlobCallOrNull() ?: return
+    annotateMalformedPatterns(glob, holder)
+    annotateIncludePatternsMatchingNoFile(glob, holder)
+    if (!isGlobValid(glob)) {
       holder
         .newAnnotation(HighlightSeverity.ERROR, StarlarkBundle.message("annotator.glob.empty"))
         .range(glob.calledExpression)
         .withFix(StarlarkGlobAllowEmptyQuickFix(glob.call))
         .create()
-    } else if (element is StarlarkStringLiteralExpression) {
-      val containingGlob = element.parentOfType<StarlarkCallExpression>()?.asGlobCallOrNull() ?: return
-      if (isPatternValid(containingGlob, element)) return
+    }
+  }
+
+  /**
+   * Marks each literal of the include list and of the exclude list that Bazel rejects.
+   * [StarlarkGlob] skips these patterns.
+   */
+  private fun annotateMalformedPatterns(glob: StarlarkGlobCall, holder: AnnotationHolder) {
+    annotateMalformedPatterns(glob.includeLiterals(), GlobPatternValidator::validateInclude, holder)
+    annotateMalformedPatterns(glob.excludeLiterals(), GlobPatternValidator::validateExclude, holder)
+  }
+
+  private fun annotateMalformedPatterns(
+    literals: List<StarlarkStringLiteralExpression>,
+    validate: (String) -> String?,
+    holder: AnnotationHolder,
+  ) {
+    for (literal in literals) {
+      val error = validate(literal.decodedText ?: continue) ?: continue
       holder
-        .newAnnotation(HighlightSeverity.WARNING, StarlarkBundle.message("annotator.glob.empty.pattern"))
-        .range(element)
-        .withFix(StarlarkGlobAllowEmptyQuickFix(containingGlob.call))
+        .newAnnotation(HighlightSeverity.ERROR, error)
+        .range(literal)
         .create()
     }
   }
 
   /**
-   * The pattern is valid if matches at least one file
-   * or the 'allow_empty' argument is set to true.
+   * Marks each include pattern that matches no file, unless the 'allow_empty' argument is set to true.
+   * Bazel does not require an exclude pattern to match a file.
+   * [annotateMalformedPatterns] reports a malformed pattern.
    */
-  private fun isPatternValid(glob: StarlarkGlobCall, element: StarlarkStringLiteralExpression): Boolean {
-    if (glob.isEmptyAllowed()) return true
-    val pattern = element.stringContents
-    val containingDirectory = glob.call.containingFile.parent?.virtualFile ?: return true
-    return try {
-      StarlarkGlob
-        .forPath(containingDirectory)
-        .addPattern(pattern)
-        .build()
-        .execute()
-        .isNotEmpty()
-    } catch (_: IllegalArgumentException) {
-      true
+  private fun annotateIncludePatternsMatchingNoFile(glob: StarlarkGlobCall, holder: AnnotationHolder) {
+    if (glob.isEmptyAllowed()) return
+    val containingDirectory = glob.call.containingFile.parent?.virtualFile ?: return
+    for (literal in glob.includeLiterals()) {
+      val pattern = literal.decodedText ?: continue
+      if (GlobPatternValidator.validateInclude(pattern) != null) continue
+      if (StarlarkGlob.forPath(containingDirectory).addPattern(pattern).build().execute().isNotEmpty()) continue
+      holder
+        .newAnnotation(HighlightSeverity.WARNING, StarlarkBundle.message("annotator.glob.empty.pattern"))
+        .range(literal)
+        .withFix(StarlarkGlobAllowEmptyQuickFix(glob.call))
+        .create()
     }
   }
 

@@ -24,22 +24,11 @@ class StarlarkGlobReference(element: StarlarkReferenceExpression) :
   PsiPolyVariantReference {
   override fun multiResolve(incompleteCode: Boolean): Array<out ResolveResult> {
     val project = element.getProject()
-
-    try {
-      val files: List<VirtualFile> = element.callByCallee?.asGlobCallOrNull()?.matcher()?.execute() ?: emptyList()
-
-      val results: MutableList<ResolveResult> = arrayListOf()
-      for (file in files) {
-        val psiFile: PsiFileSystemItem? = resolveFile(file, project)
-        if (psiFile != null) {
-          results.add(PsiElementResolveResult(psiFile))
-        }
-      }
-
-      return results.toTypedArray()
-    } catch (_: Exception) {
-      return ResolveResult.EMPTY_ARRAY
-    }
+    val files: List<VirtualFile> = element.callByCallee?.asGlobCallOrNull()?.matcher()?.execute() ?: emptyList()
+    return files
+      .mapNotNull { resolveFile(it, project) }
+      .map { PsiElementResolveResult(it) }
+      .toTypedArray()
   }
 
   fun resolveFile(vf: VirtualFile, project: Project): PsiFileSystemItem? {
