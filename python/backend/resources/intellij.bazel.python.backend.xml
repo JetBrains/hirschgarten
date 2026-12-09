@@ -48,6 +48,7 @@
   <extensions defaultExtensionNs="com.intellij">
     <completion.contributor language="Python" implementationClass="com.intellij.bazel.python.backend.BazelPythonImportCompletionContributor"/>
     <moduleRendererFactory implementation="com.intellij.bazel.python.backend.BazelPythonModuleRendererFactory" order="before platform"/>
+    <python.pyproject.model.structureOwner implementation="com.intellij.bazel.python.backend.BazelPyProjectStructureOwner"/>
   </extensions>
 
   <extensions defaultExtensionNs="org.jetbrains.bazel">
