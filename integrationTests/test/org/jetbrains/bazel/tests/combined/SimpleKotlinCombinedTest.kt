@@ -301,16 +301,14 @@ class SimpleKotlinCombinedTest : IdeStarterCombinedBaseTest() {
   private fun runLineMarkerPersistence() {
     val fileName = "SimpleKotlinTest.kt"
     withDriver(bgRun) {
-      verifyKotlinRunLineMarkerText(fileName)
-      takeScreenshot("afterClickingOnRunLineMarker1")
+      verifyKotlinRunLineMarkerText(fileName, "afterClickingOnRunLineMarker1")
       invokeAction("CloseProject")
       welcomeScreen { clickRecentProject("simpleKotlinTest") }
-      verifyKotlinRunLineMarkerText(fileName)
-      takeScreenshot("afterClickingOnRunLineMarker2")
+      verifyKotlinRunLineMarkerText(fileName, "afterClickingOnRunLineMarker2")
     }
   }
 
-  private fun Driver.verifyKotlinRunLineMarkerText(fileName: String) {
+  private fun Driver.verifyKotlinRunLineMarkerText(fileName: String, screenshotName: String) {
     ideFrame {
       syncBazelProject()
       waitForIndicators(5.minutes)
@@ -322,6 +320,8 @@ class SimpleKotlinCombinedTest : IdeStarterCombinedBaseTest() {
       val heavyWeightWindow = popup()
       val texts = heavyWeightWindow.getAllTexts()
       texts.any { it.text.contains("Test") }.shouldBeTrue()
+      takeScreenshot(screenshotName)
+      heavyWeightWindow.close()
     }
   }
 

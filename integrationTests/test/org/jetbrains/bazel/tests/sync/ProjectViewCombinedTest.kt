@@ -444,6 +444,7 @@ class ProjectViewCombinedTest : IdeStarterCombinedBaseTest() {
               "Profile '//binary:java_binary' with 'IntelliJ Profiler'",
             ),
           )
+          popup().close()
         }
         step("Check run gutter for custom_java_lib") {
           val gutter = getRunGutterOnLine(10)
