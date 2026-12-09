@@ -35,8 +35,8 @@ class BazelJavaRunConfigurationProducerTest {
   private val mockTarget = BuildTargetInfo(
     Label.synthetic("mock"),
     TargetKind(
-      kind = "java_binary",
-      ruleType = RuleType.BINARY,
+      kind = "java_test",
+      ruleType = RuleType.TEST,
       languageClasses = setOf(JavaLanguageClass.JAVA),
     ),
   )

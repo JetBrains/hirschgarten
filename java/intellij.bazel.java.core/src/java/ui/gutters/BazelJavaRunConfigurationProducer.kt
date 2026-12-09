@@ -10,6 +10,7 @@ import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.bazel.commons.RuleType
 import org.jetbrains.bazel.ui.gutters.BazelRunConfigurationProducer
 import org.jetbrains.bsp.protocol.BuildTargetInfo
 
@@ -27,6 +28,7 @@ open class BazelJavaRunConfigurationProducer : BazelRunConfigurationProducer() {
       return GutterAction()
     }
 
+    if (target.kind.ruleType != RuleType.TEST) return null
     val className = getContainingClassFqn(psiIdentifier) ?: return null
     val testFilter = JvmTestFilterExtension.getInstance(element.project, target).getTestFilter(className, psiMethod)
     val junitDisabledCondition = DisabledConditionUtil.getDisabledCondition(classOrMethod)
