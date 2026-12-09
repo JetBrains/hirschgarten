@@ -175,8 +175,9 @@ class BazelFileStatusDecoratorTest {
     }
   }
 
-  private fun tabTitle(file: VirtualFile): String? =
+  private fun tabTitle(file: VirtualFile): String? = runReadAction {
     EditorTabTitleProvider.EP_NAME.extensionList.bazelProvider().getEditorTabTitle(project, file)
+  }
 
   private fun notification(file: VirtualFile): Function<in FileEditor, out JComponent?>? = runReadAction {
     EditorNotificationProvider.EP_NAME.getExtensions(project).bazelProvider().collectNotificationData(project, file)
