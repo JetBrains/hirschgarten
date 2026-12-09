@@ -3,8 +3,14 @@ package org.jetbrains.bazel.languages.starlark.findusages
 import com.intellij.codeInsight.TargetElementUtil
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiMethod
 import com.intellij.psi.util.descendantsOfType
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture
+import com.intellij.usageView.UsageInfo
+import com.intellij.usages.impl.rules.UsageType
+import com.intellij.usages.impl.rules.UsageTypeProvider
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -387,9 +393,53 @@ class StarlarkFindUsagesTest {
   }
 
   // endregion
+
+  // region Usage types
+
+  @Test
+  fun `should give starlark usage types to starlark usages`() {
+    myFixture.addFileToProject("BUILD", "")
+    val defsFile = myFixture.addFileToProject(
+      "defs.bzl",
+      """
+      def helper(x):
+          return x + 1
+      """.trimIndent(),
+    )
+    myFixture.addFileToProject(
+      "consumer.bzl",
+      """
+      load("//:defs.bzl", "helper")
+
+      result = helper(42)
+      """.trimIndent(),
+    )
+    myFixture.openFileInEditor(defsFile.virtualFile)
+    usageTypes(myFixture.findStarlarkUsages("helper")) shouldContainExactlyInAnyOrder listOf(StarlarkUsageTypes.LOAD, StarlarkUsageTypes.CODE)
+  }
+
+  @Test
+  fun `should not give starlark usage type to usages in other languages`() {
+    val javaFile = myFixture.addFileToProject(
+      "com/example/MyClass.java",
+      """
+      package com.example;
+      public class MyClass {
+        void foo() {}
+        void bar() { foo(); }
+      }
+      """.trimIndent(),
+    )
+    val usages = runReadActionBlocking {
+      myFixture.findUsages(javaFile.descendantsOfType<PsiMethod>().first { it.name == "foo" })
+    }
+    usageTypes(usages) shouldBe listOf(UsageType.UNCLASSIFIED)
+  }
+
+  // endregion
 }
 
-private fun com.intellij.testFramework.fixtures.CodeInsightTestFixture.findUsagesAtCaret(text: String): List<Int> {
+private fun CodeInsightTestFixture.findUsagesAtCaret(text: String): List<Int> {
   configureByText("defs.bzl", text)
   return runReadActionBlocking {
     val target = TargetElementUtil.findTargetElement(editor, TargetElementUtil.getInstance().allAccepted)
@@ -398,23 +448,30 @@ private fun com.intellij.testFramework.fixtures.CodeInsightTestFixture.findUsage
   }
 }
 
-private fun com.intellij.testFramework.fixtures.CodeInsightTestFixture.targetElementAtCaret(text: String): PsiElement? {
+private fun CodeInsightTestFixture.targetElementAtCaret(text: String): PsiElement? {
   configureByText("defs.bzl", text)
   return runReadActionBlocking {
     TargetElementUtil.findTargetElement(editor, TargetElementUtil.getInstance().allAccepted)
   }
 }
 
-private fun com.intellij.testFramework.fixtures.CodeInsightTestFixture.offsetsOf(vararg fragments: String): List<Int> =
+private fun CodeInsightTestFixture.offsetsOf(vararg fragments: String): List<Int> =
   runReadActionBlocking {
     fragments.map { fragment -> file.text.indexOf(fragment) + fragment.indexOf("x") }
   }
 
-private fun com.intellij.testFramework.fixtures.CodeInsightTestFixture.findStarlarkUsages(name: String) =
+private fun CodeInsightTestFixture.findStarlarkUsages(name: String) =
   runReadActionBlocking {
     findUsages(
       file.descendantsOfType<StarlarkNamedElement>()
         .find { it.nameIdentifier != null && it.name == name }
         ?: error("Declaration '$name' not found"),
     )
+  }
+
+private fun usageTypes(usages: Collection<UsageInfo>): List<UsageType> =
+  runReadActionBlocking {
+    usages.map { usage ->
+      UsageTypeProvider.EP_NAME.extensionList.firstNotNullOfOrNull { it.getUsageType(usage.element!!) } ?: UsageType.UNCLASSIFIED
+    }
   }
