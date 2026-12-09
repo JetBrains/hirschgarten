@@ -4,7 +4,6 @@ import com.intellij.driver.sdk.invokeAction
 import com.intellij.driver.sdk.step
 import com.intellij.driver.sdk.ui.components.common.IdeaFrameUI
 import com.intellij.driver.sdk.ui.components.common.ideFrame
-import com.intellij.driver.sdk.ui.components.common.mainToolbar
 import com.intellij.driver.sdk.ui.components.common.popups.searchEverywherePopup
 import com.intellij.driver.sdk.waitFor
 import com.intellij.ide.starter.driver.engine.runIdeWithDriver
@@ -80,7 +79,6 @@ class LabelAllTabSESplitUiTest : IdeStarterBaseProjectTest() {
     enableContributors: Boolean,
     expectResults: Boolean,
   ) {
-    mainToolbar.click()
     driver.invokeAction(IdeActions.ACTION_SEARCH_EVERYWHERE)
     searchEverywherePopup(isSplit = true) {
       step(
