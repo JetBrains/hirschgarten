@@ -2,7 +2,9 @@
 # to build and push this image locally run `build-and-push.sh qodana private` from `tools/docker` folder
 
 ARG PLATFORMDOT=2025.1
-FROM registry.jetbrains.team/p/ij/space-private-mirror/qodana-jvm:${PLATFORMDOT}-nightly
+# CI passes the image of the nightly it depends on, by its build number
+ARG QODANA_IMAGE=registry.jetbrains.team/p/ij/space-private-mirror/qodana-jvm:${PLATFORMDOT}-nightly
+FROM ${QODANA_IMAGE}
 ARG TARGETARCH
 RUN apt-get update && \
     apt-get install -y wget apt-transport-https gpg && \

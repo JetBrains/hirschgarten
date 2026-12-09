@@ -2,7 +2,9 @@
 # to build and push this image locally run `build-and-push.sh qodana-go private` from `tools/docker` folder
 
 ARG PLATFORMDOT=2025.1
-FROM registry.jetbrains.team/p/ij/space-private-mirror/qodana-go:${PLATFORMDOT}-nightly
+# CI passes the image of the nightly it depends on, by its build number
+ARG QODANA_IMAGE=registry.jetbrains.team/p/ij/space-private-mirror/qodana-go:${PLATFORMDOT}-nightly
+FROM ${QODANA_IMAGE}
 ARG TARGETARCH
 RUN apt-get update
 RUN apt-get -y install gcc mono-mcs zip
