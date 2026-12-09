@@ -1,0 +1,26 @@
+load("@rules_go//go:def.bzl", "go_library", "go_source")
+load(":gen.bzl", "gen_go_file")
+
+gen_go_file(
+    name = "gen",
+    file = "gen.go",
+    text = """package testa
+
+func FromGeneratedFile() {}
+""",
+)
+
+go_source(
+    name = "srcs",
+    srcs = [
+        "src.go",
+        ":gen",
+    ],
+)
+
+go_library(
+    name = "testa",
+    srcs = ["testa.go"],
+    embed = [":srcs"],
+    importpath = "example.com/testa",
+)

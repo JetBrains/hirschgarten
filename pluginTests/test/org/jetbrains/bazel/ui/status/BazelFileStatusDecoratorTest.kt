@@ -5,8 +5,10 @@ import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.impl.EditorTabColorProvider
 import com.intellij.openapi.fileEditor.impl.EditorTabTitleProvider
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
+import com.intellij.openapi.vfs.refreshAndFindVirtualFile
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.replaceService
@@ -32,7 +34,10 @@ import org.jetbrains.bazel.workspace.fileEvents.BazelFileEventProcessorResult
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.awt.Color
+import java.nio.file.Files
 import java.util.function.Function
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import javax.swing.JComponent
 
 @BazelTestApplication
@@ -157,6 +162,24 @@ class BazelFileStatusDecoratorTest {
     testBazel.clearSnapshot()
 
     isUnsynced(unsynced).shouldBeFalse()
+  }
+
+  @Test
+  fun `a source file inside a jar archive is not shown as unsynced`() {
+    val jarPath = testBazel.workspaceRoot.resolve("src.jar")
+    ZipOutputStream(Files.newOutputStream(jarPath)).use { zip ->
+      zip.putNextEntry(ZipEntry("java/util/Random.java"))
+      zip.write("package java.util; public class Random {}".toByteArray())
+      zip.closeEntry()
+    }
+    val localJar = checkNotNull(jarPath.refreshAndFindVirtualFile())
+    val jarRoot = checkNotNull(JarFileSystem.getInstance().getJarRootForLocalFile(localJar))
+    val jarSourceFile = checkNotNull(jarRoot.findFileByRelativePath("java/util/Random.java"))
+
+    isUnsynced(jarSourceFile).shouldBeFalse()
+    tabColor(jarSourceFile).shouldBeNull()
+    tabTitle(jarSourceFile).shouldBeNull()
+    notification(jarSourceFile).shouldBeNull()
   }
 
   private fun useDecorators(vararg decorators: BazelFileStatusDecorator) {

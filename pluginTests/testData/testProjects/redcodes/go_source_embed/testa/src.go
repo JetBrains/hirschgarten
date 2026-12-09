@@ -1,0 +1,3 @@
+package testa
+
+func FromSourceFile() {}
