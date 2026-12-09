@@ -21,9 +21,7 @@ import org.jetbrains.bazel.languages.starlark.repomapping.toCanonicalLabelOrThis
 import org.jetbrains.bazel.languages.starlark.repomapping.toShortString
 import org.jetbrains.bazel.sync.workspace.DefaultOutputLocationResolver
 import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotService
-import org.jetbrains.bazel.sync.workspace.snapshot.CommonWorkspaceSyncConfig
 import org.jetbrains.bazel.sync.workspace.snapshot.TARGET_KEY_COMPARATOR
-import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceAspectIds
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
 import org.jetbrains.bsp.protocol.BuildTarget
@@ -163,11 +161,7 @@ class TargetStorage(private val project: Project, private val coroutineScope: Co
     val path = file.toNioPathOrNull() ?: return emptyList()
     val view = view()
     val targetsForFile = view.targetsForPath(path)
-    val executableDirectTargets = targetsForFile.filter { label -> view.label2Info[label]?.kind?.isExecutable == true }
-    if (executableDirectTargets.isEmpty()) {
-      return targetsForFile.flatMap { view.executableTargetsFor(it) }.distinct()
-    }
-    return executableDirectTargets
+    return targetsForFile.flatMap { view.executableTargetsFor(it) }.distinct()
   }
 
   fun getExecutableTargetsForTarget(target: Label): List<Label> = view().executableTargetsFor(target)

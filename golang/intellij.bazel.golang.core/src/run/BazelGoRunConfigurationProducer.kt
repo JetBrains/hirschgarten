@@ -9,6 +9,7 @@ import com.goide.psi.GoFunctionDeclaration
 import com.goide.psi.GoFunctionOrMethodDeclaration
 import com.intellij.psi.PsiElement
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.bazel.commons.RuleType
 import org.jetbrains.bazel.ui.gutters.BazelRunConfigurationProducer
 import org.jetbrains.bsp.protocol.BuildTargetInfo
 
@@ -18,6 +19,7 @@ import org.jetbrains.bsp.protocol.BuildTargetInfo
 internal class BazelGoRunConfigurationProducer : BazelRunConfigurationProducer() {
   override fun getGutterAction(element: PsiElement, target: BuildTargetInfo): GutterAction? {
     if (element.isMainFunction()) return GutterAction()
+    if (target.kind.ruleType != RuleType.TEST) return null
     if (!GoTestFinder.isTestFile(element.containingFile)) return null
     if (GoRunConfigurationProducerBase.isPackageContext(element)) return GutterAction()
     val function = GoTestFinder.findTestFunctionInContext(element) ?: return null

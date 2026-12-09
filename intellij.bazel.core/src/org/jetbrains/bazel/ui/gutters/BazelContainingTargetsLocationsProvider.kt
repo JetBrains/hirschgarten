@@ -32,17 +32,18 @@ class BazelContainingTargetsLocationsProvider : MultipleRunLocationsProvider() {
   private fun getTargets(element: PsiElement): List<BuildTargetInfo> {
     val targetUtils = element.project.targetStorage
     val containingFile = element.containingFile?.virtualFile ?: return emptyList()
-    val normalTargets = targetUtils.getTargetsForFile(containingFile)
+    val directTargets = targetUtils.getTargetsForFile(containingFile)
       .mapNotNull { targetUtils.getTargetInfo(it) }
     val executableTargets = targetUtils.getExecutableTargetsForFile(containingFile)
       .mapNotNull { targetUtils.getTargetInfo(it) }
-    val normalLabels = normalTargets.mapTo(HashSet()) { it.id }
+    val normalLabels = directTargets.mapTo(HashSet()) { it.id }
     val dependentTargets = executableTargets.filter { it.id !in normalLabels }
-    return (normalTargets + filterDependentTargets(element, dependentTargets)).distinctBy { it.id }
+    // Always include direct targets, but also pass them into filterDependentTargets for checks like targets.size <= 1
+    return (directTargets + filterDependentTargets(element, directTargets + dependentTargets)).distinctBy { it.id }
   }
 
   private fun filterDependentTargets(element: PsiElement, targets: List<BuildTargetInfo>): List<BuildTargetInfo> {
-    if (targets.size < 2) return targets
+    if (targets.size <= 1) return targets
     val matches = BazelEntryPointMatcher.matchAll(element, targets)
     // in case element is not recognized as an entry point of any given targets, keep all targets
     if (matches.values.none { it == ThreeState.YES }) return targets

@@ -4,12 +4,14 @@ import com.intellij.configurationStore.SettingsSavingComponent
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 import kotlinx.coroutines.runBlocking
-import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.bazel.commons.RuleType
+import org.jetbrains.bazel.commons.TargetKind
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.python.lang.PythonBuildTarget
 import org.jetbrains.bazel.sync.workspace.languages.jvm.JavaToolchainData
@@ -19,14 +21,15 @@ import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfigurationId
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot
 import org.jetbrains.bazel.sync.workspace.snapshot.workspaceSnapshotOrNull
 import org.jetbrains.bazel.test.framework.BazelTestApplication
+import org.jetbrains.bazel.test.framework.testproject.buildTarget
 import org.jetbrains.bazel.test.framework.testproject.javaBinary
 import org.jetbrains.bazel.test.framework.testproject.javaLibrary
 import org.jetbrains.bazel.test.framework.testproject.sync
 import org.jetbrains.bazel.test.framework.testproject.testBazelProjectFixture
 import org.jetbrains.bazel.test.framework.testproject.workspaceRoot
+import org.jetbrains.bazel.test.framework.testproject.writeFile
 import org.jetbrains.bsp.protocol.BuildTarget
 import org.jetbrains.bsp.protocol.BuildTargetInfo
-import org.jetbrains.bsp.protocol.BuildTargetTag
 import org.jetbrains.bsp.protocol.StringsCollection
 import org.jetbrains.bsp.protocol.data
 import org.jetbrains.bsp.protocol.id
@@ -122,6 +125,17 @@ class TargetStorageTest {
     }
 
     project.targetStorage.getExecutableTargetsForTarget(lib.key.label).shouldContainExactly(bin.key.label)
+  }
+
+  @Test
+  fun `test targets are included for a library, not just binary`(): Unit = runBlocking {
+    val lib = javaLibrary("//app:lib") { srcs("app/Test.java") }
+    val bin = javaBinary("//app:bin") { srcs("app/Test.java") }
+    val test = buildTarget("//app:test", TargetKind(kind = "java_test", ruleType = RuleType.TEST)) { deps("//app:lib") }
+    testBazel.sync { targets(lib, bin, test) }
+
+    project.targetStorage.getExecutableTargetsForFile(testBazel.writeFile("app/Test.java"))
+      .shouldContainExactlyInAnyOrder(bin.id, test.id)
   }
 
   @Test
