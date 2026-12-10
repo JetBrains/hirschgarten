@@ -491,6 +491,74 @@ class StarlarkGlobAnnotatorTest {
     myFixture.checkHighlighting(true, false, false)
   }
 
+  /** BAZEL-2944: the include list of the inner glob is a reference, so the matcher does not know its patterns. */
+  @Test
+  fun testGlobWithReferenceIncludeIsNotEmptyAnnotator() {
+    myFixture.addFileToProject("Main.java", "")
+    myFixture.addFileToProject("Generated.java", "")
+    myFixture.configureByText(
+      "BUILD",
+      """
+      GENERATED_FILES = ["Generated.java"]
+
+      java_library(
+          name = "myLib",
+          srcs = glob(
+              ["*.java"],
+              exclude = glob(GENERATED_FILES),
+          ),
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun testGlobWithUnknownIncludePatternIsNotEmptyAnnotator() {
+    myFixture.configureByText(
+      "BUILD",
+      """
+      PATTERN = "*.java"
+
+      java_library(
+          name = "myLib",
+          srcs = glob([PATTERN]) + glob(["*.kt"] + [PATTERN]),
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun testGlobWithKeywordArgumentsDictIsNotEmptyAnnotator() {
+    myFixture.configureByText(
+      "BUILD",
+      """
+      GLOB_ARGS = {"include": ["*.java"]}
+
+      java_library(
+          name = "myLib",
+          srcs = glob(**GLOB_ARGS),
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  @Test
+  fun testGlobWithKnownMissingPatternIsEmptyAnnotator() {
+    myFixture.configureByText(
+      "BUILD",
+      """
+      java_library(
+          name = "myLib",
+          srcs = <error descr="$globMsg">glob</error>([<warning descr="$patternMsg">"*.java"</warning>], exclude = glob(["*.kt"], allow_empty = True)),
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
   @Test
   fun testMalformedPatternOutsideOfGlobAnnotator() {
     myFixture.configureByText(

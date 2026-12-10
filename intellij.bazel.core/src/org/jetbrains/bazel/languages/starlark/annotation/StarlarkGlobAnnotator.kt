@@ -76,9 +76,10 @@ internal class StarlarkGlobAnnotator : Annotator, DumbAware {
   /**
    * The glob is valid if it resolves to a non-empty set of files,
    * or the 'allow_empty' argument is set to true.
+   * A glob with unknown include patterns is valid, because the matcher cannot resolve it.
    */
   private fun isGlobValid(glob: StarlarkGlobCall): Boolean {
-    if (glob.isEmptyAllowed()) return true
+    if (glob.isEmptyAllowed() || !glob.areIncludePatternsKnown()) return true
     val matchedFiles = (glob.calledExpression.reference as? PsiPolyVariantReference)?.multiResolve(false) ?: return true
     return matchedFiles.isNotEmpty()
   }

@@ -14,6 +14,7 @@ import org.jetbrains.bazel.languages.starlark.psi.StarlarkFalseLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkListLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkKeywordArgumentExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkReferenceExpression
+import org.jetbrains.bazel.languages.starlark.psi.StarlarkStarArgumentExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkTrueLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.ext.decodedText
@@ -50,6 +51,18 @@ value class StarlarkGlobCall internal constructor(val call: StarlarkCallExpressi
   }
 
   /**
+   * Returns `true` if the matcher knows each include pattern.
+   * The include list must be a list literal of string literals, or the call must have no include argument.
+   * A reference, another expression, or a `*args` or `**kwargs` argument hides the patterns.
+   */
+  fun areIncludePatternsKnown(): Boolean {
+    if (call.arguments.any { it is StarlarkStarArgumentExpression }) return false
+    val include = includeArgument() ?: return true
+    val list = include.expression as? StarlarkListLiteralExpression ?: return false
+    return list.elements.all { it is StarlarkStringLiteralExpression }
+  }
+
+  /**
    * Returns the string literals of the include list.
    */
   fun includeLiterals(): List<StarlarkStringLiteralExpression> = includes()?.allStringLiterals.orEmpty()
@@ -75,10 +88,9 @@ value class StarlarkGlobCall internal constructor(val call: StarlarkCallExpressi
       .build()
   }
 
-  private fun includes(): StarlarkListLiteralExpression? {
-    val include = call.keywordArgument(INCLUDE) ?: call.arguments.firstOrNull() as? StarlarkPositionalArgumentExpression
-    return include?.expression as? StarlarkListLiteralExpression
-  }
+  private fun includeArgument() = call.keywordArgument(INCLUDE) ?: call.arguments.firstOrNull() as? StarlarkPositionalArgumentExpression
+
+  private fun includes(): StarlarkListLiteralExpression? = includeArgument()?.expression as? StarlarkListLiteralExpression
 
   private fun excludes(): StarlarkListLiteralExpression? {
     val exclude = call.keywordArgument(EXCLUDE) ?: call.arguments.getOrNull(1) as? StarlarkPositionalArgumentExpression
