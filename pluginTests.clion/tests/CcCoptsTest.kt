@@ -2,6 +2,7 @@ package org.jetbrains.bazel.clion
 
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.jetbrains.cidr.lang.CLanguageKind
 import com.jetbrains.cidr.lang.workspace.compiler.AppleClangCompilerKind
 import com.jetbrains.cidr.lang.workspace.compiler.ClangClCompilerKind
 import com.jetbrains.cidr.lang.workspace.compiler.ClangCompilerKind
@@ -12,13 +13,23 @@ import com.jetbrains.cidr.lang.workspace.compiler.OCCompilerKind
 import com.jetbrains.cidr.lang.workspace.compiler.UnknownCompilerKind
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.bazel.clion.workspace.CcCompilerKind
+import org.jetbrains.bazel.clion.workspace.CcTargetUtils
 import org.jetbrains.bazel.clion.workspace.copts.applyCopts
+import org.jetbrains.bazel.clion.workspace.resolveOutputLocation
 import org.jetbrains.bazel.fixtures.CC_TEST_BAZEL_INFO
+import org.jetbrains.bazel.fixtures.CcProjectBuilder
+import org.jetbrains.bazel.fixtures.CcTargetBuilder
 import org.jetbrains.bazel.fixtures.CcTestApplication
+import org.jetbrains.bazel.fixtures.TestImportContext
 import org.jetbrains.bazel.fixtures.ccProject
 import org.jetbrains.bazel.fixtures.withTestImportContext
+import org.jetbrains.bazel.test.framework.testproject.testProjectBazelInfo
+import org.jetbrains.bsp.protocol.BuildTarget
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.writeText
 
 private val EXECROOT: Path = CC_TEST_BAZEL_INFO.execRoot
 
@@ -40,6 +51,159 @@ class CcCoptsTest {
   private val project by projectFixture()
 
   @Test
+  fun testImplicitIncludesOfClang() {
+    val target = implicitIncludeTarget {
+      copts(
+        "-I", "-include",
+        "-include", "lib/with spaces.h",
+        "-include", "-Xclang",
+        "-includeexternal/sdk/config.h",
+        "--include=bazel-out/bin/generated.h",
+        "-include-pch", "lib/compiled.pch",
+        "-Xlinker", "-include",
+        "-Xclang", "-include", "-Xclang", "lib/clang.h",
+        "-Wp,-include,lib/preprocessor.h",
+        "-Xpreprocessor", "-include", "-Xpreprocessor", "lib/xpreprocessor.h",
+        "-include",
+      )
+      conlyopts("-include", "lib/c-only.h")
+      cxxopts("-include", "lib/cpp-only.h")
+    }
+
+    assertThat(CcTargetUtils.getImplicitIncludes(target, ClangCompilerKind, CLanguageKind.CPP)).containsExactly(
+      "lib/with spaces.h",
+      "-Xclang",
+      "external/sdk/config.h",
+      "bazel-out/bin/generated.h",
+      "lib/clang.h",
+      "lib/preprocessor.h",
+      "lib/xpreprocessor.h",
+      "lib/cpp-only.h",
+    )
+  }
+
+  @Test
+  fun testImplicitIncludesOfGccSkipXclang() {
+    val target = implicitIncludeTarget {
+      copts("-Xclang", "-include", "-Xclang", "lib/clang.h", "-Wp,-include,lib/preprocessor.h")
+    }
+
+    for (kind in listOf(GCCCompilerKind, CcCompilerKind.GCC)) {
+      assertThat(CcTargetUtils.getImplicitIncludes(target, kind, CLanguageKind.CPP))
+        .describedAs("the implicit includes of %s", kind)
+        .containsExactly("lib/preprocessor.h")
+    }
+  }
+
+  @Test
+  fun testImplicitIncludesOfCFiles() {
+    val target = implicitIncludeTarget {
+      copts("-include", "lib/shared.h")
+      conlyopts("-include", "lib/c-only.h")
+      cxxopts("-include", "lib/cpp-only.h")
+    }
+    assertThat(CcTargetUtils.getImplicitIncludes(target, GCCCompilerKind, CLanguageKind.C)).containsExactly("lib/shared.h", "lib/c-only.h")
+    assertThat(CcTargetUtils.getImplicitIncludes(target, GCCCompilerKind, CLanguageKind.CPP))
+      .containsExactly("lib/shared.h", "lib/cpp-only.h")
+  }
+
+  @Test
+  fun testImplicitIncludesSkipBlankOptionsLikeApplyCopts() {
+    val target = implicitIncludeTarget {
+      copts(
+        "-include", "", "lib/after-blank.h",
+        "-I", "", "-include", "lib/after-blank-path.h",
+        "-include", "",
+      )
+    }
+
+    assertThat(CcTargetUtils.getImplicitIncludes(target, GCCCompilerKind, CLanguageKind.CPP))
+      .containsExactly("lib/after-blank.h", "lib/after-blank-path.h")
+  }
+
+  @Test
+  fun testImplicitIncludesOfMsvc() {
+    val target = implicitIncludeTarget {
+      copts(
+        "/FI", "lib/separate.h",
+        "/FIlib/joined.h",
+        "-FI", "lib/dash.h",
+        "/I", "/FIlib/include-dir",
+        "-include", "lib/gnu.h",
+        "/clang:-includelib/clang-cl-joined.h",
+        "-Xclang", "-include", "-Xclang", "lib/clang-cl-cc1.h",
+      )
+    }
+
+    assertThat(CcTargetUtils.getImplicitIncludes(target, MSVCCompilerKind, CLanguageKind.CPP))
+      .containsExactly("lib/separate.h", "lib/joined.h", "lib/dash.h")
+  }
+
+  @Test
+  fun testImplicitIncludesOfClangCl() {
+    val target = implicitIncludeTarget {
+      copts(
+        "/FIlib/joined.h",
+        "/clang:-include", "/clang:lib/clang-separate.h",
+        "/clang:-includelib/clang-joined.h",
+        "-Xclang", "-include", "-Xclang", "lib/cc1.h",
+        "-include", "lib/gnu.h",
+      )
+    }
+
+    assertThat(CcTargetUtils.getImplicitIncludes(target, ClangClCompilerKind, CLanguageKind.CPP))
+      .containsExactly("lib/joined.h", "lib/clang-separate.h", "lib/clang-joined.h", "lib/cc1.h")
+  }
+
+  @Test
+  fun testImplicitIncludesOfUnknownCompiler() {
+    val target = implicitIncludeTarget {
+      copts("-include", "lib/header.h")
+    }
+
+    assertThat(CcTargetUtils.getImplicitIncludes(target, UnknownCompilerKind, CLanguageKind.CPP)).isEmpty()
+  }
+
+  @Test
+  fun testImplicitIncludesWithoutRuleContext() {
+    val target = implicitIncludeTarget {
+      noRuleContext()
+    }
+
+    assertThat(CcTargetUtils.getImplicitIncludes(target, GCCCompilerKind, CLanguageKind.CPP)).isEmpty()
+  }
+
+  @Test
+  fun testResolveImplicitIncludesInSearchOrder(@TempDir workspaceRoot: Path) {
+    for (file in listOf("lib/first.h", "lib/quote/lib/first.h", "lib/quote/both.h", "lib/both.h", "lib/in_package.h")) {
+      workspaceRoot.resolve(file).apply { parent.createDirectories() }.writeText("")
+    }
+
+    val target = implicitIncludeTarget {
+      quoteIncludes("lib/quote")
+      copts(
+        "-include", "lib/first.h",
+        "-include", "both.h",
+        "-include", "in_package.h",
+        "-include", "lib/missing.h",
+      )
+    }
+
+    val bazelInfo = testProjectBazelInfo(workspaceRoot = workspaceRoot)
+    val context = TestImportContext(ccProject(bazelInfo) {}, project)
+    val includes = CcTargetUtils.resolveImplicitIncludes(target, GCCCompilerKind, CLanguageKind.CPP) {
+      context.resolveOutputLocation(it)
+    }
+
+    assertThat(includes).containsExactly(
+      workspaceRoot.resolve("lib/first.h"),
+      workspaceRoot.resolve("lib/quote/both.h"),
+      workspaceRoot.resolve("lib/in_package.h"),
+      workspaceRoot.resolve("lib/missing.h"),
+    )
+  }
+
+  @Test
   fun testDropsBlankOptions() = doTest(
     GNU + MSVC,
     listOf("", "-Wall", "", "", "-Wextra", "-Werror", ""),
@@ -59,6 +223,18 @@ class CcCoptsTest {
     listOf("-Wall", "-I"),
     expected = listOf("-Wall"),
   )
+
+  @Test
+  fun testClangKeepsImplicitIncludeOperands() {
+    val options = listOf("-include", "-Xclang", "-include-pch", "lib/header.pch", "-Xclang", "-include", "-Xclang", "lib/config.h")
+    doTest(listOf(ClangCompilerKind), options, expected = options)
+  }
+
+  @Test
+  fun testClangClKeepsForwardedImplicitIncludesInPlace() {
+    val options = listOf("/clang:-include", "/clang:lib/first.h", "/FIlib/second.h", "-Xclang", "-include", "-Xclang", "lib/third.h")
+    doTest(listOf(ClangClCompilerKind), options, expected = options)
+  }
 
   @Test
   fun testGnuExpandsIncludes() = doTest(
@@ -252,6 +428,12 @@ class CcCoptsTest {
     val options = listOf("-Iinclude/default", "--sysroot=path/to/sysroot")
 
     doTest(listOf(UnknownCompilerKind), options, expected = options)
+  }
+
+  private fun implicitIncludeTarget(configure: CcTargetBuilder.() -> Unit): BuildTarget = CcProjectBuilder().ccLibrary {
+    label("//lib:lib")
+    noToolchain()
+    configure()
   }
 
   private fun doTest(compilers: List<OCCompilerKind>, copts: List<String>, expected: List<String>) = timeoutRunBlocking {

@@ -1,7 +1,5 @@
 package org.jetbrains.bazel.clion.workspace.copts
 
-import com.jetbrains.cidr.lang.workspace.compiler.CompilerSpecificSwitchBuilder
-
 /** An option that forwards other options. */
 internal interface CoptsForwarder {
 
@@ -12,11 +10,18 @@ internal interface CoptsForwarder {
   fun expand(option: String, options: Iterator<String>): List<String>
 
   /** Writes the forwarded switches back using [flag]. */
-  fun apply(builder: CompilerSpecificSwitchBuilder, flag: String, values: List<String>)
+  fun apply(sink: CoptsSink, flag: String, values: List<String>)
+
+  /** True when the forwarded options reach the preprocessor, so they can carry an implicit include. */
+  val reachesPreprocessor: Boolean
 }
 
 /** A forwarder that gives the next option to another tool. */
-internal class CoptsForwardNext(private val flag: String, private val prefix: Boolean = false) : CoptsForwarder {
+internal class CoptsForwardNext(
+  private val flag: String,
+  private val prefix: Boolean = false,
+  override val reachesPreprocessor: Boolean = false,
+) : CoptsForwarder {
 
   override fun match(option: String): String? = when {
     option == flag -> flag
@@ -33,15 +38,18 @@ internal class CoptsForwardNext(private val flag: String, private val prefix: Bo
     }
   }
 
-  override fun apply(builder: CompilerSpecificSwitchBuilder, flag: String, values: List<String>) {
+  override fun apply(sink: CoptsSink, flag: String, values: List<String>) {
     for (value in values) {
-      builder.withSwitch(flag)
-      builder.withSwitch(value)
+      sink.withSwitch(flag)
+      sink.withSwitch(value)
     }
   }
 }
 
-internal class CoptsForwardCommaSeparated(private val flag: String) : CoptsForwarder {
+internal class CoptsForwardCommaSeparated(
+  private val flag: String,
+  override val reachesPreprocessor: Boolean = false,
+) : CoptsForwarder {
 
   private val prefix = "$flag,"
 
@@ -51,9 +59,24 @@ internal class CoptsForwardCommaSeparated(private val flag: String) : CoptsForwa
     return option.removePrefix(prefix).split(",")
   }
 
-  override fun apply(builder: CompilerSpecificSwitchBuilder, flag: String, values: List<String>) {
+  override fun apply(sink: CoptsSink, flag: String, values: List<String>) {
     if (values.isNotEmpty()) {
-      builder.withSwitch(values.joinToString(prefix = prefix, separator = ","))
+      sink.withSwitch(values.joinToString(prefix = prefix, separator = ","))
     }
+  }
+}
+
+/** A forwarder that carries one option joined to the flag, for example `/clang:-include`. */
+internal class CoptsForwardJoined(
+  private val flag: String,
+  override val reachesPreprocessor: Boolean = false,
+) : CoptsForwarder {
+
+  override fun match(option: String): String? = flag.takeIf { option.startsWith(flag) }
+
+  override fun expand(option: String, options: Iterator<String>): List<String> = listOf(option.removePrefix(flag))
+
+  override fun apply(sink: CoptsSink, flag: String, values: List<String>) {
+    values.forEach { sink.withSwitch(flag + it) }
   }
 }

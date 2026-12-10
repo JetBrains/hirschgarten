@@ -79,7 +79,7 @@ internal suspend fun buildWorkspaceModel(model: OCWorkspace.ModifiableModel, con
 
 /** Builds the switches of one language. Every list of [options] passes the copts processing. */
 context(_: CcImportContext)
-private suspend fun buildSwitches(
+private fun buildSwitches(
   config: CcResolveConfiguration,
   kind: OCCompilerKind,
   vararg options: List<String>,

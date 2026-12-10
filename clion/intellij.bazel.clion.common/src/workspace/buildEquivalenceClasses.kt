@@ -21,7 +21,6 @@ import org.jetbrains.bsp.protocol.isGenerated
 import org.jetbrains.bazel.utils.toRealPathOrNull
 import java.nio.file.Path
 import kotlin.io.path.isSymbolicLink
-import kotlin.collections.orEmpty
 
 private const val CC_CONFIGURATION_MARKER = "BAZEL_CC"
 
@@ -67,19 +66,7 @@ fun buildEquivalenceClasses(target2Compiler: Map<WorkspaceTargetKey, CcCompilerI
   val equivalenceClasses = MultiMap<CcResolveConfiguration.EquivalenceClass, WorkspaceTargetKey>()
 
   for (target in ctx.snapshot.importedTargets()) {
-    val info = target.extractData<CcBuildTarget>() ?: continue
-
-    val configuration = CcResolveConfiguration.EquivalenceClass(
-      configuration = target.key.configuration,
-      compilerSettings = target2Compiler[target.key] ?: continue,
-      copts = info.ruleContext?.copts?.asList().orEmpty(),
-      conlyopts = info.ruleContext?.conlyopts?.asList().orEmpty(),
-      cxxopts = info.ruleContext?.cxxopts?.asList().orEmpty(),
-      transitiveIncludes = info.compilationContext.includes,
-      transitiveQuoteIncludes = info.compilationContext.quoteIncludes,
-      transitiveSystemIncludes = info.compilationContext.systemIncludes,
-      transitiveDefines = info.compilationContext.defines.asList(),
-    )
+    val configuration = CcTargetUtils.toResolveEquivalenceClass(target, target2Compiler[target.key] ?: continue) ?: continue
 
     equivalenceClasses.putValue(configuration, target.key)
   }
@@ -189,7 +176,7 @@ internal fun WorkspaceTargetKey.displayName(configurations: Map<WorkspaceConfigu
 
 @ApiStatus.Internal
 fun CcResolveConfiguration.Identifier.encode(): String {
-  return "$CC_CONFIGURATION_MARKER:$hashCode:${configurationId.shortChecksum}"
+  return "$CC_CONFIGURATION_MARKER:$hashCode:${configurationId.shortChecksum.orEmpty()}"
 }
 
 fun OCResolveConfiguration.getCcIdentifier(): CcResolveConfiguration.Identifier? {

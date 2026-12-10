@@ -16,6 +16,7 @@ import org.jetbrains.bsp.protocol.OutputLocationResolver
 import org.jetbrains.bsp.protocol.extractData
 import java.io.IOException
 import java.nio.file.Path
+import java.util.Objects
 import kotlin.io.path.exists
 
 private const val PROC_SELF_CWD = "/proc/self/cwd"
@@ -39,6 +40,41 @@ data class CcCompilerInfo(
   val sysroot: OutputLocation?,
 ) {
   val toolEnvironment: CidrToolEnvironment by lazy { createToolEnvironment(this) }
+
+  // uses the ids of the compiler kinds, because OCCompilerKind has no hash code that is stable between IDE runs
+  override fun hashCode(): Int = Objects.hash(
+    cCompiler,
+    cCompilerKind.id.toString(),
+    cppCompiler,
+    cppCompilerKind.id.toString(),
+    cSwitches,
+    cppSwitches,
+    name,
+    environment,
+    builtinIncludes,
+    sysroot,
+  )
+
+  // explicit equals(...) is mandatory when explicit hashCode() is present
+  override fun equals(other: Any?): Boolean {
+    if (this === other) return true
+    if (javaClass != other?.javaClass) return false
+
+    other as CcCompilerInfo
+
+    if (cCompiler != other.cCompiler) return false
+    if (cCompilerKind != other.cCompilerKind) return false
+    if (cppCompiler != other.cppCompiler) return false
+    if (cppCompilerKind != other.cppCompilerKind) return false
+    if (cSwitches != other.cSwitches) return false
+    if (cppSwitches != other.cppSwitches) return false
+    if (name != other.name) return false
+    if (environment != other.environment) return false
+    if (builtinIncludes != other.builtinIncludes) return false
+    if (sysroot != other.sysroot) return false
+
+    return true
+  }
 }
 
 @ApiStatus.Internal

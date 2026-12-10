@@ -6,126 +6,177 @@ import com.jetbrains.cidr.lang.workspace.compiler.OCCompilerId
 import com.jetbrains.cidr.lang.workspace.compiler.OCCompilerKind
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.clion.workspace.CcImportContext
+import org.jetbrains.bazel.clion.workspace.copts.CoptsPath.INCLUDE
+import org.jetbrains.bazel.clion.workspace.copts.CoptsPath.QUOTE_INCLUDE
+import org.jetbrains.bazel.clion.workspace.copts.CoptsPath.SYSTEM_INCLUDE
+import org.jetbrains.bazel.clion.workspace.copts.CoptsPath.SYSROOT
+import org.jetbrains.bazel.clion.workspace.resolveExecutionRootPath
 
 private val GNU_COMPILERS = setOf(OCCompilerId.GCC, OCCompilerId.CLANG, OCCompilerId.APPLE_CLANG)
 
-/** The GNU spelling of the path options. */
 private val GNU_PROCESSORS = listOf(
-  GnuCoptsProcessor("-I") { withIncludePath(it) },
-  GnuCoptsProcessor("-isystem") { withSystemIncludePath(it) },
-  GnuCoptsProcessor("-iquote") { withQuoteIncludePath(it) },
-  GnuCoptsProcessor("--sysroot", separator = "=") { withSysroot(it) },
+  GnuPathProcessor("-I", INCLUDE),
+  GnuPathProcessor("-isystem", SYSTEM_INCLUDE),
+  GnuPathProcessor("-iquote", QUOTE_INCLUDE),
+  GnuPathProcessor("--sysroot", SYSROOT, operandPrefix = "="),
+  HeaderSysrootProcessor(),
+  OperandProcessor("-include-pch"),
+  OperandProcessor("-include-pth"),
+  OperandProcessor("-imacros"),
+  ImplicitIncludeProcessor("-include"),
+  ImplicitIncludeProcessor("--include", separator = "="),
 )
 
 private val MSVC_PROCESSORS = listOf(
-  MsvcCoptsProcessor("/I") { withIncludePath(it) },
-  MsvcCoptsProcessor("-I") { withIncludePath(it) },
-  MsvcCoptsProcessor("/external:I") { withSystemIncludePath(it) },
-  MsvcCoptsProcessor("-external:I") { withSystemIncludePath(it) },
+  MsvcPathProcessor("/I", INCLUDE),
+  MsvcPathProcessor("-I", INCLUDE),
+  MsvcPathProcessor("/external:I", SYSTEM_INCLUDE),
+  MsvcPathProcessor("-external:I", SYSTEM_INCLUDE),
+  ImplicitIncludeProcessor("/FI"),
+  ImplicitIncludeProcessor("-FI"),
 )
 
 private val CLANG_CL_PROCESSORS = MSVC_PROCESSORS + listOf(
-  GnuCoptsProcessor("/clang:-I", separator = "/clang:") { withIncludePath(it) },
-  GnuCoptsProcessor("/clang:-iquote", separator = "/clang:") { withQuoteIncludePath(it) },
-  GnuCoptsProcessor("/clang:-isystem", separator = "/clang:") { withSystemIncludePath(it) },
+  GnuPathProcessor("/clang:-I", INCLUDE, operandPrefix = "/clang:"),
+  GnuPathProcessor("/clang:-iquote", QUOTE_INCLUDE, operandPrefix = "/clang:"),
+  GnuPathProcessor("/clang:-isystem", SYSTEM_INCLUDE, operandPrefix = "/clang:"),
 )
 
-/** The GNU and Clang spelling of the forward options. */
-private val GNU_FORWARDERS = listOf(
-  CoptsForwardNext("-Xclang"),
+/** Clang gives the options of `-Xclang` to its preprocessor, GCC does not. */
+private fun gnuForwarders(xclangReachesPreprocessor: Boolean): List<CoptsForwarder> = listOf(
+  CoptsForwardNext("-Xclang", reachesPreprocessor = xclangReachesPreprocessor),
   CoptsForwardNext("-Xclangas"),
   CoptsForwardNext("-Xanalyzer"),
-  CoptsForwardNext("-Xpreprocessor"),
+  CoptsForwardNext("-Xpreprocessor", reachesPreprocessor = true),
   CoptsForwardNext("-Xassembler"),
   CoptsForwardNext("-Xlinker"),
   CoptsForwardNext("-mllvm"),
-  CoptsForwardNext("-Xarch_", prefix = true), // the arch follows the flag, e.g. -Xarch_x86_64
-  CoptsForwardNext("-Xopenmp-target", prefix = true), // the target triple can follow the flag, e.g. -Xopenmp-target=nvptx64
-  CoptsForwardCommaSeparated("-Wp"),
+  CoptsForwardNext("-Xarch_", prefix = true),
+  CoptsForwardNext("-Xopenmp-target", prefix = true),
+  CoptsForwardCommaSeparated("-Wp", reachesPreprocessor = true),
   CoptsForwardCommaSeparated("-Wa"),
   CoptsForwardCommaSeparated("-Wl"),
 )
 
-private class CoptsForwardGroup(val forwarder: CoptsForwarder, val stream: CoptsProcessorStream)
+private val CLANG_CL_FORWARDERS = listOf(
+  CoptsForwardNext("-Xclang", reachesPreprocessor = true),
+  CoptsForwardJoined("/clang:", reachesPreprocessor = true),
+)
 
-private class CoptsProcessorStream(val sink: CompilerSpecificSwitchBuilder, val processors: List<CoptsProcessor>) {
+private class CoptsSyntax(val processors: List<CoptsProcessor>, val forwarders: List<CoptsForwarder> = emptyList())
 
-  constructor(kind: OCCompilerKind, processors: List<CoptsProcessor>) : this(kind.getSwitchBuilder(CidrSwitchBuilder()), processors)
+private val GCC_SYNTAX = CoptsSyntax(GNU_PROCESSORS, gnuForwarders(xclangReachesPreprocessor = false))
+private val CLANG_SYNTAX = CoptsSyntax(GNU_PROCESSORS, gnuForwarders(xclangReachesPreprocessor = true))
+private val MSVC_SYNTAX = CoptsSyntax(MSVC_PROCESSORS)
+private val CLANG_CL_SYNTAX = CoptsSyntax(CLANG_CL_PROCESSORS, CLANG_CL_FORWARDERS)
+private val UNKNOWN_SYNTAX = CoptsSyntax(emptyList())
 
+private class CoptsProcessorStream(private val sink: CoptsSink, private val processors: List<CoptsProcessor>) {
   private var pending: CoptsProcessor? = null
 
-  context(ctx: CcImportContext)
-  suspend fun consume(option: String) {
-    // Bazel writes an empty option when a make variable expands to nothing. A blank value drops its flag as well.
+  fun accepts(option: String): Boolean = pending != null || processorFor(option) != null
+
+  private fun processorFor(option: String): CoptsProcessor? = processors.firstOrNull { it.matches(option) }
+
+  fun consume(option: String) {
+    // Bazel writes an empty option when a make variable expands to nothing.
     if (option.isBlank()) {
-      pending = null
+      if (pending?.dropsFlagOnBlankOperand == true) pending = null
       return
     }
 
     pending?.let {
-      it.apply(sink, option)
       pending = null
+      it.apply(sink, option, option)
       return
     }
 
-    val processor = processors.firstOrNull { option.startsWith(it.flag) }
+    val processor = processorFor(option)
     if (processor == null) {
       sink.withSwitch(option)
-      return
-    }
-
-    if (option == processor.flag) {
-      // the next option is the value; for example, -I include/foo
+    } else if (option == processor.flag) {
+      processor.applyFlag(sink)
       pending = processor
+    } else {
+      processor.apply(sink, option, processor.joinedValue(option))
     }
-    else {
-      // the value follows the flag; for example, -Iinclude/foo or --sysroot=path
-      processor.apply(sink, option.removePrefix(processor.flag))
+  }
+}
+
+internal fun CoptsSink.applyCopts(kind: OCCompilerKind, options: List<String>) {
+  val syntax = when (kind.id) {
+    OCCompilerId.GCC -> GCC_SYNTAX
+    OCCompilerId.CLANG, OCCompilerId.APPLE_CLANG -> CLANG_SYNTAX
+    OCCompilerId.MSVC -> MSVC_SYNTAX
+    OCCompilerId.CLANG_CL -> CLANG_CL_SYNTAX
+    else -> UNKNOWN_SYNTAX
+  }
+  val stream = CoptsProcessorStream(this, syntax.processors)
+  val forwardStreams = mutableMapOf<String, CoptsProcessorStream?>()
+  val iterator = options.iterator()
+  options@ while (iterator.hasNext()) {
+    val option = iterator.next()
+    if (!stream.accepts(option)) {
+      for (forwarder in syntax.forwarders) {
+        val flag = forwarder.match(option) ?: continue
+        val values = forwarder.expand(option, iterator)
+        val forwarded = if (flag in forwardStreams) {
+          forwardStreams[flag]
+        } else {
+          forward(forwarder, flag)?.let { CoptsProcessorStream(it, GNU_PROCESSORS) }.also { forwardStreams[flag] = it }
+        }
+        if (forwarded != null) {
+          values.forEach { forwarded.consume(it) }
+        } else if (values.isEmpty()) {
+          withSwitch(option)
+        } else {
+          forwarder.apply(this, flag, values)
+        }
+        continue@options
+      }
     }
+    stream.consume(option)
   }
 }
 
 @ApiStatus.Internal
 context(ctx: CcImportContext)
-suspend fun CompilerSpecificSwitchBuilder.applyCopts(kind: OCCompilerKind, options: List<String>) {
-  val processors: List<CoptsProcessor>
-  val forwarders: List<CoptsForwarder>
-  when (kind.id) {
-    in GNU_COMPILERS -> {
-      processors = GNU_PROCESSORS
-      forwarders = GNU_FORWARDERS
-    }
-    OCCompilerId.MSVC -> {
-      processors = MSVC_PROCESSORS
-      forwarders = emptyList()
-    }
-    OCCompilerId.CLANG_CL -> {
-      processors = CLANG_CL_PROCESSORS
-      forwarders = emptyList()
-    }
-    else -> {
-      processors = emptyList()
-      forwarders = emptyList()
+fun CompilerSpecificSwitchBuilder.applyCopts(kind: OCCompilerKind, options: List<String>) {
+  val sink = SwitchBuilderSink(this, kind, ctx)
+  sink.applyCopts(kind, options)
+  sink.flushForwardedOptions()
+}
+
+private class SwitchBuilderSink(
+  private val builder: CompilerSpecificSwitchBuilder,
+  private val kind: OCCompilerKind,
+  private val ctx: CcImportContext,
+) : CoptsSink {
+  private val forwardedOptions = mutableListOf<() -> Unit>()
+
+  override fun withSwitch(switch: String) {
+    if (switch.isNotBlank()) builder.withSwitch(switch)
+  }
+
+  override fun withPath(option: CoptsPath, path: String, executionRootRelative: Boolean) {
+    val resolved = if (executionRootRelative) ctx.resolveExecutionRootPath(path)?.toString() ?: path else path
+    when (option) {
+      INCLUDE -> builder.withIncludePath(resolved)
+      SYSTEM_INCLUDE -> builder.withSystemIncludePath(resolved)
+      QUOTE_INCLUDE -> builder.withQuoteIncludePath(resolved)
+      SYSROOT -> builder.withSysroot(resolved)
     }
   }
 
-  val stream = CoptsProcessorStream(this, processors)
-  val forwardStreams = mutableMapOf<String, CoptsForwardGroup>()
-
-  val iterator = options.iterator()
-  options@ while (iterator.hasNext()) {
-    val option = iterator.next()
-
-    for (forwarder in forwarders) {
-      val match = forwarder.match(option) ?: continue
-      val group = forwardStreams.getOrPut(match) { CoptsForwardGroup(forwarder, CoptsProcessorStream(kind, processors)) }
-
-      forwarder.expand(option, iterator).forEach { group.stream.consume(it) }
-      continue@options
-    }
-
-    stream.consume(option)
+  override fun forward(forwarder: CoptsForwarder, flag: String): CoptsSink? {
+    // The switch builder of clang-cl writes paths in the MSVC spelling, which the forwarded options cannot use.
+    if (kind.id !in GNU_COMPILERS) return null
+    val forwardedBuilder = kind.getSwitchBuilder(CidrSwitchBuilder())
+    forwardedOptions.add { forwarder.apply(this, flag, forwardedBuilder.buildRaw()) }
+    return SwitchBuilderSink(forwardedBuilder, kind, ctx)
   }
 
-  forwardStreams.forEach { (flag, group) -> group.forwarder.apply(this, flag, group.stream.sink.buildRaw()) }
+  fun flushForwardedOptions() {
+    forwardedOptions.forEach { it() }
+  }
 }
