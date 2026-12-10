@@ -148,8 +148,14 @@ def clion_plugin_test(name, srcs, data = [], env = {}, jvm_flags = [], gutter = 
         test_module = _TEST_MODULE,
         test_library = ":pluginTests.clion_test_lib" if gutter else None,
         additional_modules = CC_TEST_ADDITIONAL_MODULES,
+        # the dev build takes the jars of IntelliJ IDEA Ultimate, of the plugins and of the tests, not every target
+        product = "idea",
+        # `intellij.platform.testFramework.xml` names `intellij.platform.testFramework.impl`, which no `.iml` reaches
+        product_test_deps = [":pluginTests.clion_test_lib", "@community//platform/testFramework/impl"],
         data = all_test_dep_targets + data,
         env = {"JB_TEST_JUNIT5_FILTERS": "include-classname=" + class_name_pattern} | env,
+        # a local caller can name a Rider backend outside the checkout
+        env_inherit = ["RESHARPER_HOST_BIN"],
         jvm_flags = [_SKIP_BUILD_STEPS_FLAG] + jvm_flags,
         **kwargs
     )
