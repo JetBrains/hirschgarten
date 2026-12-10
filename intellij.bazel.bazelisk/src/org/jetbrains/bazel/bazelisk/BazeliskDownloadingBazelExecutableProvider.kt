@@ -102,7 +102,7 @@ internal class BazeliskDownloadingBazelExecutableProvider : BazelExecutableProvi
           }
           reporter.nextStep(endFraction = 100, BazelBazeliskBundle.message("bazel.project.downloading.bazelisk.setting_permissions")) {
             checkFileSha256Checksum(downloadFile, expectedSha256)
-            Files.copy(downloadFile, executableFile)
+            Files.copy(downloadFile, executableFile, StandardCopyOption.REPLACE_EXISTING)
             NioFiles.setExecutable(executableFile)
             Files.move(executableFile, bazeliskFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
           }
