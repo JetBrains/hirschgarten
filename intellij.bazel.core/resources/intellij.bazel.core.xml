@@ -196,6 +196,7 @@
   </extensions>
 
   <extensions defaultExtensionNs="com.intellij">
+    <externalSystem.defaultAutoReloadType implementation="org.jetbrains.bazel.projectAware.BazelDefaultAutoReloadType"/>
 
     <vfs.projectBulkListener implementation="org.jetbrains.bazel.workspace.fileEvents.BazelFileEventListener"/>
     <activityTracker implementation="org.jetbrains.bazel.startup.BazelStartupActivityTracker"/>
