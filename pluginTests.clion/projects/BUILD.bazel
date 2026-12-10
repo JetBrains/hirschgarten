@@ -1,0 +1,40 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//plugins/bazel/pluginTests.clion:test_defs.bzl", "CC_PROJECT_TEST_DEPS", "CC_TEST_RUNTIME_DEPS", "clion_project_test")
+
+# The project tests sync a real open source project, so their target is `manual`, and CI does not run them.
+# See `../README.md`.
+### skip generation section `build intellij.bazel.pluginTests.clion.projects`
+### skip generation section `test intellij.bazel.pluginTests.clion.projects`
+
+# All the project tests. The dev build loads them from the jar of this module. The name is the one that the generator
+# derives.
+jvm_library(
+    name = "projects_test_lib",
+    testonly = True,
+    srcs = glob(["tests/**/*.kt"]),
+    module_name = "intellij.bazel.pluginTests.clion.projects",
+    resource_strip_prefix = "testResources",
+    resources = glob(["testResources/**/*"]),
+    visibility = ["//visibility:public"],
+    runtime_deps = CC_TEST_RUNTIME_DEPS,
+    deps = CC_PROJECT_TEST_DEPS,
+)
+
+# All the project tests, in one JVM. A run of one test also fetches the archives of all the projects.
+clion_project_test(
+    name = "pluginTests.clion_project_test",
+    data = [
+        "@cc_test_project_cloudflare_workerd//:archive",
+        "@cc_test_project_envoyproxy_envoy//:archive",
+        "@cc_test_project_tensorflow_tensorflow//:archive",
+    ],
+    tags = ["manual"],
+)
+
+### auto-generated section `iml intellij.bazel.pluginTests.clion.projects` start
+jps_module(
+    name = "intellij.bazel.pluginTests.clion.projects",
+    target = "projects_test_lib",
+)
+### auto-generated section `iml intellij.bazel.pluginTests.clion.projects` end

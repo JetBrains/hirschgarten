@@ -104,14 +104,14 @@ sealed interface CcDebugger {
  * Makes the [debugger] the current debug profile of the project. Fails when
  * the current build does not bundle the [debugger].
  */
-internal fun ccDebuggerFixture(projectFixture: TestFixture<Project>, debugger: CcDebugger): TestFixture<Unit> = testFixture {
+fun ccDebuggerFixture(projectFixture: TestFixture<Project>, debugger: CcDebugger): TestFixture<Unit> = testFixture {
   assertThat(debugger.isBundled()).withFailMessage("bundled $debugger not found").isTrue()
   debugProfileFixture(projectFixture, debugger.debugProfileTypeId, debugger.createDebugProfileSettings()).init()
   initialized(Unit) {}
 }
 
 /** Starts a debug session for the [label] with the [CcDebugRunner]. */
-internal suspend fun Project.startCcDebugSession(label: String): CidrDebugSessionContext {
+suspend fun Project.startCcDebugSession(label: String): CidrDebugSessionContext {
   val labels = listOf(Label.parse(label))
   val targets = listOf(findTarget(label).info)
 
@@ -129,7 +129,7 @@ internal suspend fun Project.startCcDebugSession(label: String): CidrDebugSessio
 }
 
 /** Records each debug info dialog of the project and answers it with the [choice]. */
-internal class CcDebugInfoDialogFixture(private val choice: DebugInfoChoice) : DebugInfoDialogTestHandler {
+class CcDebugInfoDialogFixture(private val choice: DebugInfoChoice) : DebugInfoDialogTestHandler {
 
   data class Request(val result: DebugInfoCheckResult, val canUseDbg: Boolean)
 
@@ -147,7 +147,7 @@ internal class CcDebugInfoDialogFixture(private val choice: DebugInfoChoice) : D
 }
 
 /** Answers the debug info dialog of the project with the [choice]. */
-internal fun ccDebugInfoDialogFixture(
+fun ccDebugInfoDialogFixture(
   projectFixture: TestFixture<Project>,
   choice: DebugInfoChoice,
 ): TestFixture<CcDebugInfoDialogFixture> = testFixture {

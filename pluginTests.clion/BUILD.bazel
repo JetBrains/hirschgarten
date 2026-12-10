@@ -6,15 +6,12 @@ load(":test_defs.bzl", "CC_TEST_DEPS", "CC_TEST_RUNTIME_DEPS", "clion_plugin_tes
 ### skip generation section `build intellij.bazel.pluginTests.clion`
 ### skip generation section `test intellij.bazel.pluginTests.clion`
 
-# The shared code and all the tests. The dev build loads the tests from the jar of this module. The name is the one
-# that the generator derives.
+# All the tests. The dev build loads them from the jar of this module. The shared code is in `testFramework/`. The name
+# is the one that the generator derives.
 jvm_library(
     name = "pluginTests.clion_test_lib",
     testonly = True,
-    srcs = glob([
-        "framework/**/*.kt",
-        "tests/**/*.kt",
-    ]),
+    srcs = glob(["tests/**/*.kt"]),
     module_name = "intellij.bazel.pluginTests.clion",
     resource_strip_prefix = "testResources",
     resources = glob(["testResources/**/*"]),
@@ -23,88 +20,10 @@ jvm_library(
     deps = CC_TEST_DEPS,
 )
 
-# All the tests that CI runs, in one JVM: each test JVM starts and stops the IDE and the Rider backend.
-# Add each new file in `tests/` here, or to its own `manual` target below.
+# All the tests of this module, in one JVM: each test JVM starts and stops the IDE and the Rider backend. CI runs it. The
+# project tests sync a real project and live in `projects/`.
 clion_plugin_test(
     name = "pluginTests.clion_test",
-    srcs = [
-        "tests/ArmToolchainTest.kt",
-        "tests/BazelCLionSmokeTest.kt",
-        "tests/CatchTestSupportTest.kt",
-        "tests/CcBuildTargetActionTest.kt",
-        "tests/CcCompilerKindByIdTest.kt",
-        "tests/CcCompilerSettingsTest.kt",
-        "tests/CcCoptsTest.kt",
-        "tests/CcDebugInfoCheckTest.kt",
-        "tests/CcDebugInfoDialogTest.kt",
-        "tests/CcDebugSessionChooserTest.kt",
-        "tests/CcDebugTargetInfoTest.kt",
-        "tests/CcDebugTest.kt",
-        "tests/CcEquivalenceClassesTest.kt",
-        "tests/CcFileEventsTest.kt",
-        "tests/CcFileToTargetMapTest.kt",
-        "tests/CcForcedRunHandlerTest.kt",
-        "tests/CcGeneratedToolchainTest.kt",
-        "tests/CcHeaderLanguageTest.kt",
-        "tests/CcHeaderOwnershipTest.kt",
-        "tests/CcImportTest.kt",
-        "tests/CcLocalToolchainTest.kt",
-        "tests/CcNewFileTest.kt",
-        "tests/CcResolveConfigurationDisplayNameProviderTest.kt",
-        "tests/CcResyncTest.kt",
-        "tests/CcRunConfigurationProducerTest.kt",
-        "tests/CcTestExplorationTest.kt",
-        "tests/CcTestTreeTest.kt",
-        "tests/CcToolchainMapTest.kt",
-        "tests/CcUnresolvedImportCheckerTest.kt",
-        "tests/ClionBazelFixtureTimeoutTest.kt",
-        "tests/ExecutionTest.kt",
-        "tests/ForeignCCTest.kt",
-        "tests/GeneratedSourcesTest.kt",
-        "tests/GoogleTestSupportTest.kt",
-        "tests/GutterTest.kt",
-        "tests/HardlinkIncludeDirsTest.kt",
-        "tests/LlvmToolchainTest.kt",
-        "tests/MSVCEnvironmentUtilTest.kt",
-        "tests/MixedImportTest.kt",
-        "tests/TargetCompatibleTest.kt",
-        "tests/TransitionTest.kt",
-        "tests/VirtualIncludesTest.kt",
-    ],
-    gutter = True,
-)
-
-clion_plugin_test(
-    name = "WorkerdTest",
-    srcs = ["tests/WorkerdTest.kt"],
-    data = ["@cc_test_project_cloudflare_workerd//:archive"],
-    tags = ["manual"],
-    target_compatible_with = ["@platforms//os:linux"],
-)
-
-clion_plugin_test(
-    name = "EnvoyProxyTest",
-    srcs = ["tests/EnvoyProxyTest.kt"],
-    data = ["@cc_test_project_envoyproxy_envoy//:archive"],
-    tags = ["manual"],
-)
-
-clion_plugin_test(
-    name = "TensorflowTest",
-    srcs = ["tests/TensorflowTest.kt"],
-    data = ["@cc_test_project_tensorflow_tensorflow//:archive"],
-    tags = ["manual"],
-)
-
-# all projcet test targets of this, slower and only supposed to run manually atm
-test_suite(
-    name = "pluginTests.clion_project_test",
-    tags = ["manual"],
-    tests = [
-        ":EnvoyProxyTest",
-        ":TensorflowTest",
-        ":WorkerdTest",
-    ],
 )
 
 ### auto-generated section `iml intellij.bazel.pluginTests.clion` start

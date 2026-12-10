@@ -1,11 +1,16 @@
 load("@community//plugins/kotlin:kotlin_test_dependencies.bzl", "all_test_dep_targets")
 load("//build:intellij_dev_ultimate.bzl", "idea_dev_test")
 
-_TESTS_DIR = "tests/"
-
 _TEST_MODULE = "intellij.bazel.pluginTests.clion"
 
-_TEST_PACKAGE = "org.jetbrains.bazel.clion."
+_TEST_LIBRARY = "//plugins/bazel/pluginTests.clion:pluginTests.clion_test_lib"
+
+_PROJECT_TEST_MODULE = "intellij.bazel.pluginTests.clion.projects"
+
+_PROJECT_TEST_LIBRARY = "//plugins/bazel/pluginTests.clion/projects:projects_test_lib"
+
+# The fixtures and assertions that both test modules share: `intellij.bazel.pluginTests.clion.testFramework`.
+_CLION_TEST_FRAMEWORK = "//plugins/bazel/pluginTests.clion/testFramework"
 
 # The plugins that the tests need and that IntelliJ IDEA Ultimate does not bundle.
 # Keep this list in sync with the `IntelliJ Ultimate Bazel CLion JUnit (dev mode)` runner of `intellij.yaml`.
@@ -34,6 +39,7 @@ _RUNTIME_ONLY_PACKAGES = ["//CIDR/clion-radler", "//rider/"]
 CC_TEST_DEPS = [
     # do not sort
     "//plugins/bazel/pluginTests/testFramework",
+    _CLION_TEST_FRAMEWORK,
     "@lib//:kotlin-stdlib",
     "//CIDR/nativeDebug/plugin",
     "//CIDR/nativeProfiling/plugin",
@@ -93,8 +99,26 @@ CC_TEST_DEPS = [
     "@community//platform/bazel-runfiles",
 ]
 
-# The runtime dependencies of `:pluginTests.clion_test_lib`. They hold Radler and the Rider backend.
-# Keep this list in sync with the `RUNTIME` dependencies of `intellij.bazel.pluginTests.clion.iml`.
+# The compile dependencies of `:projects_test_lib`, in the order of the class path. Keep this list in sync with the
+# `TEST` dependencies of `intellij.bazel.pluginTests.clion.projects.iml`.
+CC_PROJECT_TEST_DEPS = [
+    # do not sort
+    _CLION_TEST_FRAMEWORK,
+    "//plugins/bazel/pluginTests/testFramework",
+    "@lib//:kotlin-stdlib",
+    "//CIDR/cidr-projectModel",
+    "//CIDR/cidr-psi-base",
+    "@community//platform/core-api:core",
+    "@community//platform/testFramework",
+    "@community//platform/testFramework/junit5",
+    "@community//libraries/assertj-core",
+    "//plugins/bazel/intellij.bazel.commons:commons",
+    "//plugins/bazel/intellij.bazel.backend:backend",
+    "@community//libraries/junit6",
+]
+
+# The runtime dependencies of `:pluginTests.clion_test_lib` and `:projects_test_lib`. They hold Radler
+# and the Rider backend. Keep this list in sync with the `RUNTIME` dependencies of both `.iml` files.
 CC_TEST_RUNTIME_DEPS = [
     # do not sort
     "//CIDR/clion-radler",
@@ -117,45 +141,70 @@ def _check_compile_deps(owner, deps):
             if dep.startswith(package):
                 fail("%s must not compile against %s. Radler and Rider are runtime dependencies only." % (owner, dep))
 
-def clion_plugin_test(name, srcs, data = [], env = {}, jvm_flags = [], gutter = False, **kwargs):
-    """Declares a dev-build test target for Kotlin files in `tests/`.
+def _clion_dev_test(name, test_module, test_library, data, env, jvm_flags, **kwargs):
+    """A dev-build test of IntelliJ IDEA Ultimate with the CLion plugins, for the tests of `test_module`.
 
-    The target runs the tests of `srcs` in a dev build of IntelliJ IDEA Ultimate, all of them in one JVM.
-    `:pluginTests.clion_test_lib` compiles all the files of `tests/`, because the dev build loads the tests from the
-    jar of the test module. A class name filter selects the classes of `srcs` and their nested classes.
-
-    Args:
-        name: The name of the test target.
-        srcs: The Kotlin files in `tests/`, for example `tests/CcCoptsTest.kt`.
-        data: The additional runtime data of the test.
-        env: The environment of the test.
-        jvm_flags: The additional JVM flags of the test.
-        gutter: Whether a run gutter in a file of `tests/` runs this target. Set it on one target only: the gutter
-            offers each target that has it, and the class name filter of another target drops the test.
+    `test_library` compiles the tests of `test_module`. It is also the gutter edge of the test: a run gutter in a file of
+    the library runs this target, and the runner selects the test with `--test_filter`.
     """
-
-    _check_compile_deps("CC_TEST_DEPS", CC_TEST_DEPS)
-
-    classes = []
-    for src in srcs:
-        if not src.startswith(_TESTS_DIR) or not src.endswith(".kt"):
-            fail("%s: a test must be a Kotlin file in %s: %s" % (name, _TESTS_DIR, src))
-        classes.append(src.removeprefix(_TESTS_DIR).removesuffix(".kt"))
-    class_name_pattern = _TEST_PACKAGE.replace(".", "\\.") + "(" + "|".join(classes) + ")(\\W.*)?"
-
     idea_dev_test(
         name = name,
-        test_module = _TEST_MODULE,
-        test_library = ":pluginTests.clion_test_lib" if gutter else None,
+        test_module = test_module,
+        test_library = test_library,
         additional_modules = CC_TEST_ADDITIONAL_MODULES,
         # the dev build takes the jars of IntelliJ IDEA Ultimate, of the plugins and of the tests, not every target
-        product = "idea",
-        # `intellij.platform.testFramework.xml` names `intellij.platform.testFramework.impl`, which no `.iml` reaches
-        product_test_deps = [":pluginTests.clion_test_lib", "@community//platform/testFramework/impl"],
+        product_jars_only = True,
         data = all_test_dep_targets + data,
-        env = {"JB_TEST_JUNIT5_FILTERS": "include-classname=" + class_name_pattern} | env,
+        env = env,
         # a local caller can name a Rider backend outside the checkout
         env_inherit = ["RESHARPER_HOST_BIN"],
         jvm_flags = [_SKIP_BUILD_STEPS_FLAG] + jvm_flags,
+        **kwargs
+    )
+
+def clion_plugin_test(name, data = [], env = {}, jvm_flags = [], **kwargs):
+    """Declares the dev-build test target of all the tests of `intellij.bazel.pluginTests.clion`.
+
+    The target runs every test class of `:pluginTests.clion_test_lib` in a dev build of IntelliJ IDEA Ultimate, in one
+    JVM. A run gutter in a file of `tests/` runs this target.
+
+    Args:
+        name: The name of the test target.
+        data: The additional runtime data of the test.
+        env: The environment of the test.
+        jvm_flags: The additional JVM flags of the test.
+    """
+    _check_compile_deps("CC_TEST_DEPS", CC_TEST_DEPS)
+    _clion_dev_test(
+        name = name,
+        test_module = _TEST_MODULE,
+        test_library = _TEST_LIBRARY,
+        data = data,
+        env = env,
+        jvm_flags = jvm_flags,
+        **kwargs
+    )
+
+def clion_project_test(name, data = [], env = {}, jvm_flags = [], **kwargs):
+    """Declares the dev-build test target of all the tests of `intellij.bazel.pluginTests.clion.projects`.
+
+    A project test syncs a real project, so `data` holds the archives of all the projects. The target runs every test
+    class of `:projects_test_lib` in a dev build of IntelliJ IDEA Ultimate, in one JVM. A run gutter in a file of
+    `projects/tests/` runs this target.
+
+    Args:
+        name: The name of the test target.
+        data: The archives of the projects and the other runtime data of the tests.
+        env: The environment of the test.
+        jvm_flags: The additional JVM flags of the test.
+    """
+    _check_compile_deps("CC_PROJECT_TEST_DEPS", CC_PROJECT_TEST_DEPS)
+    _clion_dev_test(
+        name = name,
+        test_module = _PROJECT_TEST_MODULE,
+        test_library = _PROJECT_TEST_LIBRARY,
+        data = data,
+        env = env,
+        jvm_flags = jvm_flags,
         **kwargs
     )

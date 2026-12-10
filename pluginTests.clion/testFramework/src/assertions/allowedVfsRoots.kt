@@ -24,7 +24,7 @@ private fun getChildrenInVfs(dir: VirtualFile): Sequence<Path> = sequence {
   }
 }
 
-internal fun Project.assertVfsLoads() {
+fun Project.assertVfsLoads() {
   val executionRoot = requireNotNull(this.workspaceSnapshotOrNull?.bazelInfo?.execRoot)
   val executionRootFile = VfsUtil.findFile(executionRoot, /* refreshIfNeeded = */ false) ?: return
 

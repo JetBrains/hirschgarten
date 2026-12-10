@@ -1,6 +1,6 @@
 package org.jetbrains.bazel.clion
 
-internal fun matchesGoogleTestFilter(filter: String, testName: String): Boolean {
+fun matchesGoogleTestFilter(filter: String, testName: String): Boolean {
   val patterns = filter.split(':').filter { it.isNotEmpty() }
   return patterns.isEmpty() || patterns.any { filterMatches(it, testName) }
 }

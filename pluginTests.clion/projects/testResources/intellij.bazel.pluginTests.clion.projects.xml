@@ -1,0 +1,25 @@
+<idea-plugin>
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <module name="intellij.bazel.backend"/>
+    <module name="intellij.bazel.commons"/>
+    <module name="intellij.bazel.pluginTests.clion.testFramework"/>
+    <module name="intellij.bazel.testFramework"/>
+    <module name="intellij.cidr.projectModel"/>
+    <module name="intellij.cidr.psi.base"/>
+    <module name="intellij.clion.radler.core"/>
+    <module name="intellij.clion.radler.testFramework.junit5"/>
+    <module name="intellij.clion.radler.testing"/>
+    <module name="intellij.clion.runFile.nova"/>
+    <module name="intellij.clion.test.catch.nova"/>
+    <module name="intellij.clion.test.google.nova"/>
+    <module name="intellij.libraries.assertj.core"/>
+    <module name="intellij.libraries.junit6"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.testFramework"/>
+    <module name="intellij.platform.testFramework.junit5"/>
+    <module name="intellij.rider.model.generated"/>
+    <module name="intellij.rider.rdclient.dotnet"/>
+  </dependencies>
+  <!-- endregion -->
+</idea-plugin>

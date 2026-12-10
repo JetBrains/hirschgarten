@@ -9,6 +9,7 @@
     <module name="intellij.bazel.commons"/>
     <module name="intellij.bazel.core"/>
     <module name="intellij.bazel.languages"/>
+    <module name="intellij.bazel.pluginTests.clion.testFramework"/>
     <module name="intellij.bazel.testFramework"/>
     <module name="intellij.cidr.common.testFramework.core.nolang"/>
     <module name="intellij.cidr.debugger.backend"/>

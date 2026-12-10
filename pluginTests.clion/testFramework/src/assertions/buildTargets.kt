@@ -12,7 +12,7 @@ import org.jetbrains.bazel.sync.workspace.DefaultOutputLocationResolver
 import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotService
 import org.jetbrains.bsp.protocol.BuildTarget
 
-internal suspend fun Project.findTargets(label: Label): List<BuildTarget> {
+suspend fun Project.findTargets(label: Label): List<BuildTarget> {
   val snapshot = service<WorkspaceSnapshotService>().currentSnapshot()
 
   return snapshot.targetGraph.allTargets
@@ -21,35 +21,35 @@ internal suspend fun Project.findTargets(label: Label): List<BuildTarget> {
     .toList()
 }
 
-internal suspend fun Project.findTarget(label: Label): BuildTarget {
+suspend fun Project.findTarget(label: Label): BuildTarget {
   val targets = findTargets(label)
   assertThat(targets).hasSize(1)
 
   return targets.single()
 }
 
-internal suspend fun Project.findTargets(label: String): List<BuildTarget> {
+suspend fun Project.findTargets(label: String): List<BuildTarget> {
   return findTargets(Label.parse(label))
 }
 
-internal suspend fun Project.findTarget(label: String): BuildTarget {
+suspend fun Project.findTarget(label: String): BuildTarget {
   val targets = findTargets(label)
   assertThat(targets).hasSize(1)
 
   return targets.single()
 }
 
-internal suspend fun Project.findToolchain(target: BuildTarget): BuildTarget? {
+suspend fun Project.findToolchain(target: BuildTarget): BuildTarget? {
   val snapshot = service<WorkspaceSnapshotService>().currentSnapshot()
   return CcTargetUtils.findToolchain(snapshot, target)
 }
 
-internal suspend fun Project.findCompiler(target: BuildTarget): CcCompilerInfo? {
+suspend fun Project.findCompiler(target: BuildTarget): CcCompilerInfo? {
   val snapshot = service<WorkspaceSnapshotService>().currentSnapshot()
   return CcTargetUtils.findCompiler(this, snapshot, target)
 }
 
-internal suspend fun Project.mapXcodeInfo(toolchain: CcToolchainBuildTarget): CcToolchainBuildTarget.XcodeInfo? {
+suspend fun Project.mapXcodeInfo(toolchain: CcToolchainBuildTarget): CcToolchainBuildTarget.XcodeInfo? {
   val snapshot = service<WorkspaceSnapshotService>().currentSnapshot()
   val resolver = DefaultOutputLocationResolver.createExecrootResolving(snapshot.bazelInfo)
   return mapXcodeIdeInfo(toolchain, resolver)

@@ -30,17 +30,18 @@ To filter tests add:
 
 ### Running the project tests
 
-The project tests sync a real open source project, for example Envoy or TensorFlow. Each project test has its own `manual` target, and CI does not run it.
-The first run downloads the archive of the project and builds the project, so it takes a long time.
+The project tests sync a real open source project, for example Envoy or TensorFlow. They are in the JPS module `intellij.bazel.pluginTests.clion.projects`, in `projects/`.
+All the project tests are in one `manual` target, and CI does not run it. A run gutter in the file of a project test runs that target with a test filter.
+The first run downloads the archives of all the projects and builds the project of the test, so it takes a long time.
 
 To run all the project tests:
 ```bash
-bazel test //plugins/bazel/pluginTests.clion:pluginTests.clion_project_test --test_env=RESHARPER_HOST_BIN="$(pwd)/dotnet/Bin.RiderBackend"
+bazel test //plugins/bazel/pluginTests.clion/projects:pluginTests.clion_project_test --test_env=RESHARPER_HOST_BIN="$(pwd)/dotnet/Bin.RiderBackend"
 ```
 
-To run one project test, use its target:
+To run one project test, add a test filter:
 ```bash
-bazel test //plugins/bazel/pluginTests.clion:TensorflowTest --test_env=RESHARPER_HOST_BIN="$(pwd)/dotnet/Bin.RiderBackend"
+bazel test //plugins/bazel/pluginTests.clion/projects:pluginTests.clion_project_test --test_filter=org.jetbrains.bazel.clion.TensorflowTest --test_env=RESHARPER_HOST_BIN="$(pwd)/dotnet/Bin.RiderBackend"
 ```
 
 ### Layout
@@ -49,11 +50,12 @@ The CLion tests run only with Bazel. The JPS module `intellij.bazel.pluginTests.
 The generator does not write the targets of this module. `BUILD.bazel` skips its `build` and `test` sections.
 When you change a dependency, change it in `intellij.bazel.pluginTests.clion.iml` and in `test_defs.bzl`.
 
-- `tests/` holds the test files. Put a new test file there, and add it to the `srcs` of `pluginTests.clion_test` in `BUILD.bazel`. CI then runs it. A test that needs its own `data` (for example a real project) gets its own `manual` target, like `WorkerdTest`, and CI does not run it. Add a project test also to the `tests` of `pluginTests.clion_project_test`.
-- `framework/` holds the code that all the tests share. It and `tests/` compile into the `pluginTests.clion_test_lib` library, the target of the JPS module.
-- `test_defs.bzl` holds the `clion_plugin_test` macro and the dependency lists of all the tests.
+- `tests/` holds the test files. `pluginTests.clion_test` runs every test class of the module, so a new test file there needs no other change, and CI runs it.
+- A test that needs its own `data`, for example a real project, goes to `projects/tests/`. Add the archive of its project to the `data` of `pluginTests.clion_project_test` in that `BUILD.bazel`. A test that runs on one OS only gets a JUnit condition, like `WorkerdTest`. Its dependencies are in `intellij.bazel.pluginTests.clion.projects.iml` and in `CC_PROJECT_TEST_DEPS` of `test_defs.bzl`.
+- `testFramework/` is the JPS module `intellij.bazel.pluginTests.clion.testFramework`. It holds the fixtures and assertions that both test modules share, and no test. `tests/` compiles into the `pluginTests.clion_test_lib` library, the target of the JPS module of the tests. The project test target does not depend on that library, so a run gutter in a file of `tests/` offers only `pluginTests.clion_test`.
+- `test_defs.bzl` holds the `clion_plugin_test` and `clion_project_test` macros and the dependency lists of both modules.
 
-Each test target runs in a dev build of IntelliJ IDEA Ultimate (`idea_dev_test`). A class name filter selects the tests of its `srcs`.
+Each test target runs in a dev build of IntelliJ IDEA Ultimate (`idea_dev_test`), with no class name filter.
 - `extension.bzl` holds the `registry` module extension. It downloads the archives of real projects.
 - `registry.MODULE.bazel` declares these projects. The root `MODULE.bazel` includes it.
 

@@ -11,6 +11,8 @@ import org.jetbrains.bazel.fixtures.clionBazelArchiveProjectFixture
 import org.jetbrains.bazel.test.framework.expectedWarnings
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.condition.EnabledOnOs
+import org.junit.jupiter.api.condition.OS
 
 private const val CRATE_LOCKFILE_ERROR =
   "Error in fail: crate_universe extension call `crates` is in a non-root module but has no lockfile. Transitive crate_universe " +
@@ -34,6 +36,7 @@ private val EXPECTED_WARNINGS = expectedWarnings {
 }
 
 @CcTestApplication
+@EnabledOnOs(OS.LINUX)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class WorkerdTest {
 

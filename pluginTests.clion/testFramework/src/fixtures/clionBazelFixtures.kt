@@ -54,7 +54,7 @@ import kotlin.time.Duration.Companion.minutes
  * For the backend to actually come up, `RESHARPER_HOST_BIN` must point at a built `dotnet/Bin.RiderBackend`.
  */
 @TestOnly
-internal fun clionBazelProjectFixture(
+fun clionBazelProjectFixture(
   projectPath: String,
   bazelVersion: String,
   buildProject: Boolean = false,
@@ -90,7 +90,7 @@ internal fun clionBazelProjectFixture(
  * downloaded project causes and that the test cannot change. Make the list with [org.jetbrains.bazel.test.framework.expectedWarnings].
  */
 @TestOnly
-internal fun clionBazelArchiveProjectFixture(
+fun clionBazelArchiveProjectFixture(
   archive: String,
   bazelVersion: String? = null,
   buildProject: Boolean = false,
@@ -176,7 +176,7 @@ private fun clionBazelProjectFixture(
  *
  * The steps run one after the other, under one [timeout]. A hang fails the test with a thread dump.
  */
-internal suspend fun <T> setUpClionBazelProject(
+suspend fun <T> setUpClionBazelProject(
   timeout: Duration = CLION_BAZEL_SETUP_TIMEOUT,
   openProject: suspend () -> T,
   waitForSymbols: suspend (T) -> Unit,

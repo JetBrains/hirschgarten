@@ -37,13 +37,13 @@ import kotlin.time.Duration.Companion.minutes
 
 private val LOG = fileLogger()
 
-internal val EXECUTION_TIMEOUT: Duration = 10.minutes
+val EXECUTION_TIMEOUT: Duration = 10.minutes
 
 /**
  * [output] is the standard output of the run without the test service messages. [console] is all the text of the run
  * console in the order of arrival, so it also has the error output and the service messages.
  */
-internal class BazelExecutionResult(
+class BazelExecutionResult(
   val output: String,
   val console: String,
   val exitCode: Int,
@@ -64,7 +64,7 @@ internal class BazelExecutionResult(
   }
 }
 
-internal suspend fun Project.createBazelConfiguration(label: Label): BazelRunConfiguration {
+suspend fun Project.createBazelConfiguration(label: Label): BazelRunConfiguration {
   val settings = RunManager.getInstanceAsync(this).createConfiguration(label.toString(), bazelRunConfigurationFactory)
   val configuration = settings.configuration as BazelRunConfiguration
   val targets = listOf(findTarget(label).info)
@@ -72,7 +72,7 @@ internal suspend fun Project.createBazelConfiguration(label: Label): BazelRunCon
   return configuration
 }
 
-internal suspend fun Project.executeBazelConfiguration(configuration: BazelRunConfiguration, executor: Executor): BazelExecutionResult =
+suspend fun Project.executeBazelConfiguration(configuration: BazelRunConfiguration, executor: Executor): BazelExecutionResult =
   coroutineScope {
     withContext(Dispatchers.EDT) {
       val output = StringBuffer()

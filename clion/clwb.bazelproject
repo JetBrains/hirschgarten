@@ -43,6 +43,7 @@ targets:
   //plugins/bazel/pluginTests:all
   //plugins/bazel/pluginTests.clion:pluginTests.clion_test_lib
   //plugins/bazel/pluginTests.clion:pluginTests.clion_test
-  //plugins/bazel/pluginTests.clion:pluginTests.clion_project_test
+  //plugins/bazel/pluginTests.clion/projects:projects_test_lib
+  //plugins/bazel/pluginTests.clion/projects:pluginTests.clion_project_test
   //build:idea_dev_build_with_bazel_all
 

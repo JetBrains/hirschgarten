@@ -54,7 +54,7 @@ import kotlin.io.path.writeText
  * }
  * ```
  */
-internal fun ccProject(
+fun ccProject(
   bazelInfo: BazelInfo = CC_TEST_BAZEL_INFO,
   repositories: TestRepositoriesBuilder.() -> Unit = {},
   declare: CcProjectBuilder.() -> Unit,
@@ -66,16 +66,16 @@ internal fun ccProject(
 }
 
 /** Adds the targets of a [CcProjectBuilder] declaration to the snapshot. */
-internal fun TestSnapshotBuilder.ccTargets(declare: CcProjectBuilder.() -> Unit) {
+fun TestSnapshotBuilder.ccTargets(declare: CcProjectBuilder.() -> Unit) {
   targets(CcProjectBuilder().apply(declare).targets)
 }
 
-internal val CC_TEST_BAZEL_INFO: BazelInfo =
+val CC_TEST_BAZEL_INFO: BazelInfo =
   testProjectBazelInfo(workspaceRoot = Path.of("/execroot"), outputBase = Path.of("/execroot"), execRoot = Path.of("/execroot"))
 
-internal class CcProjectBuilder {
+class CcProjectBuilder {
 
-  internal val targets = mutableListOf<BuildTarget>()
+  val targets = mutableListOf<BuildTarget>()
 
   private val defaultToolchain: BuildTarget by lazy { ccToolchain { } }
 
@@ -98,7 +98,7 @@ internal class CcProjectBuilder {
   }
 }
 
-internal class CcTargetBuilder(private val kind: String, private val ruleType: RuleType) {
+class CcTargetBuilder(private val kind: String, private val ruleType: RuleType) {
 
   private var label: String? = null
   private var configurationId: String? = null
@@ -201,7 +201,7 @@ internal class CcTargetBuilder(private val kind: String, private val ruleType: R
     useRuleContext = false
   }
 
-  internal fun build(defaultToolchain: () -> BuildTarget): BuildTarget {
+  fun build(defaultToolchain: () -> BuildTarget): BuildTarget {
     val label = requireNotNull(label)
 
     if (useDefaultToolchain && deps.values().none { it.hasBuildData<CcToolchainBuildTarget>() }) {
@@ -267,7 +267,7 @@ internal class CcTargetBuilder(private val kind: String, private val ruleType: R
   }
 }
 
-internal class CcToolchainBuilder {
+class CcToolchainBuilder {
 
   private var label: String = "//toolchain:toolchain"
   private var configurationId: String? = null
@@ -331,7 +331,7 @@ internal class CcToolchainBuilder {
     env.putAll(entries)
   }
 
-  internal fun build(): BuildTarget = TestBuildTarget(
+  fun build(): BuildTarget = TestBuildTarget(
     key = targetKey(label, configurationId),
     kind = TargetKind(kind = "cc_toolchain_alias", languageClasses = setOf(CC_LANGUAGE_CLASS), ruleType = RuleType.UNKNOWN),
     data = listOf(
@@ -356,7 +356,7 @@ internal class CcToolchainBuilder {
   )
 }
 
-internal class PlainTargetBuilder {
+class PlainTargetBuilder {
 
   private var label: String? = null
   private var configurationId: String? = null
@@ -390,7 +390,7 @@ internal class PlainTargetBuilder {
     srcs += sourceLocations(paths, generated)
   }
 
-  internal fun build(): BuildTarget {
+  fun build(): BuildTarget {
     val label = requireNotNull(this.label)
 
     return TestBuildTarget(

@@ -7,7 +7,7 @@ import org.jetbrains.bazel.run.debugInfo.DebugPreparationContext
 import org.jetbrains.bsp.protocol.TaskGroupId
 import org.jetbrains.bsp.protocol.TaskId
 
-internal suspend fun <T> withTestDebugContext(
+suspend fun <T> withTestDebugContext(
   project: Project,
   label: Label,
   body: suspend context(DebugPreparationContext) () -> T,

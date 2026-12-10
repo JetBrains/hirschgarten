@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module type="JAVA_MODULE" version="4">
+  <component name="NewModuleRootManager" inherit-compiler-output="true">
+    <exclude-output />
+    <content url="file://$MODULE_DIR$">
+      <sourceFolder url="file://$MODULE_DIR$/testResources" type="java-test-resource" />
+      <sourceFolder url="file://$MODULE_DIR$/tests" isTestSource="true" packagePrefix="org.jetbrains.bazel.clion" />
+    </content>
+    <orderEntry type="inheritedJdk" />
+    <orderEntry type="sourceFolder" forTests="false" />
+    <orderEntry type="module" module-name="intellij.bazel.pluginTests.clion.testFramework" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.bazel.testFramework" scope="TEST" />
+    <orderEntry type="library" scope="TEST" name="kotlin-stdlib" level="project" />
+    <orderEntry type="module" module-name="intellij.cidr.projectModel" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.cidr.psi.base" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.core" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.testFramework" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.testFramework.junit5" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.libraries.assertj.core" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.bazel.commons" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.bazel.backend" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.libraries.junit6" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.clion.radler" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.clion.runFile.nova" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.clion.radler.testFramework.junit5" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.rider.rdclient.dotnet" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.rider.model.generated" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.clion.radler.testing" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.clion.radler.core" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.clion.test.google.nova" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.clion.test.google" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.clion.test.catch.nova" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.clion.test.catch" scope="RUNTIME" />
+  </component>
+</module>

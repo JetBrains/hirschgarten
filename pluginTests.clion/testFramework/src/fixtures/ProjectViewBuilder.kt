@@ -1,7 +1,7 @@
 package org.jetbrains.bazel.fixtures
 
 /** Builds the text of a project view file. */
-internal class ProjectViewBuilder {
+class ProjectViewBuilder {
 
   private val directories: MutableList<String> = mutableListOf()
   private val targets: MutableList<String> = mutableListOf()

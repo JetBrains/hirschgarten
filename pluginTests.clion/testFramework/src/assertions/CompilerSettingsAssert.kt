@@ -15,9 +15,9 @@ import org.jetbrains.bazel.server.connection
 import org.jetbrains.bazel.sync.workspace.mapper.normal.DefaultBazelOutputFileHardLinks
 import java.nio.file.Files
 
-internal fun assertThat(actual: OCCompilerSettings?) = CompilerSettingsAssert(actual)
+fun assertThat(actual: OCCompilerSettings?) = CompilerSettingsAssert(actual)
 
-internal class CompilerSettingsAssert(actual: OCCompilerSettings?) :
+class CompilerSettingsAssert(actual: OCCompilerSettings?) :
   AbstractObjectAssert<CompilerSettingsAssert, OCCompilerSettings>(actual, CompilerSettingsAssert::class.java) {
 
   fun hasCompiler(expected: OCCompilerId): CompilerSettingsAssert {

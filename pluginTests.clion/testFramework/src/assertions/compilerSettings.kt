@@ -9,26 +9,26 @@ import com.jetbrains.cidr.lang.workspace.OCWorkspace
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.bazel.config.rootDir
 
-internal fun Project.findCompilerSettings(relativePath: String, language: OCLanguageKind = CLanguageKind.CPP): List<OCCompilerSettings> {
+fun Project.findCompilerSettings(relativePath: String, language: OCLanguageKind = CLanguageKind.CPP): List<OCCompilerSettings> {
   val file = rootDir.findFileByRelativePath(relativePath).assertNotNull()
   val configurations = OCWorkspace.getInstance(this).getConfigurationsForFile(file)
 
   return configurations.map { it.getCompilerSettings(language, file) }
 }
 
-internal fun Project.findCompilerSetting(relativePath: String, language: OCLanguageKind = CLanguageKind.CPP): OCCompilerSettings {
+fun Project.findCompilerSetting(relativePath: String, language: OCLanguageKind = CLanguageKind.CPP): OCCompilerSettings {
   val settings = findCompilerSettings(relativePath, language)
   assertThat(settings).hasSize(1)
 
   return settings.single()
 }
 
-internal fun Project.findResolveConfigurations(relativePath: String): List<OCResolveConfiguration> {
+fun Project.findResolveConfigurations(relativePath: String): List<OCResolveConfiguration> {
   val file = rootDir.findFileByRelativePath(relativePath).assertNotNull()
   return OCWorkspace.getInstance(this).getConfigurationsForFile(file)
 }
 
-internal fun Project.findResolveConfiguration(relativePath: String): OCResolveConfiguration {
+fun Project.findResolveConfiguration(relativePath: String): OCResolveConfiguration {
   val configurations = findResolveConfigurations(relativePath)
   assertThat(configurations).hasSize(1)
 

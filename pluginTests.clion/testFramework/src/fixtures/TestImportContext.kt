@@ -14,7 +14,7 @@ import org.jetbrains.bsp.protocol.TaskGroupId
 import org.jetbrains.bsp.protocol.TaskId
 import java.nio.file.Path
 
-internal suspend fun <T> withTestImportContext(
+suspend fun <T> withTestImportContext(
   snapshot: WorkspaceSnapshot,
   project: Project,
   body: suspend context(CcImportContext) () -> T,
@@ -23,7 +23,7 @@ internal suspend fun <T> withTestImportContext(
   return ctx to body(ctx)
 }
 
-internal class TestImportContext(
+class TestImportContext(
   override val snapshot: WorkspaceSnapshot,
   override val project: Project,
 ) : CcImportContext {
