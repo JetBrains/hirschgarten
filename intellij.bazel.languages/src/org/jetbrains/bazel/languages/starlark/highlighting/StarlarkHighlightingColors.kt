@@ -8,6 +8,10 @@ import org.jetbrains.annotations.ApiStatus
 object StarlarkHighlightingColors {
   val KEYWORD = createTextAttributesKey("STARLARK_KEYWORD", DefaultLanguageHighlighterColors.KEYWORD)
   val STRING = createTextAttributesKey("STARLARK_STRING", DefaultLanguageHighlighterColors.STRING)
+  val VALID_STRING_ESCAPE =
+    createTextAttributesKey("STARLARK_VALID_STRING_ESCAPE", DefaultLanguageHighlighterColors.VALID_STRING_ESCAPE)
+  val INVALID_STRING_ESCAPE =
+    createTextAttributesKey("STARLARK_INVALID_STRING_ESCAPE", DefaultLanguageHighlighterColors.INVALID_STRING_ESCAPE)
   val NUMBER = createTextAttributesKey("STARLARK_NUMBER", DefaultLanguageHighlighterColors.NUMBER)
   val LINE_COMMENT = createTextAttributesKey("STARLARK_COMMENT", DefaultLanguageHighlighterColors.LINE_COMMENT)
   val SEMICOLON = createTextAttributesKey("STARLARK_SEMICOLON", DefaultLanguageHighlighterColors.SEMICOLON)

@@ -4,6 +4,8 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.LiteralTextEscaper
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.elements.StarlarkQuote
+import org.jetbrains.bazel.languages.starlark.lexer.StarlarkStringPart
+import org.jetbrains.bazel.languages.starlark.lexer.scanStarlarkStringContents
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.ext.isRaw
 import org.jetbrains.bazel.languages.starlark.psi.ext.quote
@@ -12,9 +14,8 @@ import org.jetbrains.bazel.languages.starlark.psi.ext.quote
  * Maps between the source text of a Starlark string literal and its decoded value, so that
  * languages injected into the literal see the actual string value and can map offsets back.
  *
- * Handles the escape sequences supported by Starlark: `\n`, `\t`, `\r`, `\a`, `\b`, `\f`, `\v`,
- * `\\`, `\"`, `\'`, `\<newline>` (line continuation), `\ooo`, `\xhh`, `\uhhhh` and `\Uhhhhhhhh`.
- * Unknown escape sequences are kept as-is. Raw strings (`r"..."`) are not decoded at all.
+ * It decodes escape sequences that Bazel accepts, as [scanStarlarkStringContents] finds them.
+ * An invalid escape sequence stays as it is, as Bazel stores it. Raw strings (`r"..."`) are not decoded at all.
  *
  * The companion also provides the inverse operation, [escape], which is used when the contents of a literal are
  * replaced.
@@ -50,91 +51,32 @@ class StarlarkStringLiteralEscaper(host: StarlarkStringLiteralExpression) :
   override fun isOneLine(): Boolean = !myHost.quote.isTriple
 
   companion object {
-    private const val BELL = '\u0007'
-    private const val BACKSPACE = '\u0008'
-    private const val FORM_FEED = '\u000C'
-    private const val VERTICAL_TAB = '\u000B'
-
-    /**
-     * Decodes [source] into [outChars], recording for every decoded character (and for the end of the decoded text)
-     * the offset in [source] it originates from in [sourceOffsets]. The decoded text is never longer than [source],
-     * so [sourceOffsets] needs to have at least `source.length + 1` entries.
-     */
     fun decodeEscapes(
       source: String,
       outChars: StringBuilder,
       sourceOffsets: IntArray,
     ) {
       val outStart = outChars.length
-      var index = 0
 
-      fun record(sourceIndex: Int) {
+      fun append(char: Char, sourceIndex: Int) {
         sourceOffsets[outChars.length - outStart] = sourceIndex
+        outChars.append(char)
       }
 
-      fun appendCodePoint(codePoint: Int, sourceIndex: Int) {
-        outChars.appendCodePoint(codePoint)
-        if (Character.charCount(codePoint) == 2) {
-          // Both chars of the surrogate pair originate from the same escape sequence.
-          sourceOffsets[outChars.length - outStart - 1] = sourceIndex
+      fun appendSource(range: TextRange) {
+        for (index in range.startOffset until range.endOffset) append(source[index], index)
+      }
+
+      for (part in scanStarlarkStringContents(source, TextRange(0, source.length), isRaw = false)) {
+        when (part) {
+          is StarlarkStringPart.Text -> appendSource(part.range)
+          is StarlarkStringPart.Escape -> append(part.value, part.range.startOffset)
+          is StarlarkStringPart.LineContinuation -> Unit
+          is StarlarkStringPart.InvalidEscape -> part.value?.let { append(it, part.range.startOffset) } ?: appendSource(part.range)
         }
       }
-
-      fun tryDecodeHex(digits: Int): Boolean {
-        val start = index + 2
-        val end = start + digits
-        if (end > source.length) return false
-        val hex = source.substring(start, end)
-        if (!hex.all { it.isHexDigit() }) return false
-        val codePoint = hex.toLong(16)
-        if (codePoint > Character.MAX_CODE_POINT) return false
-        appendCodePoint(codePoint.toInt(), index)
-        index = end
-        return true
-      }
-
-      fun keepBackslash() {
-        // The backslash is kept literally, the following char is handled by the next iteration.
-        outChars.append('\\')
-        index++
-      }
-
-      while (index < source.length) {
-        record(index)
-        val char = source[index]
-        if (char != '\\' || index + 1 >= source.length) {
-          outChars.append(char)
-          index++
-          continue
-        }
-        when (val next = source[index + 1]) {
-          'n' -> outChars.append('\n').also { index += 2 }
-          't' -> outChars.append('\t').also { index += 2 }
-          'r' -> outChars.append('\r').also { index += 2 }
-          'a' -> outChars.append(BELL).also { index += 2 }
-          'b' -> outChars.append(BACKSPACE).also { index += 2 }
-          'f' -> outChars.append(FORM_FEED).also { index += 2 }
-          'v' -> outChars.append(VERTICAL_TAB).also { index += 2 }
-          '\\', '"', '\'' -> outChars.append(next).also { index += 2 }
-          // A backslash followed by a newline is a line continuation: both characters are dropped.
-          '\n' -> index += 2
-          'x' -> if (!tryDecodeHex(2)) keepBackslash()
-          'u' -> if (!tryDecodeHex(4)) keepBackslash()
-          'U' -> if (!tryDecodeHex(8)) keepBackslash()
-          in '0'..'7' -> {
-            var end = index + 2
-            while (end < source.length && end < index + 4 && source[end] in '0'..'7') end++
-            appendCodePoint(source.substring(index + 1, end).toInt(8), index)
-            index = end
-          }
-
-          else -> keepBackslash()
-        }
-      }
-      record(source.length)
+      sourceOffsets[outChars.length - outStart] = source.length
     }
-
-    private fun Char.isHexDigit(): Boolean = this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
 
     /**
      * Whether [content] can be the contents of a raw string literal with the given [quote] without changing its value.

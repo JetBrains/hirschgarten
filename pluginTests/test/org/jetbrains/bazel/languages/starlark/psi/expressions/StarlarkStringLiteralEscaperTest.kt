@@ -8,6 +8,7 @@ import com.intellij.psi.util.descendantsOfType
 import io.kotest.matchers.shouldBe
 import org.jetbrains.bazel.languages.starlark.elements.StarlarkQuote
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
+import org.jetbrains.bazel.languages.starlark.psi.ext.decodedValue
 import org.jetbrains.bazel.languages.starlark.psi.ext.isRaw
 import org.jetbrains.bazel.languages.starlark.psi.ext.quote
 import org.jetbrains.bazel.languages.starlark.psi.ext.stringContents
@@ -58,10 +59,25 @@ class StarlarkStringLiteralEscaperTest {
   fun `should decode escape sequences`() {
     decode(""""a\nb"""") shouldBe "a\nb"
     decode(""""a\tb\\c\"d\'e"""") shouldBe "a\tb\\c\"d'e"
-    decode(""""\x41\101\u0042\U00000043"""") shouldBe "AABC"
-    decode(""""\U0001F600"""") shouldBe "\uD83D\uDE00"
-    decode(""""\0\7a"""") shouldBe "\u0000\u0007a"
+    decode(""""\101\0\7a\377"""") shouldBe "A\u0000\u0007a\u00FF"
     decode(""""\d\xZZ"""") shouldBe """\d\xZZ"""
+  }
+
+  @Test
+  fun `should keep escapes that bazel does not accept`() {
+    decode(""""\x41\u0042\U00000043\N{DASH}"""") shouldBe """\x41\u0042\U00000043\N{DASH}"""
+    decode(""""\400"""") shouldBe "\u0000"
+  }
+
+  @Test
+  fun `should compute value that bazel stores`() {
+    readStringLiteral(""""a\tb\d"""") { decodedValue } shouldBe "a\tb\\d"
+    readStringLiteral(""""\101\400"""") { decodedValue } shouldBe "A\u0000"
+    readStringLiteral("\"\u00e4\"") { decodedValue } shouldBe "\u00c3\u00a4"
+    readStringLiteral("""b"a\101"""") { decodedValue } shouldBe "aA"
+    readStringLiteral("""rb"a\101"""") { decodedValue } shouldBe """a\101"""
+    readStringLiteral("""br'\n'""") { decodedValue } shouldBe """\n"""
+    readStringLiteral(""""abc""") { decodedValue } shouldBe null
   }
 
   @Test
@@ -81,14 +97,14 @@ class StarlarkStringLiteralEscaperTest {
 
   @Test
   fun `should map decoded offsets back to the host`() {
-    readStringLiteral(""""a\nb\x41c"""") {
+    readStringLiteral(""""a\nb\101c"""") {
       val escaper = createLiteralTextEscaper()
       val range = stringContentsOffset
       val decoded = StringBuilder()
       escaper.decode(range, decoded) shouldBe true
       decoded.toString() shouldBe "a\nbAc"
       // decoded: a | \n | b | A | c
-      // source:  a | \n | b | \x41 | c   (offset by the opening quote)
+      // source:  a | \n | b | \101 | c   (offset by the opening quote)
       listOf(0, 1, 2, 3, 4, 5).map { escaper.getOffsetInHost(it, range) } shouldBe listOf(1, 2, 4, 5, 9, 10)
       escaper.getOffsetInHost(6, range) shouldBe -1
       escaper.isOneLine() shouldBe true

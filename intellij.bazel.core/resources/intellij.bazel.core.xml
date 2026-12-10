@@ -421,6 +421,9 @@
     <extendWordSelectionHandler
       implementation="org.jetbrains.bazel.languages.starlark.actions.StarlarkStringLiteralSelectioner"
     />
+    <copyPastePreProcessor
+      implementation="org.jetbrains.bazel.languages.starlark.actions.StarlarkStringLiteralCopyPasteProcessor"
+    />
 
     <formattingService implementation="org.jetbrains.bazel.languages.starlark.formatting.StarlarkFormattingService"/>
     <actionOnSave

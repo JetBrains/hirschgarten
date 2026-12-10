@@ -19,4 +19,10 @@ class StarlarkStringAnnotatorTest {
     myFixture.configureByFile("StringPrefixesAnnotatorTestData.bzl")
     myFixture.checkHighlighting(true, true, true)
   }
+
+  @Test
+  fun testStringEscapes() {
+    myFixture.configureByFile("StringEscapesAnnotatorTestData.bzl")
+    myFixture.checkHighlighting(true, true, true)
+  }
 }

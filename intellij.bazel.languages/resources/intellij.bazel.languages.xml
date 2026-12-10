@@ -35,6 +35,10 @@
       implementationClass="org.jetbrains.bazel.languages.starlark.indentation.StarlarkEnterBetweenBracesHandler"
       language="Starlark"
     />
+    <enterHandlerDelegate
+      id="StarlarkStringSplitEnterHandler"
+      implementation="org.jetbrains.bazel.languages.starlark.indentation.StarlarkStringSplitEnterHandler"
+    />
     <lang.parserDefinition
       implementationClass="org.jetbrains.bazel.languages.starlark.parser.StarlarkParserDefinition"
       language="Starlark"

@@ -17,6 +17,8 @@ internal class StarlarkColorSettingsPage : ColorSettingsPage {
     return arrayOf(
       StarlarkBundle.message("highlighter.descriptor.text.keyword") to StarlarkHighlightingColors.KEYWORD,
       StarlarkBundle.message("highlighter.descriptor.text.string") to StarlarkHighlightingColors.STRING,
+      StarlarkBundle.message("highlighter.descriptor.text.validStringEscape") to StarlarkHighlightingColors.VALID_STRING_ESCAPE,
+      StarlarkBundle.message("highlighter.descriptor.text.invalidStringEscape") to StarlarkHighlightingColors.INVALID_STRING_ESCAPE,
       StarlarkBundle.message("highlighter.descriptor.text.number") to StarlarkHighlightingColors.NUMBER,
       StarlarkBundle.message("highlighter.descriptor.text.lineComment") to StarlarkHighlightingColors.LINE_COMMENT,
       StarlarkBundle.message("highlighter.descriptor.text.semicolon") to StarlarkHighlightingColors.SEMICOLON,
@@ -66,6 +68,7 @@ internal class StarlarkColorSettingsPage : ColorSettingsPage {
     |    return items[0]
     |
     |"banana".count("a")
+    |escapes = "tab:\t, octal:\101, invalid:\d"
     |numbers = {"one": 1, "two": 2}
     """.trimMargin()
 
