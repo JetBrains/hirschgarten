@@ -5,7 +5,7 @@ import com.intellij.codeInsight.completion.CompletionProvider
 import com.intellij.codeInsight.completion.CompletionResultSet
 import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.codeInsight.lookup.LookupElementBuilder
-import com.intellij.openapi.components.service
+import com.intellij.openapi.components.serviceOrNull
 import com.intellij.psi.util.startOffset
 import com.intellij.util.ProcessingContext
 import org.jetbrains.bazel.languages.projectview.ProjectViewCodeInsightSupport
@@ -31,9 +31,10 @@ internal class TargetCompletionProvider : CompletionProvider<CompletionParameter
       prefix = ":$prefix"
     }
 
+    val support = project.serviceOrNull<ProjectViewCodeInsightSupport>() ?: return
     result.withPrefixMatcher(ProjectViewPrefixMatcher(prefix)).run {
       addAllElements(
-        project.service<ProjectViewCodeInsightSupport>().allTargetLabels.map { labelLookupElement(it) }
+        support.allTargetLabels.map { labelLookupElement(it) }
           .toList(),
       )
     }

@@ -1,6 +1,6 @@
 package org.jetbrains.bazel.languages.projectview.references
 
-import com.intellij.openapi.components.service
+import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiReferenceBase
@@ -18,7 +18,7 @@ class ProjectViewLabelReference(val element: ProjectViewPsiSectionItem) :
     if (!project.isBazelProject) return null
     val text = element.text ?: return null
     val label = Label.parseOrNull(text) ?: return null
-    return project.service<ProjectViewCodeInsightSupport>()
-      .resolvePsiFromLabel(label, null, false)
+    return project.serviceOrNull<ProjectViewCodeInsightSupport>()
+      ?.resolvePsiFromLabel(label, null, false)
   }
 }

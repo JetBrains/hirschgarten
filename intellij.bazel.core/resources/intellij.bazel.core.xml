@@ -266,6 +266,7 @@
     />
 
     <postStartupActivity implementation="org.jetbrains.bazel.startup.BazelStartupActivity"/>
+    <postStartupActivity implementation="org.jetbrains.bazel.sync.BazelEnvironmentStartupActivity"/>
     <postStartupActivity implementation="org.jetbrains.bazel.flow.exclude.BazelSymlinkExcludeStartupActivity"/>
     <vcsRootErrorFilter implementation="org.jetbrains.bazel.flow.vcs.BazelVcsRootErrorFilter"/>
 

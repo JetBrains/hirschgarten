@@ -5,7 +5,6 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.platform.eel.channels.EelDelicateApi
 import com.intellij.platform.eel.environmentVariables
 import com.intellij.platform.eel.provider.getEelDescriptor
@@ -18,7 +17,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeout
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.bazel.config.isBazelProject
 import java.nio.file.Path
 import kotlin.time.Duration.Companion.seconds
 
@@ -55,14 +53,6 @@ class BazelEnvironmentService(project: Project, scope: CoroutineScope) {
   suspend fun findInPath(vararg executableNames: String): Path? {
     val pathValue = getEnvironment()["PATH"] ?: return null
     return findExecutableInPath(pathValue, *executableNames)
-  }
-
-  internal class StartupActivity : ProjectActivity {
-    override suspend fun execute(project: Project) {
-      if (project.isBazelProject) {
-        getInstance(project)  // Make sure environmentDeferred starts its calculation ASAP
-      }
-    }
   }
 
   companion object {

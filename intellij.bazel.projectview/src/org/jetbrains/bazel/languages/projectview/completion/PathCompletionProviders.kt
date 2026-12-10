@@ -4,7 +4,7 @@ import com.intellij.codeInsight.completion.CompletionParameters
 import com.intellij.codeInsight.completion.CompletionProvider
 import com.intellij.codeInsight.completion.CompletionResultSet
 import com.intellij.codeInsight.lookup.LookupElementBuilder
-import com.intellij.openapi.components.service
+import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
@@ -21,7 +21,7 @@ import org.jetbrains.bazel.sync.SyncCache
 
 private fun Project.getRelativePaths(depthLimit: Int? = null, filter: (VirtualFile) -> Boolean): List<String> {
   val result = mutableListOf<VirtualFile>()
-  val excludedRoots = service<ProjectViewCodeInsightSupport>().excludedRoots
+  val excludedRoots = this.serviceOrNull<ProjectViewCodeInsightSupport>()?.excludedRoots.orEmpty()
   val rootDir = rootDir
   val options =
     if (depthLimit != null) {

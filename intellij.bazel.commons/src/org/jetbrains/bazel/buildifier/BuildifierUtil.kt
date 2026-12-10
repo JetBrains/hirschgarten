@@ -10,7 +10,7 @@ import kotlin.io.path.absolutePathString
 object BuildifierUtil {
   fun detectBuildifierExecutable(project: Project): String? {
     // runBlockingCancellable is not allowed inside a write action, which causes Starlark formatting to throw exceptions
-    // Also, BazelEnvironmentService starts the calculation on startup (see BazelEnvironmentService$StartupActivity),
+    // Also, BazelEnvironmentService starts the calculation on startup (see BazelEnvironmentStartupActivity),
     // so by the time this function is called it should've been finished already
     return runBlocking {
       BazelEnvironmentService.getInstance(project).findInPath("buildifier")?.absolutePathString()
