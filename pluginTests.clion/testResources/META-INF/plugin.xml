@@ -24,7 +24,6 @@
     <module name="intellij.libraries.opentest4j" loading="required"/>
     <module name="intellij.libraries.memoryfilesystem" loading="required"/>
     <module name="intellij.tools.testsBootstrap" loading="required"/>
-    <module name="intellij.java.rt" loading="required"/>
     <module name="intellij.codeowners" loading="required"/>
     <module name="intellij.codeowners.runtime.resolver" loading="required"/>
     <module name="intellij.codeowners.monorepo.resolver" loading="required"/>
