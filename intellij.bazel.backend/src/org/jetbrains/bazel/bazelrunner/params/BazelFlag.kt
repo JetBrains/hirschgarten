@@ -10,6 +10,8 @@ object BazelFlag {
 
   @JvmStatic fun color(enabled: Boolean): String = yesNoArg("color", enabled)
 
+  @JvmStatic fun uiEventFilters(filters: String): String = arg("ui_event_filters", filters)
+
   @JvmStatic fun keepGoing(): String = flag("keep_going")
 
   @JvmStatic fun skipIncompatibleExplicitTargets(): String = flag("skip_incompatible_explicit_targets")

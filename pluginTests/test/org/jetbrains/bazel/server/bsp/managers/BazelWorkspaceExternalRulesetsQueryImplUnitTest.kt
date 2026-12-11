@@ -7,7 +7,6 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldEndWith
 import org.jetbrains.bazel.bazelrunner.BazelProcessResult
 import org.jetbrains.bazel.bazelrunner.outputs.OutputCollector
@@ -17,11 +16,9 @@ import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.testproject.finishedProcess
 import org.jetbrains.bazel.test.framework.testproject.testBazelRunner
 import org.jetbrains.bsp.protocol.BazelTaskEventsHandler
-import org.jetbrains.bsp.protocol.CachedTestLog
 import org.jetbrains.bsp.protocol.CoverageReport
 import org.jetbrains.bsp.protocol.LogMessageParams
 import org.jetbrains.bsp.protocol.MessageType
-import org.jetbrains.bsp.protocol.PublishDiagnosticsParams
 import org.jetbrains.bsp.protocol.TaskFinishParams
 import org.jetbrains.bsp.protocol.TaskGroupId
 import org.jetbrains.bsp.protocol.TaskStartParams
@@ -35,12 +32,9 @@ internal class RecordingTaskEventsHandler : BazelTaskEventsHandler {
   override fun onBuildLogMessage(params: LogMessageParams) {
     logMessages.add(params)
   }
-
-  override fun onBuildPublishDiagnostics(params: PublishDiagnosticsParams) {}
   override fun onBuildTaskStart(params: TaskStartParams) {}
   override fun onBuildTaskFinish(params: TaskFinishParams) {}
   override fun onPublishCoverageReport(report: CoverageReport) {}
-  override fun onCachedTestLog(testLog: CachedTestLog) {}
 }
 
 /** Checks the query command, the failure path and the ndjson parser. These tests run no Bazel and sync no project. */
@@ -88,7 +82,7 @@ internal class BazelWorkspaceExternalRulesetsQueryImplUnitTest {
     rulesetNames.shouldBeEmpty()
     taskEventsHandler.logMessages.size shouldBe 1
     taskEventsHandler.logMessages.single().type shouldBe MessageType.WARNING
-    taskEventsHandler.logMessages.single().message shouldContain stderr
+    taskEventsHandler.logMessages.single().message shouldBe "Bazel query failed\n"
   }
 
   @Test

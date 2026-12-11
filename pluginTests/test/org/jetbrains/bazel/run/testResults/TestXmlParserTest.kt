@@ -16,10 +16,8 @@ import io.kotest.matchers.string.shouldContain
 import org.jetbrains.bazel.sync.workspace.targetKind.TargetKindService
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bsp.protocol.BazelTaskEventsHandler
-import org.jetbrains.bsp.protocol.CachedTestLog
 import org.jetbrains.bsp.protocol.CoverageReport
 import org.jetbrains.bsp.protocol.LogMessageParams
-import org.jetbrains.bsp.protocol.PublishDiagnosticsParams
 import org.jetbrains.bsp.protocol.TaskFinishParams
 import org.jetbrains.bsp.protocol.TaskGroupId
 import org.jetbrains.bsp.protocol.TaskId
@@ -69,16 +67,12 @@ class MockBuildTaskEventsHandler : BazelTaskEventsHandler {
   val testNodes: List<SMTestProxy> get() = tree.nodes
 
   override fun onBuildLogMessage(p0: LogMessageParams) {}
-
-  override fun onBuildPublishDiagnostics(p0: PublishDiagnosticsParams) {}
-
   override fun onBuildTaskStart(p0: TaskStartParams) {}
 
   override fun onBuildTaskFinish(p0: TaskFinishParams) {}
 
   override fun onPublishCoverageReport(report: CoverageReport) {}
 
-  override fun onCachedTestLog(testLog: CachedTestLog) {}
 
   override fun onTestConsoleOutput(taskId: TaskId, text: String, isError: Boolean) {
     tree.process(text, isError)

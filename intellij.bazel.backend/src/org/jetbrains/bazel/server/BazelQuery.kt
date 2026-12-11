@@ -65,7 +65,6 @@ data class BazelQueryParams<T>(
 data class BazelQueryResult<T>(
   val result: T,
   val status: BazelStatus,
-  val stderrLines: List<String>,
 )
 
 internal suspend fun <T> runBazelQuery(
@@ -85,11 +84,10 @@ internal suspend fun <T> runBazelQuery(
     }
   val processResult =
     bazelRunner
-      .runBazelCommand(command, taskId = params.taskId, logProcessOutput = false)
+      .runBazelCommand(command, taskId = params.taskId)
       .waitAndGetResult()
   return BazelQueryResult(
     result = params.output.parse(processResult.stdout),
     status = processResult.bazelStatus,
-    stderrLines = processResult.stderrLines,
   )
 }

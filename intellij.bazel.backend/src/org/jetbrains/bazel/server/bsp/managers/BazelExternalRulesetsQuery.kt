@@ -5,19 +5,15 @@ import com.google.gson.JsonParser
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.diagnostic.logger
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.bazel.bazelrunner.BazelProcessResult
 import org.jetbrains.bazel.bazelrunner.BazelRunner
 import org.jetbrains.bazel.bazelrunner.JsonProto.Attribute
 import org.jetbrains.bazel.commons.BzlmodRepoMapping
 import org.jetbrains.bazel.commons.RepoMapping
 import org.jetbrains.bazel.commons.gson.bazelGson
-import org.jetbrains.bazel.label.AllRuleTargets
 import org.jetbrains.bazel.label.Label
-import org.jetbrains.bazel.label.SyntheticLabel
 import org.jetbrains.bazel.languages.projectview.ProjectView
 import org.jetbrains.bazel.languages.projectview.enabledRules
 import org.jetbrains.bazel.server.bzlmod.rootRulesToNeededTransitiveRules
-import org.jetbrains.bazel.server.diagnostics.DiagnosticsService
 import org.jetbrains.bsp.protocol.BazelTaskEventsHandler
 import org.jetbrains.bsp.protocol.TaskId
 import org.jetbrains.bsp.protocol.asLogger
@@ -107,13 +103,12 @@ class BazelWorkspaceExternalRulesetsQueryImpl(
             }
           }
 
-        runBazelCommand(command, taskId, logProcessOutput = false)
+        runBazelCommand(command, taskId)
           .waitAndGetResult()
           .let { result ->
             if (result.isNotSuccess) {
-              val queryFailedMessage = getQueryFailedMessage(result)
-              taskEventsHandler.asLogger(taskId).warn(queryFailedMessage)
-              log.warn(queryFailedMessage)
+              taskEventsHandler.asLogger(taskId).warn(QUERY_FAILED_MESSAGE)
+              log.warn(QUERY_FAILED_MESSAGE)
               emptyList()
             }
             else {
@@ -200,22 +195,11 @@ internal class BazelBzlModExternalRulesetsQueryImpl(
         .runBazelCommand(
           command,
           taskId = taskId,
-          logProcessOutput = false
         ).waitAndGetResult()
         .let { result ->
           if (result.isNotSuccess) {
-            val queryFailedMessage = getQueryFailedMessage(result)
-            taskEventsHandler.asLogger(taskId).warn(queryFailedMessage)
-            log.warn(queryFailedMessage)
-
-            val target = SyntheticLabel(AllRuleTargets)
-            val diagnostics =
-              DiagnosticsService(bazelRunner.workspaceRoot)
-                .extractDiagnostics(result.stderrLines, target, taskId, isCommandLineFormattedOutput = true)
-            // Given the state of BCR, it is normal that asking for the module graph we find modules with ill-formed definitions, and
-            // users seem to accept it. As bazel still outputs the part it could understand we have all we need to analyze the well-formed
-            // part of the project. So let's demote all errors to warnings here (BAZEL-3827).
-            diagnostics.forEach { taskEventsHandler.onBuildPublishDiagnostics(it.copy(diagnostics = it.diagnostics.map {it.demoteErrors()})) }
+            taskEventsHandler.asLogger(taskId).warn(QUERY_FAILED_MESSAGE)
+            log.warn(QUERY_FAILED_MESSAGE)
           }
           // best effort to parse the output even when there are errors
           try {
@@ -251,7 +235,7 @@ internal class BazelBzlModExternalRulesetsQueryImpl(
   }
 }
 
-private fun getQueryFailedMessage(result: BazelProcessResult): String = "Bazel query failed with output:\n${result.stderrLines.joinToString("\n")}"
+private const val QUERY_FAILED_MESSAGE = "Bazel query failed"
 
 @ApiStatus.Internal
 data class BzlmodDependency(val key: String, val name: String?, val apparentName: String?, val dependencies: List<BzlmodDependency>) {

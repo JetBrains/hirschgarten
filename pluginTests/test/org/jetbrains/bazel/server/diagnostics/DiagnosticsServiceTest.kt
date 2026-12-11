@@ -1,25 +1,29 @@
 package org.jetbrains.bazel.server.diagnostics
 
-import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
-import org.jetbrains.bazel.label.Label
-import org.jetbrains.bsp.protocol.DiagnosticSeverity
-import org.jetbrains.bsp.protocol.Position
-import org.jetbrains.bsp.protocol.PublishDiagnosticsParams
-import org.jetbrains.bsp.protocol.TaskGroupId
-import org.jetbrains.bsp.protocol.TextDocumentIdentifier
+import com.intellij.build.BuildProgressListener
+import com.intellij.build.events.FileMessageEvent
+import com.intellij.build.events.MessageEvent
+import com.intellij.build.output.BuildOutputMulticaster.Companion.asMulticaster
+import com.intellij.build.output.BuildOutputText
+import io.kotest.matchers.collections.shouldContainExactly
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.bazel.server.bep.AnsiEscapeCodes
+import org.jetbrains.bazel.test.framework.BazelTestApplication
+import org.jetbrains.bazel.ui.console.BazelOutputParserProvider
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
-import java.nio.file.Paths
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.path.Path
-import kotlin.io.path.createTempFile
+import kotlin.io.path.invariantSeparatorsPathString
 
+private const val ESC = "\u001B"
+
+@BazelTestApplication
 class DiagnosticsServiceTest {
-  private val workspacePath = Paths.get("/user/workspace")
-
   @Test
-  fun `should extract diagnostics for error in BUILD file`() {
-    val output =
+  fun `Bazel error in a BUILD file`() {
+    parse(
       """
       Loading:
       Loading: 0 packages loaded
@@ -29,1040 +33,323 @@ class DiagnosticsServiceTest {
       [0 / 3] [Prepa] BazelWorkspaceStatusAction stable-status.txt
       ERROR: /user/workspace/path/to/package/BUILD:12:37: in java_test rule //path/to/package:test: target '//path/to/another/package:lib' is not visible from target '//path/to/package:test'. Check the visibility declaration of the former target if you think the dependency is legitimate
       """.trimIndent()
-
-    // when
-    val diagnostics = extractDiagnostics(output, Label.parse("//path/to/package:test"), isCommandLineFormattedOutput = true)
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/user/workspace/path/to/package/BUILD")),
-          Label.parse("@//path/to/package:test"),
-          errorDiagnostic(
-            Position.fromHumanReadable(12, 37),
-            "in java_test rule //path/to/package:test: target '//path/to/another/package:lib' is not visible from target '//path/to/package:test'. Check the visibility declaration of the former target if you think the dependency is legitimate",
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
+    ) shouldContainExactly listOf(
+      "ERROR /user/workspace/path/to/package/BUILD:12:37 in java_test rule //path/to/package:test: target '//path/to/another/package:lib' is not visible from target '//path/to/package:test'. Check the visibility declaration of the former target if you think the dependency is legitimate [line 7]",
+    )
   }
 
   @Test
-  fun `should find visibility error in cquery in the presence of timestamps`() {
-    val stderr =
+  fun `Bazel error with timestamps ends before the next Bazel message`() {
+    parse(
       """
       (13:01:31) INFO: Invocation ID: 636008be-6d0e-42d7-b710-6a5f7ab8c5c2
-      (13:01:31) INFO: Current date is 2026-11-12
       (13:01:31) ERROR: /home/user/example/src/BUILD.bazel:3:12: in java_binary rule //src:use: Visibility error:
       target '//src/lib:data' is not visible from
       target '//src:use'
       Recommendation: modify the visibility declaration if you think the dependency is legitimate. For more info see https://bazel.build/concepts/visibility
+      (13:01:31) INFO: Elapsed time: 0.3s
       """.trimIndent()
-
-    // when
-    val diagnostics = extractDiagnostics(stderr, Label.parse("//src:use"), isCommandLineFormattedOutput = true)
-
-    //then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/home/user/example/src/BUILD.bazel")),
-          Label.parse("//src:use"),
-          errorDiagnostic(
-            Position.fromHumanReadable(3, 12),
-            """
-            in java_binary rule //src:use: Visibility error:
-            target '//src/lib:data' is not visible from
-            target '//src:use'
-            Recommendation: modify the visibility declaration if you think the dependency is legitimate. For more info see https://bazel.build/concepts/visibility
-            """.trimIndent()
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
-
+    ) shouldContainExactly listOf(
+      "ERROR /home/user/example/src/BUILD.bazel:3:12 in java_binary rule //src:use: Visibility error: [lines 2-5]",
+    )
   }
 
   @Test
-  fun `should extract diagnostics for error in one source file`() {
-    val output =
+  fun `Bazel errors with color codes and without a location`() {
+    parse(
       """
-            |path/to/package/Test.scala:3: error: type mismatch;
-            | found   : String("test")
-            | required: Int
-            |  val foo: Int = "test"
-            |                 ^
-            |one error found
-            |Build failed
-            |java.lang.RuntimeException: Build failed
-            |  at io.bazel.rulesscala.scalac.ScalacWorker.compileScalaSources(ScalacWorker.java:280)
-            |  at io.bazel.rulesscala.scalac.ScalacWorker.work(ScalacWorker.java:63)
-            |  at io.bazel.rulesscala.worker.Worker.persistentWorkerMain(Worker.java:92)
-            |  at io.bazel.rulesscala.worker.Worker.workerMain(Worker.java:46)
-            |  at io.bazel.rulesscala.scalac.ScalacWorker.main(ScalacWorker.java:26)
+      $ESC[31m${ESC}[1mERROR: $ESC[0mmodule extension @@googleapis+//:extensions.bzl%switched_rules does not generate repository "com_google_googleapis_imports"
+      $ESC[31m${ESC}[1mERROR: $ESC[0mResults may be incomplete as 1 extension failed.
+      """.trimIndent()
+    ) shouldContainExactly listOf(
+      "ERROR - module extension @@googleapis+//:extensions.bzl%switched_rules does not generate repository \"com_google_googleapis_imports\" [line 1]",
+      "ERROR - Results may be incomplete as 1 extension failed. [line 2]",
+    )
+  }
+
+  @Test
+  fun `Bazel warning`() {
+    parse("WARNING: /user/workspace/src/BUILD:1:1: target '//src:old' is deprecated") shouldContainExactly listOf(
+      "WARNING /user/workspace/src/BUILD:1:1 target '//src:old' is deprecated [line 1]",
+    )
+  }
+
+  @Test
+  fun `Starlark traceback gives the location of the last frame and the error line`() {
+    parse(
+      """
+      ERROR: Traceback (most recent call last):
+      	File "/user/workspace/src/BUILD", line 3, column 6, in <toplevel>
+      		foo()
+      Error: name 'foo' is not defined
+      ERROR: error loading package 'src': compilation of module 'src/BUILD' failed
+      """.trimIndent()
+    ) shouldContainExactly listOf(
+      "ERROR /user/workspace/src/BUILD:3:6 Error: name 'foo' is not defined [lines 1-4]",
+      "ERROR - error loading package 'src': compilation of module 'src/BUILD' failed [line 5]",
+    )
+  }
+
+  @Test
+  fun `compiler messages inside a Bazel error are parsed too`() {
+    parse(
+      """
+      ERROR: /user/workspace/src/BUILD:3:13: Compiling Java headers src/libfoo-hjar.jar (1 source file) failed: (Exit 1): java failed
+      src/Foo.java:3: error: cannot find symbol
+        Bar b;
+        ^
+      Target //src:foo failed to build
+      INFO: Elapsed time: 0.3s
+      """.trimIndent()
+    ) shouldContainExactly listOf(
+      "ERROR /user/workspace/src/BUILD:3:13 Compiling Java headers src/libfoo-hjar.jar (1 source file) failed: (Exit 1): java failed [lines 1-5]",
+      "ERROR /user/workspace/src/Foo.java:3:3 cannot find symbol [lines 2-4]",
+    )
+  }
+
+  @Test
+  fun `scalac errors in 2 source files`() {
+    parse(
+      """
+      |path/to/package/Test1.scala:21: error: type mismatch;
+      |  found   : Int(42)
+      |  required: String
+      |    val x: String = 42
+      |                    ^
+      |path/to/package/Test2.scala:37: error: type mismatch;
+      |  found   : String("test")
+      |  required: Int
+      |    val x: Int = "test"
+      |                 ^
+      |2 errors
+      |Build failed
+      |java.lang.RuntimeException: Build failed
+      |  at io.bazel.rulesscala.scalac.ScalacWorker.compileScalaSources(ScalacWorker.java:280)
       """.trimMargin()
-
-    // when
-    val diagnostics = extractDiagnostics(output, Label.parse("//path/to/package:test"))
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/user/workspace/path/to/package/Test.scala")),
-          Label.parse("@//path/to/package:test"),
-          errorDiagnostic(
-            Position.fromHumanReadable(3, 18),
-            """type mismatch;
-                  | found   : String("test")
-                  | required: Int
-                  |  val foo: Int = "test"
-                  |                 ^
-            """.trimMargin(),
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
+    ) shouldContainExactly listOf(
+      "ERROR /user/workspace/path/to/package/Test1.scala:21:21 type mismatch; [lines 1-5]",
+      "ERROR /user/workspace/path/to/package/Test2.scala:37:18 type mismatch; [lines 6-10]",
+    )
   }
 
   @Test
-  fun `should extract diagnostics for error in 2 source files`() {
-    val output =
+  fun `scalac errors and warnings`() {
+    parse(
       """
-            |path/to/package/Test1.scala:21: error: type mismatch;
-            |  found   : Int(42)
-            |  required: String
-            |    val x: String = 42
-            |                    ^
-            |path/to/package/Test2.scala:37: error: type mismatch;
-            |  found   : String("test")
-            |  required: Int
-            |    val x: Int = "test"
-            |                 ^
-            |2 errors
-            |Build failed
-            |java.lang.RuntimeException: Build failed
-            |  at io.bazel.rulesscala.scalac.ScalacWorker.compileScalaSources(ScalacWorker.java:280)
-            |  at io.bazel.rulesscala.scalac.ScalacWorker.work(ScalacWorker.java:63)
-            |  at io.bazel.rulesscala.worker.Worker.persistentWorkerMain(Worker.java:92)
-            |  at io.bazel.rulesscala.worker.Worker.workerMain(Worker.java:46)
-            |  at io.bazel.rulesscala.scalac.ScalacWorker.main(ScalacWorker.java:26)
+      |project/src/main/scala/com/example/project/File1.scala:11: error: type mismatch;
+      |  found   : String("sd")
+      |  required: Int
+      |    val x: Int = "sd"
+      |                 ^
+      |project/src/main/scala/com/example/project/File1.scala:11: warning: local val x in method promote is never used
+      |  val x: Int = "sd"
+      |      ^
+      |project/src/main/scala/com/example/project/File2.scala:28: warning: private val File2ProtocolWriter in object File2 is never used
+      |private implicit val File2ProtocolWriter: ConfigWriter[File2Protocol] =
+      |                     ^
+      |three warnings found
+      |one error found
       """.trimMargin()
-
-    // when
-    val diagnostics = extractDiagnostics(output, Label.parse("//path/to/package:test"))
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/user/workspace/path/to/package/Test1.scala")),
-          Label.parse("@//path/to/package:test"),
-          errorDiagnostic(
-            Position.fromHumanReadable(21, 21),
-            """type mismatch;
-                  |  found   : Int(42)
-                  |  required: String
-                  |    val x: String = 42
-                  |                    ^
-            """.trimMargin(),
-          ),
-        ),
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/user/workspace/path/to/package/Test2.scala")),
-          Label.parse("@//path/to/package:test"),
-          errorDiagnostic(
-            Position.fromHumanReadable(37, 18),
-            """type mismatch;
-                  |  found   : String("test")
-                  |  required: Int
-                  |    val x: Int = "test"
-                  |                 ^
-            """.trimMargin(),
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
+    ) shouldContainExactly listOf(
+      "ERROR /user/workspace/project/src/main/scala/com/example/project/File1.scala:11:18 type mismatch; [lines 1-5]",
+      "WARNING /user/workspace/project/src/main/scala/com/example/project/File1.scala:11:7 local val x in method promote is never used [lines 6-8]",
+      "WARNING /user/workspace/project/src/main/scala/com/example/project/File2.scala:28:22 private val File2ProtocolWriter in object File2 is never used [lines 9-11]",
+    )
   }
 
   @Test
-  fun `parse errors from color formatted command line output`() {
-    // given
-    val tmpFile = createTempFile().toAbsolutePath()
-    val output =
+  fun `scalac warning with an unindented detail line`() {
+    parse(
       """
-        |[31m[1mERROR: [0mmodule extension @@googleapis+//:extensions.bzl%switched_rules does not generate repository "com_google_googleapis_imports", yet it is imported as "com_google_googleapis_imports" in the usage at https://bcr.bazel.build/modules/grpc/1.66.0.bcr.2/MODULE.bazel:39:31
-        |[31m[1mERROR: [0mResults may be incomplete as 1 extension failed.
+      |intellij/release-tool/src/main/scala/com/intellij/releasetool/PluginResolver.scala:14: warning: match may not be exhaustive.
+      |It would fail on the following inputs: Bundled(_), Direct(_)
+      |    key match {
+      |    ^
+      |four warnings found
+      |INFO: Elapsed time: 35,391s, Critical Path: 17,41s
       """.trimMargin()
-
-    // when
-    val label = Label.parse("//plugin-bazel/src/test/java/org/jetbrains/bazel/server/diagnostics:diagnostics")
-    val diagnostics = extractDiagnostics(output, label, isCommandLineFormattedOutput = true)
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          textDocument = null,
-          buildTarget = label,
-          errorDiagnostic(
-            Position.NONE,
-            "module extension @@googleapis+//:extensions.bzl%switched_rules does not generate repository \"com_google_googleapis_imports\", yet it is imported as \"com_google_googleapis_imports\" in the usage at https://bcr.bazel.build/modules/grpc/1.66.0.bcr.2/MODULE.bazel:39:31",
-          ),
-          errorDiagnostic(
-            Position.NONE,
-            "Results may be incomplete as 1 extension failed.",
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
+    ) shouldContainExactly listOf(
+      "WARNING /user/workspace/intellij/release-tool/src/main/scala/com/intellij/releasetool/PluginResolver.scala:14:5 match may not be exhaustive. [lines 1-4]",
+    )
   }
 
   @Test
-  fun `should extract diagnostics for 2 errors in 1 source file`() {
-    val output =
+  fun `kotlinc errors, printed twice by the worker`() {
+    parse(
       """
-            |path/to/package/Test.scala:21: error: type mismatch;
-            |  found   : Int(42)
-            |  required: String
-            |    val x: String = 42
-            |                    ^
-            |path/to/package/Test.scala:37: error: type mismatch;
-            |  found   : String("test")
-            |  required: Int
-            |    val x: Int = "test"
-            |                 ^
-            |2 errors
-            |Build failed
-            |java.lang.RuntimeException: Build failed
-            |  at io.bazel.rulesscala.scalac.ScalacWorker.compileScalaSources(ScalacWorker.java:280)
-            |  at io.bazel.rulesscala.scalac.ScalacWorker.work(ScalacWorker.java:63)
-            |  at io.bazel.rulesscala.worker.Worker.persistentWorkerMain(Worker.java:92)
-            |  at io.bazel.rulesscala.worker.Worker.workerMain(Worker.java:46)
-            |  at io.bazel.rulesscala.scalac.ScalacWorker.main(ScalacWorker.java:26)
-      """.trimMargin()
-    // when
-    val diagnostics = extractDiagnostics(output, Label.parse("//path/to/package:test"))
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/user/workspace/path/to/package/Test.scala")),
-          Label.parse("@//path/to/package:test"),
-          errorDiagnostic(
-            Position.fromHumanReadable(21, 21),
-            """type mismatch;
-                  |  found   : Int(42)
-                  |  required: String
-                  |    val x: String = 42
-                  |                    ^
-            """.trimMargin(),
-          ),
-          errorDiagnostic(
-            Position.fromHumanReadable(37, 18),
-            """type mismatch;
-                  |  found   : String("test")
-                  |  required: Int
-                  |    val x: Int = "test"
-                  |                 ^
-            """.trimMargin(),
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
-  }
-
-  @Test
-  fun `should parse kotlin errors`() {
-    // given
-    val output =
-      """
-      server/src/test/java/org/jetbrains/bazel/server/diagnostics/DiagnosticsServiceTest.kt:12:18: error: type mismatch: inferred type is String but Int was expected
+      src/Test.kt:12:18: error: type mismatch: inferred type is String but Int was expected
       val int: Int = "STRING"
       ^
-      server/src/test/java/org/jetbrains/bazel/server/diagnostics/DiagnosticsServiceTest.kt:13:24: error: the integer literal does not conform to the expected type String
+      src/Test.kt:13:24: error: the integer literal does not conform to the expected type String
       val string: String = 1
       ^
       kwi 13, 2022 12:07:04 PM worker request 0
       SEVERE: Compilation failure: compile phase failed:
-      server/src/test/java/org/jetbrains/bazel/server/diagnostics/DiagnosticsServiceTest.kt:12:18: error: type mismatch: inferred type is String but Int was expected
+      src/Test.kt:12:18: error: type mismatch: inferred type is String but Int was expected
       val int: Int = "STRING"
       ^
-      server/src/test/java/org/jetbrains/bazel/server/diagnostics/DiagnosticsServiceTest.kt:13:24: error: the integer literal does not conform to the expected type String
-      val string: String = 1
-      ^
       """.trimIndent()
-
-    // when
-    val label = Label.parse("//plugin-bazel/src/test/java/org/jetbrains/bazel/server/diagnostics:diagnostics")
-
-    val diagnostics =
-      extractDiagnostics(output, label)
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(
-            Path("/user/workspace/server/src/test/java/org/jetbrains/bazel/server/diagnostics/DiagnosticsServiceTest.kt"),
-          ),
-          Label.parse(label.toString()),
-          errorDiagnostic(
-            Position.fromHumanReadable(12, 18),
-            """type mismatch: inferred type is String but Int was expected
-                  |val int: Int = "STRING"
-                  |^
-            """.trimMargin(),
-          ),
-          errorDiagnostic(
-            Position.fromHumanReadable(13, 24),
-            """the integer literal does not conform to the expected type String
-                  |val string: String = 1
-                  |^
-            """.trimMargin(),
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
+    ) shouldContainExactly listOf(
+      "ERROR /user/workspace/src/Test.kt:12:18 type mismatch: inferred type is String but Int was expected [lines 1-3]",
+      "ERROR /user/workspace/src/Test.kt:13:24 the integer literal does not conform to the expected type String [lines 4-6]",
+      "ERROR /user/workspace/src/Test.kt:12:18 type mismatch: inferred type is String but Int was expected [lines 9-11]",
+    )
   }
 
   @Test
-  fun `parse scala errors with warnings`() {
-    // given
-    val output =
-      """          |project/src/main/scala/com/example/project/File1.scala:11: error: type mismatch;
-                   |  found   : String("sd")
-                   |  required: Int
-                   |    val x: Int = "sd"
-                   |                 ^
-                   |project/src/main/scala/com/example/project/File1.scala:11: warning: local val x in method promote is never used
-                   |  val x: Int = "sd"
-                   |      ^
-                   |project/src/main/scala/com/example/project/File2.scala:26: warning: private val versionsWriter in object File2 is never used
-                   |  private implicit val versionsWriter: ConfigWriter[Versions] = deriveWriter[Versions]
-                   |                       ^
-                   |project/src/main/scala/com/example/project/File2.scala:28: warning: private val File2ProtocolWriter in object File2 is never used
-                   |private implicit val File2ProtocolWriter: ConfigWriter[File2Protocol] =
-                   |                     ^
-                   |three warnings found
-                   |one error found
-      """.trimMargin()
-
-    // when
-    val label = Label.parse("//project/src/main/scala/com/example/project:project")
-    val diagnostics = extractDiagnostics(output, label)
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/user/workspace/project/src/main/scala/com/example/project/File1.scala")),
-          Label.parse(label.toString()),
-          errorDiagnostic(
-            Position.fromHumanReadable(11, 18),
-            """type mismatch;
-                  |  found   : String("sd")
-                  |  required: Int
-                  |    val x: Int = "sd"
-                  |                 ^
-            """.trimMargin(),
-          ),
-          warningDiagnostic(
-            Position.fromHumanReadable(11, 7),
-            """local val x in method promote is never used
-                   |  val x: Int = "sd"
-                   |      ^
-            """.trimMargin(),
-          ),
-        ),
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/user/workspace/project/src/main/scala/com/example/project/File2.scala")),
-          Label.parse(label.toString()),
-          warningDiagnostic(
-            Position.fromHumanReadable(26, 24),
-            """private val versionsWriter in object File2 is never used
-                   |  private implicit val versionsWriter: ConfigWriter[Versions] = deriveWriter[Versions]
-                   |                       ^
-            """.trimMargin(),
-          ),
-          warningDiagnostic(
-            Position.fromHumanReadable(28, 22),
-            """private val File2ProtocolWriter in object File2 is never used
-                   |private implicit val File2ProtocolWriter: ConfigWriter[File2Protocol] =
-                   |                     ^
-            """.trimMargin(),
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
-  }
-
-  @Test
-  fun `parse scala 3 error`() {
-    // given
-    val output =
+  fun `kotlinc error with a long candidate list`() {
+    parse(
       """
-            |[31m[31m-- [E007] Type Mismatch Error: Hello.scala:19:20 -------------------------------[0m[0m
-            |[31m19 |[0m  [33mdef[0m [36mhello4[0m: [35mInt[0m = [31m"Hello"[0m
-            |[31m[31m   |[0m                    ^^^^^^^[0m
-            |[31m   |[0m                    Found:    ([32m"Hello"[0m : String)
-            |[31m   |[0m                    Required: Int
-            |[31m   |[0m
-            |[31m   |[0m longer explanation available when compiling with `-explain`
-            |2 errors found
-            |Build failed
-            |java.lang.RuntimeException: Build failed
-            |	at io.bazel.rulesscala.scalac.ScalacInvoker.invokeCompiler(ScalacInvoker3.java:43)
-            |	at io.bazel.rulesscala.scalac.ScalacWorker.compileScalaSources(ScalacWorker.java:253)
-            |	at io.bazel.rulesscala.scalac.ScalacWorker.work(ScalacWorker.java:69)
-            |	at io.bazel.rulesscala.worker.Worker.persistentWorkerMain(Worker.java:86)
-            |	at io.bazel.rulesscala.worker.Worker.workerMain(Worker.java:39)
-            |   at io.bazel.rulesscala.scalac.ScalacWorker.main(ScalacWorker.java:33)
-      """.trimMargin()
-
-    // when
-    val label = Label.parse("//project/src/main/scala/com/example/project:project")
-    val diagnostics = extractDiagnostics(output, label)
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/user/workspace/Hello.scala")),
-          Label.parse(label.toString()),
-          errorDiagnostic(
-            Position.fromHumanReadable(19, 20),
-            """|Type Mismatch Error
-                       |Found:    ("Hello" : String)
-                       |Required: Int
-                       |
-                       |longer explanation available when compiling with `-explain`
-            """.trimMargin(),
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
+      src/Parser.kt:10:1: error: example error.
+      src/Parser.kt:57:12: error: none of the following candidates is applicable:
+      fun <T> Pair<T, T>.toList(): List<T>
+      fun <K, V> Map<out K, V>.toList(): List<Pair<K, V>>
+      fun CharSequence.toList(): List<Char>
+                .toList()
+                 ^^^^^^
+      INFO: Build succeeded for only 179 of 366 top-level targets
+      """.trimIndent()
+    ) shouldContainExactly listOf(
+      "ERROR /user/workspace/src/Parser.kt:10:1 example error. [line 1]",
+      "ERROR /user/workspace/src/Parser.kt:57:12 none of the following candidates is applicable: [lines 2-7]",
+    )
   }
 
   @Test
-  fun `parse scala 3 multiple errors`() {
-    // given
-    val output =
+  fun `javac errors`() {
+    parse(
       """
-            |[31m[31m-- [E007] Type Mismatch Error: Hello.scala:18:20 -------------------------------[0m[0m
-            |[31m18 |[0m  [33mdef[0m [36mhello3[0m: [35mInt[0m = [31m"Hello"[0m
-            |[31m[31m   |[0m                    ^^^^^^^[0m
-            |[31m   |[0m                    Found:    ([32m"Hello"[0m : String)
-            |[31m   |[0m                    Required: Int
-            |[31m   |[0m
-            |[31m   |[0m longer explanation available when compiling with `-explain`
-            |[31m[31m-- [E007] Type Mismatch Error: Hello.scala:19:20 -------------------------------[0m[0m
-            |[31m19 |[0m  [33mdef[0m [36mhello4[0m: [35mInt[0m = [31m"Hello"[0m
-            |[31m[31m   |[0m                    ^^^^^^^[0m
-            |[31m   |[0m                    Found:    ([32m"Hello"[0m : String)
-            |[31m   |[0m                    Required: Int
-            |[31m   |[0m
-            |[31m   |[0m longer explanation available when compiling with `-explain`
-            |2 errors found
-            |Build failed
-            |java.lang.RuntimeException: Build failed
-            |	at io.bazel.rulesscala.scalac.ScalacInvoker.invokeCompiler(ScalacInvoker3.java:43)
-            |	at io.bazel.rulesscala.scalac.ScalacWorker.compileScalaSources(ScalacWorker.java:253)
-            |	at io.bazel.rulesscala.scalac.ScalacWorker.work(ScalacWorker.java:69)
-            |	at io.bazel.rulesscala.worker.Worker.persistentWorkerMain(Worker.java:86)
-            |	at io.bazel.rulesscala.worker.Worker.workerMain(Worker.java:39)
-            |at io.bazel.rulesscala.scalac.ScalacWorker.main(ScalacWorker.java:33)
-      """.trimMargin()
-
-    // when
-    val label = Label.parse("//project/src/main/scala/com/example/project:project")
-    val diagnostics = extractDiagnostics(output, label)
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/user/workspace/Hello.scala")),
-          Label.parse(label.toString()),
-          errorDiagnostic(
-            Position.fromHumanReadable(18, 20),
-            """|Type Mismatch Error
-                       |Found:    ("Hello" : String)
-                       |Required: Int
-                       |
-                       |longer explanation available when compiling with `-explain`
-            """.trimMargin(),
-          ),
-          errorDiagnostic(
-            Position.fromHumanReadable(19, 20),
-            """|Type Mismatch Error
-                       |Found:    ("Hello" : String)
-                       |Required: Int
-                       |
-                       |longer explanation available when compiling with `-explain`
-            """.trimMargin(),
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
-  }
-
-  @Test
-  fun `parse another scala 3 multiple errors`() {
-    // given
-    val output =
-      """|-- [E006] Not Found Error: drd/messaging/src/main/scala/bots/Bot.scala:143:26 
-                        |143 |        val messageJson = makeMessage(sendPkt.data)
-                        ||                         ^^^^^^^^^^^
-                        ||                          Not found: makeMessage
-                        ||
-                        || longer explanation available when compiling with `-explain`
-                        |-- [E006] Not Found Error: drd/messaging/src/main/scala/bots/Bot.scala:153:22 
-                        |153 |        client.expect[Message](request)
-                        ||                      ^^^^^^^
-                        ||                      Not found: type Message
-                        ||
-                        || longer explanation available when compiling with `-explain`
-                        |2 errors found
-                        |Build failed
-                        |
-      """.trimMargin()
-
-    // when
-    val label = Label.parse("//project/src/main/scala/com/example/project:project")
-    val diagnostics = extractDiagnostics(output, label)
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/user/workspace/drd/messaging/src/main/scala/bots/Bot.scala")),
-          Label.parse(label.toString()),
-          errorDiagnostic(
-            Position.fromHumanReadable(143, 26),
-            """|Not Found Error
-                       |Not found: makeMessage
-                       |
-                       |longer explanation available when compiling with `-explain`
-            """.trimMargin(),
-          ),
-          errorDiagnostic(
-            Position.fromHumanReadable(153, 22),
-            """|Not Found Error
-                       |Not found: type Message
-                       |
-                       |longer explanation available when compiling with `-explain`
-            """.trimMargin(),
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
-  }
-
-  @Test
-  fun `parse scala 3 diagnostics without ExplanationID`() {
-    // given
-    val output =
-      """|-- Error: path/to/file.scala:27:10 
-         |27 |  verride type Env = MyEnv
-         |   |          ^^^^
-         |   |          end of statement expected but 'type' found
-         |-- Warning: path/to/file.scala:13:24 
-         |13 |import scala.concurrent.ExecutionContext
-         |   |                        ^^^^^^^^^^^^^^^^
-         |   |                        unused import
-      """.trimMargin()
-
-    // when
-    val label = Label.parse("//project/src/main/scala/com/example/project:project")
-    val diagnostics = extractDiagnostics(output, label)
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/user/workspace/path/to/file.scala")),
-          Label.parse(label.toString()),
-          errorDiagnostic(
-            Position.fromHumanReadable(27, 10),
-            "Error\nend of statement expected but 'type' found",
-          ),
-          warningDiagnostic(
-            Position.fromHumanReadable(13, 24),
-            "Warning\nunused import",
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
-  }
-
-  @Test
-  fun `parse scala warnings`() {
-    // given
-    val output =
-      """          |intellij/release-tool/src/main/scala/com/intellij/releasetool/PluginResolver.scala:14: warning: match may not be exhaustive.
-                   |It would fail on the following inputs: Bundled(_), BundledCrossVersion(_, _, _), Direct(_), Empty(), FromSources(_, _), Versioned((x: String forSome x not in "com.intellijUpdaterPlugin"), _, _)
-                   |    key match {
-                   |    ^
-                   |intellij/release-tool/src/main/scala/com/intellij/releasetool/Json.scala:29: warning: trait ScalaObjectMapper in package scala is deprecated (since 2.12.1): ScalaObjectMapper is deprecated because Manifests are not supported in Scala3, you might want to use ClassTagExtensions as a replacement
-                   |    val m = new ObjectMapper() with ScalaObjectMapper
-                   |                                    ^
-                   |four warnings found
-                   |INFO: Elapsed time: 35,391s, Critical Path: 17,41s
-                   |INFO: 2 processes: 1 disk cache hit, 1 internal.
-                   |INFO: Build Event Protocol files produced successfully.
-                   |INFO: Build completed successfully, 2 total actions
-      """.trimMargin()
-
-    // when
-    val label = Label.parse("//intellij/release-tool/src/main/scala/com/intellij/releasetool:releasetool")
-    val diagnostics =
-      extractDiagnostics(output, label)
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(
-            Path("/user/workspace/intellij/release-tool/src/main/scala/com/intellij/releasetool/PluginResolver.scala"),
-          ),
-          Label.parse(label.toString()),
-          warningDiagnostic(
-            Position.fromHumanReadable(14, 5),
-            """match may not be exhaustive.
-                   |It would fail on the following inputs: Bundled(_), BundledCrossVersion(_, _, _), Direct(_), Empty(), FromSources(_, _), Versioned((x: String forSome x not in "com.intellijUpdaterPlugin"), _, _)
-                   |    key match {
-                   |    ^
-            """.trimMargin(),
-          ),
-        ),
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(
-            Path("/user/workspace/intellij/release-tool/src/main/scala/com/intellij/releasetool/Json.scala"),
-          ),
-          Label.parse(label.toString()),
-          warningDiagnostic(
-            Position.fromHumanReadable(29, 37),
-            """trait ScalaObjectMapper in package scala is deprecated (since 2.12.1): ScalaObjectMapper is deprecated because Manifests are not supported in Scala3, you might want to use ClassTagExtensions as a replacement
-                   |    val m = new ObjectMapper() with ScalaObjectMapper
-                   |                                    ^
-            """.trimMargin(),
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
-  }
-
-  @Test
-  fun `parse java messy errors`() {
-    // given
-    val output =
-      """          |server/src/main/java/org/jetbrains/bazel/server/sync/ProjectResolver.java:20: error: symbol not found org.jetbrains.bazel.server.bsp.config.ProjectViewProvider
-                   |import org.jetbrains.bazel.server.bsp.config.ProjectViewProvider;
-                   |       ^
-                   |server/src/main/java/org/jetbrains/bazel/server/sync/ProjectResolver.java:37: error: could not resolve ProjectViewProvider
-                   |      ProjectViewProvider projectViewProvider,
-                   |      ^
-      """.trimMargin()
-
-    // when
-    val label = Label.parse("//project/src/main/scala/com/example/project:project")
-    val diagnostics = extractDiagnostics(output, label)
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(
-            Path("/user/workspace/server/src/main/java/org/jetbrains/bazel/server/sync/ProjectResolver.java"),
-          ),
-          Label.parse(label.toString()),
-          errorDiagnostic(
-            Position.fromHumanReadable(20, 8),
-            """symbol not found org.jetbrains.bazel.server.bsp.config.ProjectViewProvider
-                   |import org.jetbrains.bazel.server.bsp.config.ProjectViewProvider;
-                   |       ^
-            """.trimMargin(),
-          ),
-          errorDiagnostic(
-            Position.fromHumanReadable(37, 7),
-            """could not resolve ProjectViewProvider
-                   |      ProjectViewProvider projectViewProvider,
-                   |      ^
-            """.trimMargin(),
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
-  }
-
-  @Test
-  fun `should parse java symbol not found error`() {
-    // given
-    val output =
-      """
+      server/src/main/java/org/jetbrains/bazel/server/sync/ProjectResolver.java:20: error: symbol not found org.jetbrains.bazel.server.bsp.config.ProjectViewProvider
+      import org.jetbrains.bazel.server.bsp.config.ProjectViewProvider;
+             ^
       server/src/main/java/org/jetbrains/bazel/server/bep/BepServer.java:55: error: cannot find symbol
           return new BepStreamObserver(thi, responseObserver);
                                        ^
         symbol:   variable thi
         location: class BepServer
       """.trimIndent()
-
-    // when
-    val label = Label.parse("//project/src/main/scala/com/example/project:project")
-    val diagnostics = extractDiagnostics(output, label)
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/user/workspace/server/src/main/java/org/jetbrains/bazel/server/bep/BepServer.java")),
-          Label.parse(label.toString()),
-          errorDiagnostic(
-            Position.fromHumanReadable(55, 34),
-            """
-            cannot find symbol
-                return new BepStreamObserver(thi, responseObserver);
-                                             ^
-              symbol:   variable thi
-              location: class BepServer
-            """.trimIndent(),
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
+    ) shouldContainExactly listOf(
+      "ERROR /user/workspace/server/src/main/java/org/jetbrains/bazel/server/sync/ProjectResolver.java:20:8 symbol not found org.jetbrains.bazel.server.bsp.config.ProjectViewProvider [lines 1-3]",
+      "ERROR /user/workspace/server/src/main/java/org/jetbrains/bazel/server/bep/BepServer.java:55:34 cannot find symbol [lines 4-8]",
+    )
   }
 
   @Test
-  fun `should parse multi-line errors`() {
-    val output =
+  fun `clang error with color codes`() {
+    parse("$ESC[1mmain/echo.cc:12:44: $ESC[0m$ESC[0;1;31merror: $ESC[0m$ESC[1muse of undeclared identifier 'x'$ESC[0m") shouldContainExactly listOf(
+      "ERROR /user/workspace/main/echo.cc:12:44 use of undeclared identifier 'x' [line 1]",
+    )
+  }
+
+  @Test
+  fun `gcc warning with a note`() {
+    parse(
       """
-      SEVERE: Compilation failure: compile phase failed:
-      server/server/src/main/kotlin/org/jetbrains/bazel/server/diagnostics/CompilerDiagnosticParser.kt:10:1: error: example error.
-      server/server/src/main/kotlin/org/jetbrains/bazel/server/diagnostics/CompilerDiagnosticParser.kt:57:12: error: none of the following candidates is applicable:
-      fun <T> Pair<T, T>.toList(): List<T>
-      fun <T> Triple<T, T, T>.toList(): List<T>
-      fun <T> Array<out T>.toList(): List<T>
-      fun ByteArray.toList(): List<Byte>
-      fun ShortArray.toList(): List<Short>
-      fun IntArray.toList(): List<Int>
-      fun LongArray.toList(): List<Long>
-      fun FloatArray.toList(): List<Float>
-      fun DoubleArray.toList(): List<Double>
-      fun BooleanArray.toList(): List<Boolean>
-      fun CharArray.toList(): List<Char>
-      fun <T> Enumeration<T>.toList(): List<T>
-      fun <T> Iterable<T>.toList(): List<T>
-      fun <K, V> Map<out K, V>.toList(): List<Pair<K, V>>
-      fun <T> Sequence<T>.toList(): List<T>
-      fun CharSequence.toList(): List<Char>
-                .toList()
-                 ^^^^^^
-      INFO: Build succeeded for only 179 of 366 top-level targets
+      src/main.cc:10:5: warning: 'x' may be used uninitialized [-Wmaybe-uninitialized]
+         10 |   foo(x);
+            |   ^~~~~~
+      src/main.cc:5:9: note: 'x' declared here
+          5 |   int x;
+            |       ^
       """.trimIndent()
-
-    val label = Label.parse("//project/src/main/scala/com/example/project:project")
-    val diagnostics = extractDiagnostics(output, label)
-
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(
-            Path("/user/workspace/server/server/src/main/kotlin/org/jetbrains/bazel/server/diagnostics/CompilerDiagnosticParser.kt"),
-          ),
-          label,
-          errorDiagnostic(
-            Position.fromHumanReadable(10, 1),
-            "example error.",
-          ),
-          errorDiagnostic(
-            Position.fromHumanReadable(57, 12),
-            """
-            none of the following candidates is applicable:
-            fun <T> Pair<T, T>.toList(): List<T>
-            fun <T> Triple<T, T, T>.toList(): List<T>
-            fun <T> Array<out T>.toList(): List<T>
-            fun ByteArray.toList(): List<Byte>
-            fun ShortArray.toList(): List<Short>
-            fun IntArray.toList(): List<Int>
-            fun LongArray.toList(): List<Long>
-            fun FloatArray.toList(): List<Float>
-            fun DoubleArray.toList(): List<Double>
-            fun BooleanArray.toList(): List<Boolean>
-            fun CharArray.toList(): List<Char>
-            fun <T> Enumeration<T>.toList(): List<T>
-            fun <T> Iterable<T>.toList(): List<T>
-            fun <K, V> Map<out K, V>.toList(): List<Pair<K, V>>
-            fun <T> Sequence<T>.toList(): List<T>
-            fun CharSequence.toList(): List<Char>
-                      .toList()
-                       ^^^^^^
-            """.trimIndent(),
-          ),
-        ),
-      )
-
-    diagnostics shouldContainExactlyInAnyOrder expected
+    ) shouldContainExactly listOf(
+      "WARNING /user/workspace/src/main.cc:10:5 'x' may be used uninitialized [-Wmaybe-uninitialized] [lines 1-3]",
+    )
   }
 
   @Test
-  fun `should parse intellij kotlin errors`() {
-    // given
-    val output =
+  fun `Scala 3 errors with color codes`() {
+    parse(
       """
+      |$ESC[31m$ESC[31m-- [E007] Type Mismatch Error: Hello.scala:18:20 -------------------------------$ESC[0m$ESC[0m
+      |$ESC[31m18 |$ESC[0m  def hello3: Int = "Hello"
+      |$ESC[31m$ESC[31m   |$ESC[0m                    ^^^^^^^$ESC[0m
+      |$ESC[31m   |$ESC[0m                    Found:    ("Hello" : String)
+      |$ESC[31m   |$ESC[0m                    Required: Int
+      |$ESC[31m   |$ESC[0m
+      |$ESC[31m   |$ESC[0m longer explanation available when compiling with `-explain`
+      |-- [E006] Not Found Error: drd/messaging/src/main/scala/bots/Bot.scala:143:26
+      |143 |        val messageJson = makeMessage(sendPkt.data)
+      ||                         ^^^^^^^^^^^
+      ||                          Not found: makeMessage
+      |2 errors found
+      """.trimMargin()
+    ) shouldContainExactly listOf(
+      "ERROR /user/workspace/Hello.scala:18:20 Found:    (\"Hello\" : String) [lines 1-7]",
+      "ERROR /user/workspace/drd/messaging/src/main/scala/bots/Bot.scala:143:26 Not found: makeMessage [lines 8-11]",
+    )
+  }
+
+  @Test
+  fun `Scala 3 diagnostics without an explanation id`() {
+    parse(
+      """
+      |-- Error: path/to/file.scala:27:10
+      |27 |  verride type Env = MyEnv
+      |   |          ^^^^
+      |   |          end of statement expected but 'type' found
+      |-- Warning: path/to/file.scala:13:24
+      |13 |import scala.concurrent.ExecutionContext
+      |   |                        ^^^^^^^^^^^^^^^^
+      |   |                        unused import
+      """.trimMargin()
+    ) shouldContainExactly listOf(
+      "ERROR /user/workspace/path/to/file.scala:27:10 end of statement expected but 'type' found [lines 1-4]",
+      "WARNING /user/workspace/path/to/file.scala:13:24 unused import [lines 5-8]",
+    )
+  }
+
+  @Test
+  fun `IntelliJ JVM rules runner errors`() {
+    val specialCharsPathSegment = "path with #!@$%^&(){}[]+=-_"
+    parse(
+      """
+      Javac Runner: Error: cannot find symbol
+        symbol:   variable bar
+        location: class Bar
+        /Users/user/$specialCharsPathSegment/src/Foo.java:106:26
+        code: "bar"
       Kotlinc Runner: Error: Unresolved reference 'foo'.
-        /Users/user/path/to/project/src/Foo.kt:25:90
-      Kotlinc Runner: Error: Unresolved reference 'bar'.
-        /Users/user/path/to/project/src/Foo.kt:44:33
+        /Users/user/project/src/Foo.kt:25:90
       Kotlinc Runner: Error: None of the following candidates is applicable:
       fun <T> Array<out T>.toList(): List<T>
       fun ByteArray.toList(): List<Byte>
-      fun ShortArray.toList(): List<Short>
-      fun <K, V> Map<out K, V>.toList(): List<Pair<K, V>>
-      	/Users/user/path/to/project/src/package/Zoo.kt:31:3
+      	/Users/user/project/src/package/Zoo.kt:31:3
       """.trimIndent()
-
-    // when
-    val label = Label.parse("//plugin-bazel/src/test/java/org/jetbrains/bazel/server/diagnostics:diagnostics")
-
-    val diagnostics =
-      extractDiagnostics(output, label)
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/Users/user/path/to/project/src/Foo.kt")),
-          Label.parse(label.toString()),
-          errorDiagnostic(
-            Position.fromHumanReadable(25, 90),
-            "Unresolved reference 'foo'.",
-          ),
-          errorDiagnostic(
-            Position.fromHumanReadable(44, 33),
-            "Unresolved reference 'bar'.",
-          ),
-        ),
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/Users/user/path/to/project/src/package/Zoo.kt")),
-          Label.parse(label.toString()),
-          errorDiagnostic(
-            Position.fromHumanReadable(31, 3),
-            """
-              None of the following candidates is applicable:
-              fun <T> Array<out T>.toList(): List<T>
-              fun ByteArray.toList(): List<Byte>
-              fun ShortArray.toList(): List<Short>
-              fun <K, V> Map<out K, V>.toList(): List<Pair<K, V>>
-            """.trimIndent(),
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
+    ) shouldContainExactly listOf(
+      "ERROR /Users/user/$specialCharsPathSegment/src/Foo.java:106:26 cannot find symbol [lines 1-4]",
+      "ERROR /Users/user/project/src/Foo.kt:25:90 Unresolved reference 'foo'. [lines 6-7]",
+      "ERROR /Users/user/project/src/package/Zoo.kt:31:3 None of the following candidates is applicable: [lines 8-11]",
+    )
   }
-
-  @Test
-  fun `should parse intellij java errors`() {
-    // given
-    val output =
-      """
-      Javac Runner: Error: cannot find symbol
-        symbol:   variable bar
-        location: class Bar
-        /Users/user/path/to/project/src/Foo.java:106:26
-        code: "bar"
-      Javac Runner: Error: reference to foo is ambiguous
-        both method foo(java.lang.Integer) in Foo and method foo(java.lang.Double) in Foo match
-        /Users/user/path/to/project/src/Foo.java:110:37
-        code: "Foo.foo"
-      Javac Runner: Error: cannot find symbol
-        symbol:   variable zoo
-        location: class Zoo
-        /Users/user/path/to/project/src/package/Zoo.java:33:44
-        code: "zoo"
-      """.trimIndent()
-
-    // when
-    val label = Label.parse("//plugin-bazel/src/test/java/org/jetbrains/bazel/server/diagnostics:diagnostics")
-
-    val diagnostics =
-      extractDiagnostics(output, label)
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/Users/user/path/to/project/src/Foo.java")),
-          Label.parse(label.toString()),
-          errorDiagnostic(
-            Position.fromHumanReadable(106, 26),
-            """
-              cannot find symbol
-                symbol:   variable bar
-                location: class Bar
-            """.trimIndent(),
-          ),
-          errorDiagnostic(
-            Position.fromHumanReadable(110, 37),
-            """
-              reference to foo is ambiguous
-                both method foo(java.lang.Integer) in Foo and method foo(java.lang.Double) in Foo match
-            """.trimIndent(),
-          ),
-        ),
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/Users/user/path/to/project/src/package/Zoo.java")),
-          Label.parse(label.toString()),
-          errorDiagnostic(
-            Position.fromHumanReadable(33, 44),
-            """
-              cannot find symbol
-                symbol:   variable zoo
-                location: class Zoo
-            """.trimIndent(),
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
-  }
-
-  @Test
-  fun `should parse intellij errors with special characters in path`() {
-    // given
-    val specialCharsPathSegment = "path with #!@$%^&(){}[]+=-_"
-    val output =
-      """
-      Javac Runner: Error: cannot find symbol
-        symbol:   variable bar
-        location: class Bar
-        /Users/user/$specialCharsPathSegment/to/project/src/Foo.java:106:26
-        code: "bar"
-      Javac Runner: Error: cannot find symbol
-        symbol:   variable zoo
-        location: class Zoo
-        /Users/user/$specialCharsPathSegment/to/project/src/package/Zoo.java:33:44
-        code: "zoo"  
-      Kotlinc Runner: Error: Unresolved reference 'foo'.
-        /Users/user/$specialCharsPathSegment/to/project/src/Foo.kt:25:90
-      """.trimIndent()
-
-    // when
-    val label = Label.parse("//plugin-bazel/src/test/java/org/jetbrains/bazel/server/diagnostics:diagnostics")
-
-    val diagnostics =
-      extractDiagnostics(output, label)
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/Users/user/$specialCharsPathSegment/to/project/src/Foo.java")),
-          Label.parse(label.toString()),
-          errorDiagnostic(
-            Position.fromHumanReadable(106, 26),
-            """
-              cannot find symbol
-                symbol:   variable bar
-                location: class Bar
-            """.trimIndent(),
-          ),
-        ),
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/Users/user/$specialCharsPathSegment/to/project/src/package/Zoo.java")),
-          Label.parse(label.toString()),
-          errorDiagnostic(
-            Position.fromHumanReadable(33, 44),
-            """
-              cannot find symbol
-                symbol:   variable zoo
-                location: class Zoo
-            """.trimIndent(),
-          ),
-        ),
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("/Users/user/$specialCharsPathSegment/to/project/src/Foo.kt")),
-          Label.parse(label.toString()),
-          errorDiagnostic(
-            position = Position.fromHumanReadable(25, 90),
-            message = "Unresolved reference 'foo'.",
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
-  }
-
 
   @Test
   @EnabledOnOs(OS.WINDOWS)
-  fun `BUILD file error with Windows drive letter in path`() {
-    // given
-    val output =
-      """
-        [0;31;91mERROR: [0mZ:/buildagent/work/89e70edcf4afcfd6/out/ide-tests/cache/projects/unpacked/simplebazelprojectsfortesting/importrunconfigurations/BUILD:6:13: in something_something rule ... visibility ...
-      """.trimIndent()
-
-    // when
-    val label = Label.parse("//:calculator")
-
-    val diagnostics =
-      extractDiagnostics(output, label, isCommandLineFormattedOutput = true)
-
-    // then
-    val expected =
-      listOf(
-        publishDiagnosticsParams(
-          TextDocumentIdentifier(Path("Z:/buildagent/work/89e70edcf4afcfd6/out/ide-tests/cache/projects/unpacked/simplebazelprojectsfortesting/importrunconfigurations/BUILD")),
-          label,
-          errorDiagnostic(
-            Position.fromHumanReadable(6, 13),
-            """
-               in something_something rule ... visibility ...
-            """.trimIndent(),
-          ),
-        ),
-      )
-    diagnostics shouldContainExactlyInAnyOrder expected
+  fun `Bazel error with a Windows drive letter in the path`() {
+    parse("ERROR: Z:/buildagent/work/project/BUILD:6:13: in something_something rule ... visibility ...") shouldContainExactly listOf(
+      "ERROR Z:/buildagent/work/project/BUILD:6:13 in something_something rule ... visibility ... [line 1]",
+    )
   }
 
-  private fun publishDiagnosticsParams(
-    textDocument: TextDocumentIdentifier?,
-    buildTarget: Label,
-    vararg diagnostics: Triple<Position, String, DiagnosticSeverity>,
-  ): PublishDiagnosticsParams =
-    PublishDiagnosticsParams(
-      TaskGroupId.EMPTY.task("task-id"),
-      textDocument,
-      buildTarget,
-      diagnostics = diagnostics.map {
-        Diagnostic(
-          position = it.first,
-          message = it.second,
-          fileLocation = textDocument?.path,
-          targetLabel = buildTarget,
-          level = it.third,
-        )
-      },
-      reset = true,
-    )
+  private fun parse(output: String): List<String> {
+    val events = CopyOnWriteArrayList<MessageEvent>()
+    val listener = BuildProgressListener { _, event -> events.add(event as MessageEvent) }
+    val parser = BazelOutputParserProvider.createOutputParser(Path("/user/workspace"), "task", listener.asMulticaster("build"))
+    runBlocking {
+      for ((index, line) in output.lines().withIndex()) {
+        parser.notifyTextAvailable(BuildOutputText.createOutputText(index + 1, AnsiEscapeCodes.strip(line) + "\n"))
+      }
+      parser.close()
+    }
+    return events.map { it.render() }
+  }
 
-  private fun errorDiagnostic(position: Position, message: String): Triple<Position, String, DiagnosticSeverity> =
-    Triple(position, message, DiagnosticSeverity.ERROR)
-
-  private fun warningDiagnostic(position: Position, message: String): Triple<Position, String, DiagnosticSeverity> =
-    Triple(position, message, DiagnosticSeverity.WARNING)
-
-  private fun extractDiagnostics(
-    output: String,
-    buildTarget: Label,
-    isCommandLineFormattedOutput: Boolean = false,
-  ): List<PublishDiagnosticsParams> =
-    DiagnosticsService(workspacePath)
-      .extractDiagnostics(
-        output.lines(),
-        buildTarget,
-        TaskGroupId.EMPTY.task("task-id"),
-        isCommandLineFormattedOutput,
-      )
+  private fun MessageEvent.render(): String {
+    val position = (this as? FileMessageEvent)?.filePosition
+      ?.let { "${it.path!!.invariantSeparatorsPathString}:${it.startLine + 1}:${it.startColumn + 1}" }
+      ?: "-"
+    val lines = outputIds.map { it as Int }
+    val range = if (lines.size == 1) "line ${lines.single()}" else "lines ${lines.first()}-${lines.last()}"
+    return "$kind $position $message [$range]"
+  }
 }

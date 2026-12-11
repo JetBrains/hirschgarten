@@ -125,6 +125,27 @@ class AbsoluteAndRelativePathsConsoleFilterTest {
   }
 
   @Test
+  fun `should match a javac path with a line and without a column`() {
+    // given
+    val relativePath = "src/com/example/CalculatorTest.java"
+    val path = createPathInProject(relativePath)
+
+    val line = "$relativePath:10: error: not a statement\n"
+
+    // when
+    val result = filter.applyFilter(line, line.length)
+
+    // then
+    result.resultItems.size shouldBe 1
+    result.resultItems[0].shouldHave(
+      expectedStartOffset = 0,
+      expectedEndOffset = "$relativePath:10".length,
+      expectedPath = path,
+      expectedLine = 9,
+    )
+  }
+
+  @Test
   @EnabledOnOs(OS.WINDOWS)
   fun `should match a windows absolute path with a drive letter and coordinates`() {
     // given

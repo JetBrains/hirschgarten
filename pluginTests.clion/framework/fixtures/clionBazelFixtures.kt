@@ -21,6 +21,7 @@ import org.jetbrains.bazel.test.framework.BazelTestCaches.testCacheRoot
 import org.jetbrains.bazel.test.framework.ExpectedWarning
 import org.jetbrains.bazel.test.framework.assertLastSyncSucceeded
 import org.jetbrains.bazel.test.framework.bazelProjectFixture
+import org.jetbrains.bazel.test.framework.expectedWarnings
 import org.jetbrains.bazel.test.framework.writeProjectView
 import java.net.URI
 import java.nio.file.Path
@@ -48,7 +49,7 @@ import kotlin.time.Duration.Companion.minutes
  * The test project can resolve modules from the local test registry, [BazelPathManager.testRegistry],
  * for example the `cc_false_toolchain`.
  *
- * The setup fails when the sync reports a warning or an error.
+ * The setup fails when the sync reports a warning or an error that no entry of [expectedWarnings] matches.
  *
  * For the backend to actually come up, `RESHARPER_HOST_BIN` must point at a built `dotnet/Bin.RiderBackend`.
  */
@@ -58,6 +59,7 @@ internal fun clionBazelProjectFixture(
   bazelVersion: String,
   buildProject: Boolean = false,
   jvmToolchains: Boolean = false,
+  expectedWarnings: List<ExpectedWarning> = emptyList(),
   configure: ProjectViewBuilder.() -> Unit = {},
 ): TestFixture<Project> = clionBazelProjectFixture(
   projectsRoot = BazelPathManager.clionTestProjectsRoot,
@@ -67,7 +69,7 @@ internal fun clionBazelProjectFixture(
   buildProject = buildProject,
   jvmToolchains = jvmToolchains,
   awaitSymbols = true,
-  expectedWarnings = emptyList(),
+  expectedWarnings = expectedWarnings,
   configure = configure,
 )
 
@@ -149,7 +151,7 @@ private fun clionBazelProjectFixture(
       ) { writeProjectView(it, projectView) }.init()
     },
     waitForSymbols = { project ->
-      assertLastSyncSucceeded(project, allowWarnings = false, expectedWarnings = expectedWarnings)
+      assertLastSyncSucceeded(project, allowWarnings = false, expectedWarnings = expectedWarnings + TEST_ENVIRONMENT_WARNINGS)
       if (!awaitSymbols) return@setUpClionBazelProject
 
       LOG.info("Waiting for symbols to load")
@@ -185,5 +187,10 @@ internal suspend fun <T> setUpClionBazelProject(
 }
 
 private val CLION_BAZEL_SETUP_TIMEOUT = 20.minutes
+
+/** The test environment of Bazel sets `JAVA_TOOL_OPTIONS`, and the Bazel server of each sync ignores it with a warning. */
+private val TEST_ENVIRONMENT_WARNINGS = expectedWarnings {
+  expect { equalTo("ignoring JAVA_TOOL_OPTIONS in environment.") }
+}
 
 private val LOG = fileLogger()

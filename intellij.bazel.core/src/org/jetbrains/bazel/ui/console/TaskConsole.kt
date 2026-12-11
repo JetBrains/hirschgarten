@@ -1,19 +1,27 @@
 package org.jetbrains.bazel.ui.console
 
 import com.intellij.build.BuildProgressListener
+import com.intellij.build.BuildViewSettingsProvider
 import com.intellij.build.DefaultBuildDescriptor
 import com.intellij.build.FilePosition
+import com.intellij.build.events.BuildEvent
 import com.intellij.build.events.EventResult
 import com.intellij.build.events.FailureResult
+import com.intellij.build.events.FileMessageEvent
 import com.intellij.build.events.MessageEvent
+import com.intellij.build.events.OutputBuildEvent
+import com.intellij.build.events.OutputId
+import com.intellij.build.events.OutputReferenceEvent
 import com.intellij.build.events.StartBuildEvent
 import com.intellij.build.events.impl.FailureResultImpl
 import com.intellij.build.events.impl.FileMessageEventImpl
 import com.intellij.build.events.impl.FinishBuildEventImpl
 import com.intellij.build.events.impl.FinishEventImpl
 import com.intellij.build.events.impl.MessageEventImpl
-import com.intellij.build.events.impl.OutputBuildEventImpl
 import com.intellij.build.events.impl.ProgressBuildEventImpl
+import com.intellij.build.output.BuildOutputMulticaster.Companion.asMulticaster
+import com.intellij.build.output.BuildOutputParserDispatcher
+import com.intellij.build.output.BuildOutputText
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
@@ -22,6 +30,7 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.util.causeChain
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.action.SuspendableAction
 import org.jetbrains.bazel.config.BazelPluginBundle
@@ -29,16 +38,19 @@ import org.jetbrains.bazel.config.BazelPluginConstants
 import org.jetbrains.bazel.progress.ConsoleService
 import org.jetbrains.bazel.progress.ShowConsole
 import org.jetbrains.bazel.progress.TaskConsole
-import org.jetbrains.bazel.sync.status.SyncStatusListener
+import org.jetbrains.bazel.server.bep.AnsiEscapeCodes
 import org.jetbrains.bazel.sync.status.isSyncInProgress
+import org.jetbrains.bazel.sync.workspace.snapshot.workspaceSnapshotOrNull
 import org.jetbrains.bsp.protocol.TaskId
 import java.nio.file.Path
+import kotlin.io.path.Path
+import kotlin.io.path.exists
 
 @ApiStatus.Internal
 abstract class BaseTaskConsole(
-  private val taskView: BuildProgressListener,
-  private val basePath: String,
   private val project: Project,
+  private val basePath: String,
+  private val taskView: BuildProgressListener,
 ) : TaskConsole {
   companion object {
     private val log = logger<BaseTaskConsole>()
@@ -48,6 +60,11 @@ abstract class BaseTaskConsole(
   private val taskFailures: MutableMap<TaskId, MutableSet<Throwable>> = linkedMapOf()
   private val subtaskParentMap: MutableMap<TaskId, TaskId> = linkedMapOf()
   private val subtaskMessageMap: MutableMap<TaskId, String> = linkedMapOf()
+  private val outputParsers: MutableMap<TaskId, BuildOutputParserDispatcher> = hashMapOf()
+  private val workspaceRoot = Path(basePath)
+
+  protected open val showOutputErrorsAsWarnings: Boolean
+    get() = false
 
   @Synchronized
   override fun startTask(
@@ -97,7 +114,11 @@ abstract class BaseTaskConsole(
     }
     addRedoActionToDescriptor(taskDescriptor, redoAction)
     addCancelActionToDescriptor(taskId, taskDescriptor, cancelAction)
-    val startEvent = StartBuildEvent.builder(message, taskDescriptor).build()
+    val startEvent = StartBuildEvent.builder(message, taskDescriptor)
+      .withBuildViewSettings(object : BuildViewSettingsProvider {
+        override fun isSingleBuildConsoleView(): Boolean = true
+      })
+      .build()
     taskView.onEvent(taskId, startEvent)
   }
 
@@ -145,6 +166,7 @@ abstract class BaseTaskConsole(
       }
     }
     finishChildrenSubtasks(taskId, result)
+    closeOutputParser(taskId)
     tasksInProgress.remove(taskId)
     taskFailures.remove(taskId)
     subtaskParentMap.entries.removeAll { findActiveRootTaskId(it.value) == taskId }
@@ -198,6 +220,7 @@ abstract class BaseTaskConsole(
 
     val resultWithoutShownErrors = withoutShownError(rootTask, result)
     finishChildrenSubtasks(subtaskId, result)
+    closeOutputParser(subtaskId)
     val event = FinishEventImpl(subtaskId, null, System.currentTimeMillis(), messageToDisplay, resultWithoutShownErrors)
     taskView.onEvent(rootTask, event)
 
@@ -261,8 +284,8 @@ abstract class BaseTaskConsole(
           subtaskId,
           severity,
           null,
-          prepareTextToPrint(message),
-          description ?: prepareTextToPrint(message),
+          message,
+          description ?: message,
         )
       }
       else {
@@ -270,7 +293,7 @@ abstract class BaseTaskConsole(
           subtaskId,
           severity,
           null,
-          prepareTextToPrint(message),
+          message,
           description,
           filePosition,
         )
@@ -281,36 +304,50 @@ abstract class BaseTaskConsole(
 
   @Synchronized
   override fun addMessage(taskId: TaskId, message: String) {
-    if (message.isBlank()) return
+    if (message.isEmpty()) return
     val rootTaskId = findActiveRootTaskId(taskId) ?: return
     val activeTaskId = findActiveTaskId(taskId) ?: return
-    doAddMessage(activeTaskId, message)
+    val outputId = OutputId()
+    taskView.onEvent(rootTaskId, OutputBuildEvent.builder(message).withId(outputId).build())
+    for (subtaskId in generateSequence(activeTaskId) { subtaskParentMap[it] }.takeWhile { it in subtaskParentMap }) {
+      taskView.onEvent(rootTaskId, OutputReferenceEvent.builder(subtaskId, listOf(outputId)).build())
+    }
+    val outputParser = outputParsers.getOrPut(activeTaskId) {
+      val realWorkspaceRoot = runCatching { workspaceRoot.toRealPath() }.getOrDefault(workspaceRoot)
+      val parserListener = BuildProgressListener { buildId, event ->
+        if (event.isWarningOutsideUserCode(realWorkspaceRoot)) return@BuildProgressListener
+        taskView.onEvent(buildId, if (showOutputErrorsAsWarnings) event.errorAsWarning() else event)
+      }
+      // before the first sync, the execution root is unknown
+      val parserRoot = project.workspaceSnapshotOrNull?.bazelInfo?.execRoot ?: workspaceRoot
+      BazelOutputParserProvider.createOutputParser(parserRoot, activeTaskId, parserListener.asMulticaster(rootTaskId))
+    }
+    runBlocking { outputParser.notifyTextAvailable(BuildOutputText.createOutputText(outputId, AnsiEscapeCodes.strip(message))) }
   }
 
-  private fun doAddMessage(taskId: TaskId, message: String) {
-    if (tasksInProgress.contains(taskId)) {
-      sendMessageEvent(taskId, message)
-    }
-    else if (subtaskParentMap.containsKey(taskId)) {
-      sendMessageEvent(taskId, message)
-      sendMessageToAncestors(taskId, message)
-    }
+  private fun BuildEvent.isWarningOutsideUserCode(realWorkspaceRoot: Path): Boolean {
+    if (this !is FileMessageEvent || kind != MessageEvent.Kind.WARNING) return false
+    val path = filePosition.path ?: return false
+    return !path.exists() || !path.startsWith(realWorkspaceRoot)
   }
 
-  private fun sendMessageToAncestors(taskId: TaskId, message: String) {
-    val parentTask = subtaskParentMap[taskId]
-    if (parentTask != null) {
-      sendMessageEvent(parentTask, message)
-      sendMessageToAncestors(parentTask, message)
-    }
+  private fun BuildEvent.errorAsWarning(): BuildEvent {
+    if (this !is MessageEvent || kind != MessageEvent.Kind.ERROR) return this
+    return MessageEvent.builder(message, MessageEvent.Kind.WARNING)
+      .withId(id)
+      .withParentId(parentId)
+      .withTime(eventTime)
+      .withHint(hint)
+      .withDescription(description)
+      .withGroup(group)
+      .withOutputIds(outputIds)
+      .withFilePosition((this as? FileMessageEvent)?.filePosition)
+      .build()
   }
 
-  private fun sendMessageEvent(taskId: TaskId, message: String) {
-    val subtaskId = if (tasksInProgress.contains(taskId)) null else taskId
-    val event = OutputBuildEventImpl(subtaskId, message, true)
-    findActiveRootTaskId(taskId)?.let { rootTaskId ->
-      taskView.onEvent(rootTaskId, event)
-    }
+  private fun closeOutputParser(taskId: TaskId) {
+    val outputParser = outputParsers.remove(taskId) ?: return
+    runBlocking { outputParser.close() }
   }
 
   private fun findActiveTaskId(taskId: TaskId): TaskId? {
@@ -333,23 +370,10 @@ abstract class BaseTaskConsole(
     return null
   }
 
-  private fun prepareTextToPrint(text: String): String = if (text.endsWith("\n")) text else text + "\n"
-
   private inner class CancelAction(private val doCancelAction: () -> Unit, private val taskId: TaskId) :
     DumbAwareAction({ BazelPluginBundle.message("cancel.action.text") }, AllIcons.Actions.Suspend) {
     @Volatile
     private var cancelActionActivated = false
-
-    init {
-      project.messageBus.connect().subscribe(
-        SyncStatusListener.TOPIC,
-        object : SyncStatusListener {
-          override fun syncStarted() {}
-
-          override fun syncFinished(canceled: Boolean) {}
-        },
-      )
-    }
 
     override fun actionPerformed(e: AnActionEvent) {
       cancelActionActivated = true
@@ -365,10 +389,14 @@ abstract class BaseTaskConsole(
 }
 
 internal class SyncTaskConsole(
-  taskView: BuildProgressListener,
-  basePath: String,
   project: Project,
-) : BaseTaskConsole(taskView, basePath, project) {
+  basePath: String,
+  taskView: BuildProgressListener,
+) : BaseTaskConsole(project, basePath, taskView) {
+  // A few failing targets do not fail the sync, so we don't want to alarm the user with errors.
+  override val showOutputErrorsAsWarnings: Boolean
+    get() = true
+
   override fun calculateRedoAction(redoAction: (suspend () -> Unit)?): AnAction =
     object : SuspendableAction({ BazelPluginBundle.message("resync.action.text") }, AllIcons.Actions.Refresh) {
       @Volatile
@@ -386,10 +414,10 @@ internal class SyncTaskConsole(
 }
 
 internal class BuildTaskConsole(
-  taskView: BuildProgressListener,
-  basePath: String,
   project: Project,
-) : BaseTaskConsole(taskView, basePath, project) {
+  basePath: String,
+  taskView: BuildProgressListener,
+) : BaseTaskConsole(project, basePath, taskView) {
   override fun calculateRedoAction(redoAction: (suspend () -> Unit)?): AnAction =
     object : SuspendableAction({ BazelPluginBundle.message("rebuild.action.text") }, AllIcons.Actions.Compile) {
       @Volatile

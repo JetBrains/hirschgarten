@@ -6,6 +6,7 @@ import com.intellij.driver.sdk.ui.components.UiComponent
 import com.intellij.driver.sdk.ui.components.UiComponent.Companion.waitFound
 import com.intellij.driver.sdk.ui.components.common.GutterUiComponent
 import com.intellij.driver.sdk.ui.components.common.IdeaFrameUI
+import com.intellij.driver.sdk.ui.components.common.JEditorUiComponent
 import com.intellij.driver.sdk.ui.components.common.editorTabs
 import com.intellij.driver.sdk.ui.components.common.gutter
 import com.intellij.driver.sdk.ui.components.elements.ActionButtonUi
@@ -181,32 +182,28 @@ private val RUN_CONSOLE_TIMEOUT = 3.minutes
 
 /**
  * Waits until a console in the IDE frame shows a line that contains [text].
+ * The wait reads the document of each console, because the console shows only the lines in its viewport.
  *
- * A Bazel run first builds its target in the Build tool window, and its console appears only when the run starts.
- * So the wait covers the build, and it looks up the consoles again on each poll.
- *
- * A failed build brings the Build tool window to the front, which hides the run console.
- * With [showRunToolWindow], each poll brings the Run tool window to the front again.
+ * The wait reads the run consoles and the build console, because a Bazel run shows its build output in the build console.
+ * The run console appears only when the run starts. So the wait covers the build, and it looks up the consoles again on each poll.
  */
-fun IdeaFrameUI.waitForConsoleText(text: String, timeout: Duration = RUN_CONSOLE_TIMEOUT, showRunToolWindow: Boolean = false) {
+fun IdeaFrameUI.waitForConsoleText(text: String, timeout: Duration = RUN_CONSOLE_TIMEOUT) {
   waitFor(
     message = "A console shows '$text'",
     timeout = timeout,
     interval = 1.seconds,
     errorMessage = { lines -> "No console shows '$text'. The last console lines: ${lines.takeLast(10).map { it.takeLast(500) }}" },
-    getter = {
-      if (showRunToolWindow && !leftToolWindowToolbar.runButton.isToolWindowVisible()) {
-        leftToolWindowToolbar.runButton.open()
-      }
-      consoleTexts()
-    },
+    getter = { consoleTexts() },
     checker = { lines -> lines.any { text in it } },
   )
 }
 
 private fun IdeaFrameUI.consoleTexts(): List<String> =
-  xx("//div[@class='ConsoleViewImpl']").list().flatMap { console ->
-    runCatching { console.getAllTexts().map { it.text } }.getOrDefault(emptyList())
+  xx(
+    "//div[@class='ConsoleViewImpl' or @class='BuildTextConsoleView']//div[@class='EditorComponentImpl']",
+    JEditorUiComponent::class.java,
+  ).list().flatMap { editor ->
+    runCatching { editor.text.lines() }.getOrDefault(emptyList())
   }
 
 private data class DebuggerPauseState(

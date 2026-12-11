@@ -20,10 +20,8 @@ import org.jetbrains.bazel.test.framework.bazelSyncCodeInsightFixture
 import org.jetbrains.bazel.test.framework.checkHighlighting
 import org.jetbrains.bazel.test.framework.enableGoHighlighting
 import org.jetbrains.bsp.protocol.BazelTaskEventsHandler
-import org.jetbrains.bsp.protocol.CachedTestLog
 import org.jetbrains.bsp.protocol.CoverageReport
 import org.jetbrains.bsp.protocol.LogMessageParams
-import org.jetbrains.bsp.protocol.PublishDiagnosticsParams
 import org.jetbrains.bsp.protocol.TaskFinishParams
 import org.jetbrains.bsp.protocol.TaskGroupId
 import org.jetbrains.bsp.protocol.TaskStartParams
@@ -83,11 +81,8 @@ internal class GoWorkspaceTest {
     override fun onBuildLogMessage(params: LogMessageParams) {
       logMessages.add(params)
     }
-
-    override fun onBuildPublishDiagnostics(params: PublishDiagnosticsParams) {}
     override fun onBuildTaskStart(params: TaskStartParams) {}
     override fun onBuildTaskFinish(params: TaskFinishParams) {}
     override fun onPublishCoverageReport(report: CoverageReport) {}
-    override fun onCachedTestLog(testLog: CachedTestLog) {}
   }
 }

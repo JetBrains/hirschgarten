@@ -1,6 +1,5 @@
 package org.jetbrains.bazel.taskEvents
 
-import com.intellij.build.events.MessageEvent.Kind
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
@@ -9,15 +8,13 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.fus.BazelBuildMetricsCollector
 import org.jetbrains.bsp.protocol.BazelInvocationMetrics
 import org.jetbrains.bsp.protocol.BazelTaskEventsHandler
-import org.jetbrains.bsp.protocol.CachedTestLog
 import org.jetbrains.bsp.protocol.CoverageReport
-import org.jetbrains.bsp.protocol.DiagnosticSeverity
 import org.jetbrains.bsp.protocol.LogMessageParams
-import org.jetbrains.bsp.protocol.PublishDiagnosticsParams
 import org.jetbrains.bsp.protocol.TaskFinishParams
 import org.jetbrains.bsp.protocol.TaskGroupId
 import org.jetbrains.bsp.protocol.TaskId
 import org.jetbrains.bsp.protocol.TaskStartParams
+import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 
 @Service(Service.Level.PROJECT)
@@ -81,47 +78,21 @@ class BazelTaskEventsService(private val project: Project) : BazelTaskEventsHand
       onLogMessage(originId, message)
     }
   }
-
-  override fun onBuildPublishDiagnostics(params: PublishDiagnosticsParams) {
-    withListener(params.taskId) {
-      params.diagnostics.forEach { diag ->
-        val summary = diag.message.split('\n').take(2).joinToString(" ")
-        val labelReference = if (diag.targetLabel.isSynthetic) "" else "\n\nLabel: ${diag.targetLabel}"
-        onDiagnostic(
-          params.taskId,
-          params.textDocument?.path,
-          params.buildTarget,
-          diag.position.line,
-          diag.position.character,
-          when (diag.level) {
-            DiagnosticSeverity.ERROR -> Kind.ERROR
-            DiagnosticSeverity.WARNING -> Kind.WARNING
-            DiagnosticSeverity.INFORMATION -> Kind.INFO
-            DiagnosticSeverity.HINT -> Kind.INFO
-            null -> Kind.SIMPLE
-          },
-          summary,
-          diag.message + labelReference,
-        )
-      }
-    }
-  }
-
   override fun onPublishCoverageReport(report: CoverageReport) {
     withListener(report.taskId) {
       onPublishCoverageReport(report.coverageReport)
     }
   }
 
-  override fun onCachedTestLog(testLog: CachedTestLog) {
-    withListener(testLog.taskId) {
-      onCachedTestLog(testLog.testLog)
-    }
-  }
-
   override fun onTestConsoleOutput(taskId: TaskId, text: String, isError: Boolean) {
     withListener(taskId) {
       onTestConsoleOutput(text, isError)
+    }
+  }
+
+  override fun onCachedTestLog(taskId: TaskId, testLog: Path) {
+    withListener(taskId) {
+      onCachedTestLog(testLog)
     }
   }
 

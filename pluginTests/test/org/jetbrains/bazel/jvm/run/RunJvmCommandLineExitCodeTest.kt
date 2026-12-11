@@ -1,6 +1,7 @@
 package org.jetbrains.bazel.jvm.run
 
 import com.intellij.execution.configurations.GeneralCommandLine
+import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -27,7 +28,7 @@ class RunJvmCommandLineExitCodeTest {
   }
 }
 
-internal class MockBazelProcessHandler(project: Project) : BazelProcessHandler(project, CompletableDeferred(0)) {
+internal class MockBazelProcessHandler(project: Project) : BazelProcessHandler(project, DefaultRunExecutor.getRunExecutorInstance(), CompletableDeferred(0)) {
   var latestText: String = ""
 
   override fun notifyTextAvailable(text: String, outputType: Key<*>) {

@@ -108,8 +108,8 @@ class TestConsoleService(project: Project) : ConsoleService, Disposable {
   override fun dispose() {}
 
   init {
-    buildConsole = TestTaskConsole(recordingListener(), "", project)
-    syncConsole = TestTaskConsole(recordingListener(), "", project)
+    buildConsole = TestTaskConsole(project, recordingListener(), "")
+    syncConsole = TestTaskConsole(project, recordingListener(), "")
   }
 
   /** Stores and logs each event. It shows no build view, so no work of a build view stays on the EDT after the test. */

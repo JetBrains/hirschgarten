@@ -19,15 +19,15 @@ internal class DefaultConsoleService(project: Project) : ConsoleService {
 
     buildConsole =
       BuildTaskConsole(
-        project.getService(BuildViewManager::class.java),
-        basePath,
         project,
+        basePath,
+        project.getService(BuildViewManager::class.java),
       )
     syncConsole =
       SyncTaskConsole(
-        project.getService(SyncViewManager::class.java),
-        basePath,
         project,
+        basePath,
+        project.getService(SyncViewManager::class.java),
       )
   }
 }

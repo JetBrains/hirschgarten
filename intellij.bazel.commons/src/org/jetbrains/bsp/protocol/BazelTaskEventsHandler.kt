@@ -1,6 +1,7 @@
 package org.jetbrains.bsp.protocol
 
 import org.jetbrains.annotations.ApiStatus
+import java.nio.file.Path
 
 interface BazelTaskEventsHandler {
   @ApiStatus.Internal
@@ -10,14 +11,14 @@ interface BazelTaskEventsHandler {
 
   @ApiStatus.Internal
   fun onBuildLogMessage(params: LogMessageParams)
-  fun onBuildPublishDiagnostics(params: PublishDiagnosticsParams)
   @ApiStatus.Internal
   fun onPublishCoverageReport(report: CoverageReport)
-  @ApiStatus.Internal
-  fun onCachedTestLog(testLog: CachedTestLog)
 
   @ApiStatus.Internal
   fun onTestConsoleOutput(taskId: TaskId, text: String, isError: Boolean) {}
+
+  @ApiStatus.Internal
+  fun onCachedTestLog(taskId: TaskId, testLog: Path) {}
 
   /**
    * Reports metrics derived from a finished Bazel invocation (analysis-cache discards, action cache hits).

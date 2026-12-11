@@ -9,6 +9,7 @@ import java.nio.file.Path
 class BazelTestTaskListener(handler: ProcessHandler, private val coverageReportListener: ((Path) -> Unit)? = null) :
   BazelRunTaskListener(handler) {
   override fun onTestConsoleOutput(text: String, isError: Boolean) {
+    showRunContent()
     handler.notifyTextAvailable(text.toStringWithNewline(), if (isError) ProcessOutputType.STDERR else ProcessOutputType.STDOUT)
   }
 

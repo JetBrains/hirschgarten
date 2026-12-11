@@ -27,6 +27,7 @@ import org.jetbrains.bazel.server.BazelServerFacade
 import org.jetbrains.bazel.target.ModuleTargetService
 import org.jetbrains.bazel.taskEvents.BazelTaskListener
 import org.jetbrains.bsp.protocol.CompileParams
+import org.jetbrains.bsp.protocol.RunResult
 import java.nio.file.LinkOption
 import java.nio.file.Path
 
@@ -54,8 +55,9 @@ class PythonDebugCommandLineState(
         taskId = taskGroupId.task("py-debug"),
         arguments = PythonDebugUtils.buildPythonDebugBazelArguments(allFlags, additionalBazelParams),
       )
-    server.buildTargetCompile(buildParams)
-    return 0
+    return withBuildConsoleTask(buildParams.taskId) {
+      RunResult(buildParams.taskId, exitCode = 0, buildStatus = server.buildTargetCompile(buildParams).statusCode)
+    }
   }
 
   suspend fun asPythonState(): PythonCommandLineState = PythonScriptCommandLineState(pythonConfig(), environment)

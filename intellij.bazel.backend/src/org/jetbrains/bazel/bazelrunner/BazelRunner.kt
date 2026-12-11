@@ -11,7 +11,6 @@ import org.jetbrains.bazel.languages.projectview.buildFlags
 import org.jetbrains.bazel.sync.BazelEnvironmentService
 import org.jetbrains.bazel.workspace.BazelExecutableProvider
 import org.jetbrains.bsp.protocol.BazelTaskEventsHandler
-import org.jetbrains.bsp.protocol.BazelTaskLogger
 import org.jetbrains.bsp.protocol.TaskId
 import org.jetbrains.bsp.protocol.asLogger
 import java.nio.file.Path
@@ -157,17 +156,9 @@ class BazelRunner(
     return command
   }
 
-  fun runBazelCommand(
-    command: BazelCommand,
-    taskId: TaskId?,
-    logProcessOutput: Boolean = true,
-  ): BazelProcess = runBazelCommand(command.buildExecutionDescriptor(), taskId, logProcessOutput)
+  fun runBazelCommand(command: BazelCommand, taskId: TaskId?): BazelProcess = runBazelCommand(command.buildExecutionDescriptor(), taskId)
 
-  fun runBazelCommand(
-    executionDescriptor: BazelCommandExecutionDescriptor,
-    taskId: TaskId?,
-    logProcessOutput: Boolean = true,
-  ): BazelProcess {
+  fun runBazelCommand(executionDescriptor: BazelCommandExecutionDescriptor, taskId: TaskId?): BazelProcess {
     val finishCallback = executionDescriptor.finishCallback
     val processArgs = executionDescriptor.command
     val environment = executionDescriptor.environment
@@ -177,14 +168,13 @@ class BazelRunner(
       val log = "${envToString(environment)} ${argsToString(processArgs)}"
       taskLogger.info(log)
     }
-    val outputLogger = taskLogger?.let { if (logProcessOutput) it else BazelTaskLoggerWithoutProcessOutput(delegate = it) }
 
     val process = bazelProcessLauncher.launchProcess(executionDescriptor)
 
     return BazelProcess(
       process,
       executionDescriptor.redirectErrorStream,
-      outputLogger,
+      taskLogger,
       finishCallback,
     ).also {
       BazelLog.write {
@@ -199,10 +189,4 @@ class BazelRunner(
   private fun envToString(environment: Map<String, String>): String = environment
     .entries
     .joinToString(" ") { "${it.key}=${BazelLogMasking.maskEnvValue(it.key, it.value)}" }
-}
-
-private class BazelTaskLoggerWithoutProcessOutput(private val delegate: BazelTaskLogger) : BazelTaskLogger by delegate {
-  override fun message(message: String) {
-    // Do nothing
-  }
 }

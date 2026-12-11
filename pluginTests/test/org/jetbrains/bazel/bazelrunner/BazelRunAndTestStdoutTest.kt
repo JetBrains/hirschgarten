@@ -9,11 +9,9 @@ import org.jetbrains.bazel.languages.projectview.ProjectView
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.testproject.finishedProcess
 import org.jetbrains.bsp.protocol.BazelTaskEventsHandler
-import org.jetbrains.bsp.protocol.CachedTestLog
 import org.jetbrains.bsp.protocol.CoverageReport
 import org.jetbrains.bsp.protocol.LogMessageParams
 import org.jetbrains.bsp.protocol.MessageType
-import org.jetbrains.bsp.protocol.PublishDiagnosticsParams
 import org.jetbrains.bsp.protocol.TaskFinishParams
 import org.jetbrains.bsp.protocol.TaskGroupId
 import org.jetbrains.bsp.protocol.TaskStartParams
@@ -36,11 +34,7 @@ class BazelRunAndTestStdoutTest {
       messages.add(params)
     }
 
-    override fun onBuildPublishDiagnostics(params: PublishDiagnosticsParams) {}
-
     override fun onPublishCoverageReport(report: CoverageReport) {}
-
-    override fun onCachedTestLog(testLog: CachedTestLog) {}
   }
 
   private fun createRunner(

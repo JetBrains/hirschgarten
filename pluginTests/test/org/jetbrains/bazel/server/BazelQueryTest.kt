@@ -3,7 +3,6 @@ package org.jetbrains.bazel.server
 import com.intellij.testFramework.common.timeoutRunBlocking
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
-import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
@@ -43,12 +42,11 @@ class BazelQueryTest {
     }
 
   @Test
-  fun `query gives a failing status and the errors instead of throwing`(): Unit =
+  fun `query gives a failing status instead of throwing`(): Unit =
     timeoutRunBlocking(timeout = 10.minutes) {
       val result = query(BazelQueryParams("//no/such:target", BazelQueryOutput.Labels, keepGoing = false))
 
       result.status shouldNotBe BazelStatus.SUCCESS
       result.result.shouldBeEmpty()
-      result.stderrLines.shouldNotBeEmpty()
     }
 }

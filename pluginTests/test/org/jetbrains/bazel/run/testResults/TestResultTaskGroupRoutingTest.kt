@@ -7,7 +7,6 @@ import io.kotest.matchers.shouldBe
 import org.jetbrains.bazel.commons.BazelPathsResolver
 import org.jetbrains.bazel.commons.constants.Constants
 import org.jetbrains.bazel.server.bep.BepServer
-import org.jetbrains.bazel.server.diagnostics.DiagnosticsService
 import org.jetbrains.bazel.sync.workspace.targetKind.TargetKindService
 import org.jetbrains.bazel.taskEvents.BazelTaskEventsService
 import org.jetbrains.bazel.taskEvents.BazelTaskListener
@@ -15,7 +14,6 @@ import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.testproject.bazelInfo
 import org.jetbrains.bazel.test.framework.testproject.testBazelProjectFixture
 import org.jetbrains.bazel.test.framework.testproject.workspaceRoot
-import org.jetbrains.bsp.protocol.BazelInvocationContext
 import org.jetbrains.bsp.protocol.BazelTaskEventsHandler
 import org.jetbrains.bsp.protocol.TaskGroupId
 import org.jetbrains.bsp.protocol.TaskId
@@ -158,10 +156,8 @@ class TestResultTaskGroupRoutingTest {
       val server = BepServer(
         project = testBazel.project,
         taskEventsHandler = handler,
-        diagnosticsService = DiagnosticsService(testBazel.workspaceRoot),
         parentId = parentId,
         bazelPathsResolver = BazelPathsResolver(testBazel.bazelInfo),
-        context = BazelInvocationContext.BUILD,
       )
 
       val startedEvent = BuildEventStreamProtos.BuildEvent.newBuilder().apply {

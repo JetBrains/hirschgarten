@@ -30,7 +30,6 @@ import org.jetbrains.bazel.server.bep.BepReader
 import org.jetbrains.bazel.server.bep.BepServer
 import org.jetbrains.bazel.server.bep.analysisPhaseTimeMsOrNull
 import org.jetbrains.bazel.server.bep.toActionCacheStats
-import org.jetbrains.bazel.server.diagnostics.DiagnosticsService
 import org.jetbrains.bazel.sync.environment.BazelApplicationContextService
 import org.jetbrains.bsp.protocol.AnalysisDebugParams
 import org.jetbrains.bsp.protocol.AnalysisDebugResult
@@ -72,8 +71,7 @@ class ExecuteService(
       try {
         command.useBes(eventFile)
         val executionDescriptor = command.buildExecutionDescriptor()
-        val diagnosticsService = DiagnosticsService(workspaceRoot)
-        val bepServer = BepServer(project, taskEventsHandler, diagnosticsService, taskId, bazelPathsResolver, context, rawProgressReporter)
+        val bepServer = BepServer(project, taskEventsHandler, taskId, bazelPathsResolver, rawProgressReporter)
         bepReader = BepReader(bepServer, eventFile)
         val bepReaderDeferred = async(Dispatchers.IO) {
           bepReader.start()
@@ -177,6 +175,7 @@ class ExecuteService(
           environment.putAll(params.environmentVariables)
           programArguments.addAll(params.arguments)
           additionalBazelOptions.addAll(params.additionalBazelParams)
+          additionalBazelOptions.add(BazelFlag.uiEventFilters("+info"))  // for INFO: Running command line in BazelRunTaskListener
           enablePty = service<BazelApplicationContextService>().enablePty
         }
       }

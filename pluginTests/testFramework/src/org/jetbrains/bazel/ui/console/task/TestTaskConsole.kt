@@ -9,10 +9,14 @@ import org.jetbrains.bazel.action.SuspendableAction
 import org.jetbrains.bazel.ui.console.BaseTaskConsole
 
 class TestTaskConsole(
+  project: Project,
   taskView: BuildProgressListener,
   basePath: String,
-  project: Project,
-) : BaseTaskConsole(taskView, basePath, project) {
+  private val errorsAsWarnings: Boolean = false,
+) : BaseTaskConsole(project, basePath, taskView) {
+  override val showOutputErrorsAsWarnings: Boolean
+    get() = errorsAsWarnings
+
   override fun calculateRedoAction(redoAction: (suspend () -> Unit)?): AnAction =
     object : SuspendableAction({ "test" }) {
       override suspend fun actionPerformed(project: Project, e: AnActionEvent) {}

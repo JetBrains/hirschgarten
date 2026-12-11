@@ -5,7 +5,6 @@ import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.commons.BazelPathsResolver
-import org.jetbrains.bazel.server.diagnostics.DiagnosticsService
 import org.jetbrains.bsp.protocol.BazelTaskEventsHandler
 import org.jetbrains.bsp.protocol.TaskId
 
@@ -26,7 +25,6 @@ class BepEventHandlerContext(
   val project: Project,
   val parentId: TaskId,
   val taskEventsHandler: BazelTaskEventsHandler,
-  val diagnosticsService: DiagnosticsService,
   val bazelPathsResolver: BazelPathsResolver,
 )
 

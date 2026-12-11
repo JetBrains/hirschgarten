@@ -1,7 +1,6 @@
 package org.jetbrains.bazel.server.bep
 
 import com.google.devtools.build.lib.buildeventstream.BuildEventStreamProtos
-import com.google.devtools.build.lib.buildeventstream.BuildEventStreamProtos.Aborted.AbortReason
 import com.google.devtools.build.lib.buildeventstream.BuildEventStreamProtos.NamedSetOfFiles
 import com.google.devtools.build.v1.BuildEvent
 import com.google.devtools.build.v1.PublishBuildEventGrpc
@@ -21,17 +20,12 @@ import org.jetbrains.bazel.commons.BazelRelease
 import org.jetbrains.bazel.commons.BazelStatus
 import org.jetbrains.bazel.commons.TargetKind
 import org.jetbrains.bazel.commons.constants.Constants
-import org.jetbrains.bazel.config.BazelBackendBundle
-import org.jetbrains.bazel.label.AllRuleTargets
 import org.jetbrains.bazel.label.Label
-import org.jetbrains.bazel.label.SyntheticLabel
 import org.jetbrains.bazel.languages.starlark.repomapping.toShortString
 import org.jetbrains.bazel.run.testResults.BazelTestLocationHintProvider
 import org.jetbrains.bazel.run.testResults.TestXmlParser
 import org.jetbrains.bazel.run.testResults.testFailed
 import org.jetbrains.bazel.server.BazelTestFileNames
-import org.jetbrains.bazel.server.diagnostics.Diagnostic
-import org.jetbrains.bazel.server.diagnostics.DiagnosticsService
 import org.jetbrains.bazel.server.sync.FALLBACK_CONFIG
 import org.jetbrains.bazel.server.sync.FALLBACK_EXEC_CONFIG
 import org.jetbrains.bazel.server.sync.isConfigurationSupportEnabled
@@ -45,47 +39,36 @@ import org.jetbrains.bazel.target.getTargetInfo
 import org.jetbrains.bazel.target.targetStorage
 import org.jetbrains.bazel.testing.BazelTestDetails
 import org.jetbrains.bsp.protocol.AnalysisCacheInvalidation
-import org.jetbrains.bsp.protocol.BazelInvocationContext
 import org.jetbrains.bsp.protocol.BazelTaskEventsHandler
 import org.jetbrains.bsp.protocol.BuildFinished
-import org.jetbrains.bsp.protocol.CachedTestLog
 import org.jetbrains.bsp.protocol.CoverageReport
-import org.jetbrains.bsp.protocol.DiagnosticSeverity
-import org.jetbrains.bsp.protocol.Position
-import org.jetbrains.bsp.protocol.PublishDiagnosticsParams
 import org.jetbrains.bsp.protocol.TaskFinishParams
 import org.jetbrains.bsp.protocol.TaskId
 import java.io.File
 import java.io.IOException
-import java.nio.file.FileSystemNotFoundException
-import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.Path
+import kotlin.io.path.readText
 
 @ApiStatus.Internal
 class BepServer(
   private val project: Project,
   private val taskEventsHandler: BazelTaskEventsHandler,
-  private val diagnosticsService: DiagnosticsService,
   private val parentId: TaskId,
   private val bazelPathsResolver: BazelPathsResolver,
-  private val context: BazelInvocationContext,
   private val rawProgressReporter: RawProgressReporter? = null,
 ) : PublishBuildEventGrpc.PublishBuildEventImplBase() {
-
-  private data class Abort(val reason: AbortReason, val label: Label)
 
   private var testStartedEvent: TaskId? = null
   private var isTest = false
   private val bepOutputBuilder = BepOutputBuilder()
   private val buildProgressParser = BuildProgressParser()
   private val customBepEventHandlers: List<BepEventHandler>
-  private val otherErrors: MutableMap<Label, MutableSet<Abort>> = HashMap()
   var buildStatus: BazelStatus? = null
     private set
 
   init {
-    val bepEventHandlerContext = BepEventHandlerContext(project, parentId, taskEventsHandler, diagnosticsService, bazelPathsResolver)
+    val bepEventHandlerContext = BepEventHandlerContext(project, parentId, taskEventsHandler, bazelPathsResolver)
     customBepEventHandlers = BepEventHandlerProvider.EP_NAME.extensionList.map { it.create(bepEventHandlerContext) }
   }
 
@@ -121,10 +104,8 @@ class BepServer(
     processProgressEvent(event)
     processBuildMetrics(event)
     processFinishedEvent(event)
-    processActionCompletedEvent(event)
     fetchNamedSet(event)
     processCompletedEvent(event)
-    processAbortedEvent(event)
     processTestResult(event)
     processTestSummary(event)
     processConfiguration(event)
@@ -183,19 +164,19 @@ class BepServer(
         )
       }
 
-      if (testResult.cachedLocally) {
-        val testLog =
-          testResult.testActionOutputList
-            .find { it.name == BazelTestFileNames.LOG.filename }
-            ?.let { bazelPathsResolver.resolve(it) }
-
-        if (testLog != null) {
-          taskEventsHandler.onCachedTestLog(
-            CachedTestLog(
-              taskId,
-              testLog,
-            ),
-          )
+      val testLog =
+        testResult.testActionOutputList
+          .find { it.name == BazelTestFileNames.LOG.filename }
+          ?.let { bazelPathsResolver.resolve(it) }
+      if (testLog != null) {
+        try {
+          taskEventsHandler.onTestConsoleOutput(taskId, testLog.readText(), isError = false)
+          if (testResult.cachedLocally) {
+            taskEventsHandler.onCachedTestLog(taskId, testLog)
+          }
+        }
+        catch (e: IOException) {
+          LOGGER.warn("Failed to read the test log $testLog", e)
         }
       }
 
@@ -336,7 +317,6 @@ class BepServer(
 
   private fun consumeBuildStartedEvent(event: BuildEventStreamProtos.BuildEvent) {
     bepOutputBuilder.clear()
-    otherErrors.clear()
 
     bepOutputBuilder.buildToolVersion =
       BazelRelease.fromReleaseString(event.started.buildToolVersion) ?: BazelRelease.FALLBACK_VERSION
@@ -372,25 +352,8 @@ class BepServer(
       return
     }
 
-    // Message all remaining errors sharded by root cause
-    otherErrors.forEach {
-      val message = (listOf("${it.key} root cause for") + it.value.toList().map { " ${it.reason}: ${it.label}"}).joinToString("\n")
-      val diagnostic = Diagnostic(Position.NONE, message, null, it.key, DiagnosticSeverity.ERROR)
-      val params = PublishDiagnosticsParams(parentId, null, it.key, listOf(diagnostic), true)
-      taskEventsHandler.onBuildPublishDiagnostics(params)
-    }
-
-    val isSuccess = statusCode == BazelStatus.SUCCESS
-    val buildReference = SyntheticLabel(AllRuleTargets)
     val message = ("Build result: ${event.finished.exitCode.name} (${event.finished.exitCode.code})"
                    + if (event.finished.failureDetail.message.isEmpty()) "" else "\n${event.finished.failureDetail.message}")
-    // Report an overall build failure as diagnostic message
-    if (!isSuccess) {
-      val diagnostic = Diagnostic(Position.NONE, message, null, buildReference,
-                                  if (context == BazelInvocationContext.SYNC) DiagnosticSeverity.WARNING else DiagnosticSeverity.ERROR)
-      val params = PublishDiagnosticsParams(parentId, null, buildReference, listOf(diagnostic), true)
-      taskEventsHandler.onBuildPublishDiagnostics(params)
-    }
     val finishParams = TaskFinishParams(parentId, status = statusCode, eventTime = event.finished.finishTimeMillis,
                                         message = message, data = BuildFinished)
     taskEventsHandler.onBuildTaskFinish(finishParams)
@@ -399,78 +362,6 @@ class BepServer(
   private fun processCompletedEvent(event: BuildEventStreamProtos.BuildEvent) {
     if (event.hasCompleted()) {
       consumeCompletedEvent(event)
-    }
-  }
-
-  private fun processActionCompletedEvent(event: BuildEventStreamProtos.BuildEvent) {
-    if (event.hasAction()) {
-      consumeActionCompletedEvent(event)
-    }
-  }
-
-  private fun consumeActionCompletedEvent(event: BuildEventStreamProtos.BuildEvent) {
-    val label = Label.parse(event.id.actionCompleted.label)
-    val payload = event.action
-    val rawStderrText = when (payload.stderr.fileCase) {
-      BuildEventStreamProtos.File.FileCase.URI -> {
-        try {
-          val path = bazelPathsResolver.resolve(payload.stderr)
-          Files.readString(path)
-        }
-        catch (e: FileSystemNotFoundException) {
-          LOGGER.warn("Failed to process diagnostic text", e)
-          ""
-        }
-        catch (e: IOException) {
-          LOGGER.warn("Failed to process diagnostic text", e)
-          ""
-        }
-      }
-
-      BuildEventStreamProtos.File.FileCase.CONTENTS -> {
-        payload.stderr.contents.toStringUtf8()
-      }
-      else -> { "" }
-    }
-    // with `--color=yes` the compiler output has color codes, which the diagnostic parsers and the Build window do not expect
-    val stderrText = AnsiEscapeCodes.strip(rawStderrText)
-    val eventReported = processActionDiagnosticText(stderrText, label, parentId, payload.success)
-    if ((!eventReported)&&(!payload.success)) {
-      // A build step failed, but we could not report any details about the error. At least report the failure of the build action
-      // to the user.
-      val message = ( "${label}: action failure for ${event.id.actionCompleted.primaryOutput}"
-                      + ( if (stderrText.isEmpty()) "" else "\n${stderrText}"))
-      val diagnostic = Diagnostic(Position.NONE, message, null, label,
-                                  if (context == BazelInvocationContext.SYNC) DiagnosticSeverity.WARNING else DiagnosticSeverity.ERROR)
-      val params = PublishDiagnosticsParams(parentId, null, label, listOf(diagnostic), true)
-      taskEventsHandler.onBuildPublishDiagnostics(params)
-    }
-  }
-
-  private fun processActionDiagnosticText(
-    stdErrText: String,
-    targetLabel: Label,
-    taskId: TaskId,
-    success: Boolean,
-  )  : Boolean {
-    if (stdErrText.isNotEmpty()) {
-      val events =
-        diagnosticsService.extractDiagnostics(
-          stdErrText.lines(),
-          targetLabel,
-          taskId,
-          onlyFromParsedOutput = true, // We will take care of the default diagnostics ourselves
-        )
-      events.forEach {
-        taskEventsHandler.onBuildPublishDiagnostics(
-          if ((!success) && (context != BazelInvocationContext.SYNC)) it else it.copy(
-            diagnostics = it.diagnostics.map { it.demoteErrors() }
-          )
-        )
-      }
-      return events.flatMap { it.diagnostics }.isNotEmpty()
-    } else {
-     return false
     }
   }
 
@@ -515,51 +406,6 @@ class BepServer(
     )
   }
 
-  // Obtain the label for any event that can have an aborted playload, is associated to a label,
-  // and for which the aborted message can be meaningful to the user.
-  private fun getLabelForAbortedEvent(event: BuildEventStreamProtos.BuildEvent) : Label? {
-    return (listOf(
-     event.id.targetConfigured.label,
-     event.id.unconfiguredLabel.label,
-     event.id.configuredLabel.label,
-     event.id.testResult.label,
-    ) + event.id.pattern.patternList)
-      .firstOrNull { it.isNotEmpty() }
-      ?.let {Label.parse(it)}
-  }
-
-  private fun processAbortedEvent(event: BuildEventStreamProtos.BuildEvent) {
-    if (!event.hasAborted()) return
-    val reason = event.aborted.reason
-    if (abortReasonsToIgnore.contains(reason)) return
-    val label = getLabelForAbortedEvent(event) ?: return
-    val message = "${reason}: ${label}\n" + event.aborted.description
-    if (event.aborted.description.isEmpty()) {
-      // Events without description are not actionable as this, but we collect the failure sharded by root cause.
-      // The root cause is given as child event is id UnconfiguredLabel.
-      val rootCause = event.childrenList.map { it.unconfiguredLabel.label }.firstOrNull { it.isNotEmpty() }?.let { Label.parse(it) }
-      rootCause?.let {
-        otherErrors.getOrPut(it, {HashSet()}).add(Abort(reason, label))
-      }
-    } else if ((context == BazelInvocationContext.SYNC) && event.id.pattern.patternList.isNotEmpty()){
-      // A user-requested target in sync does not resolve. In this case, we only report a warning
-      // and add an explanation about updating the project view (BAZEL-3801).
-      val explanation = if (label.isRecursive) BazelBackendBundle.message("console.warn.pattern.invalid.dir") else BazelBackendBundle.message("console.warn.pattern.invalid.other")
-      val diagnostic = Diagnostic(
-        Position.NONE, message + "\n\n" + explanation, null, label, DiagnosticSeverity.WARNING
-      )
-      val params = PublishDiagnosticsParams(parentId, null, label, listOf(diagnostic), true)
-      taskEventsHandler.onBuildPublishDiagnostics(params)
-    } else {
-      val diagnostic = Diagnostic(
-        Position.NONE, message, null, label,
-        if (abortReasonWarnOnly.contains(reason)) DiagnosticSeverity.WARNING else DiagnosticSeverity.ERROR
-      )
-      val params = PublishDiagnosticsParams(parentId, null, label, listOf(diagnostic), true)
-      taskEventsHandler.onBuildPublishDiagnostics(params)
-    }
-  }
-
   internal val bepOutput: BepOutput = bepOutputBuilder.build()
   var bepMetrics: BuildEventStreamProtos.BuildMetrics? = null
     private set
@@ -574,12 +420,5 @@ class BepServer(
 
   companion object {
     private val LOGGER = logger<BepServer>()
-
-    private val abortReasonsToIgnore = setOf(
-      AbortReason.NO_ANALYZE, AbortReason.NO_BUILD, AbortReason.SKIPPED,
-    )
-    private val abortReasonWarnOnly = setOf(
-      AbortReason.REMOTE_ENVIRONMENT_FAILURE, AbortReason.INCOMPLETE,
-    )
   }
 }

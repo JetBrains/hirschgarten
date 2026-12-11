@@ -1,7 +1,10 @@
 package org.jetbrains.bazel.server.bep
 
+import org.jetbrains.annotations.ApiStatus
+
 /** Strips ANSI color/cursor escape sequences from Bazel console output (Bazel emits them with `--color=true`). */
-internal object AnsiEscapeCodes {
+@ApiStatus.Internal
+object AnsiEscapeCodes {
   private val escapeSequence = "\\u001B\\[[\\d;]*[^\\d;]".toRegex()
   private val ESC = 27.toChar() // ESC (0x1B), built from its code point to keep the source ASCII-only
 

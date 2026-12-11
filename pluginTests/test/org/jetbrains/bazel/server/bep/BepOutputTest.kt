@@ -14,19 +14,15 @@ import org.jetbrains.bazel.commons.BazelRelease
 import org.jetbrains.bazel.commons.BazelStatus
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.server.bsp.managers.BazelBspAspectsManagerResult
-import org.jetbrains.bazel.server.diagnostics.DiagnosticsService
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfiguration
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfigurationId
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfigurationSummary
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.testproject.testProjectBazelInfo
-import org.jetbrains.bsp.protocol.BazelInvocationContext
 import org.jetbrains.bsp.protocol.BazelTaskEventsHandler
-import org.jetbrains.bsp.protocol.CachedTestLog
 import org.jetbrains.bsp.protocol.CoverageReport
 import org.jetbrains.bsp.protocol.LogMessageParams
-import org.jetbrains.bsp.protocol.PublishDiagnosticsParams
 import org.jetbrains.bsp.protocol.TaskFinishParams
 import org.jetbrains.bsp.protocol.TaskGroupId
 import org.jetbrains.bsp.protocol.TaskStartParams
@@ -38,11 +34,9 @@ import kotlin.io.path.relativeToOrNull
 internal class BepOutputTest {
   private class EmptyBuildTaskEventsHandler : BazelTaskEventsHandler {
     override fun onBuildLogMessage(p0: LogMessageParams) {}
-    override fun onBuildPublishDiagnostics(p0: PublishDiagnosticsParams) {}
     override fun onBuildTaskStart(p0: TaskStartParams) {}
     override fun onBuildTaskFinish(p0: TaskFinishParams) {}
     override fun onPublishCoverageReport(report: CoverageReport) {}
-    override fun onCachedTestLog(testLog: CachedTestLog) {}
   }
 
   private val bazelInfo = testProjectBazelInfo(workspaceRoot = Path("workspaceRoot"))
@@ -51,10 +45,8 @@ internal class BepOutputTest {
     return BepServer(
       project = DummyProject.getInstance(),
       taskEventsHandler = EmptyBuildTaskEventsHandler(),
-      diagnosticsService = DiagnosticsService(bazelInfo.workspaceRoot),
       parentId = TaskGroupId("originId").task(""),
       bazelPathsResolver = BazelPathsResolver(bazelInfo),
-      context = BazelInvocationContext.BUILD,
     )
   }
 

@@ -1,5 +1,6 @@
 package org.jetbrains.bazel.run
 
+import com.intellij.execution.Executor
 import com.intellij.execution.process.ProcessHandler
 import com.intellij.execution.process.ProcessOutputType
 import com.intellij.openapi.project.Project
@@ -15,6 +16,7 @@ import kotlin.coroutines.cancellation.CancellationException
 @ApiStatus.Internal
 open class BazelProcessHandler(
   val project: Project,
+  val executor: Executor,
   private val runDeferred: Deferred<Int>,
   val pid: Deferred<Long?>? = null,
 ) : ProcessHandler() {

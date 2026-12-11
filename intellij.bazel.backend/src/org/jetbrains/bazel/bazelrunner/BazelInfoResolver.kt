@@ -60,28 +60,18 @@ open class BazelInfoResolver(private val project: Project) {
       bazelRunner
         .runBazelCommand(command, taskId)
         .waitAndGetResult()
-    if (processResult.isNotSuccess)
-      error(
-        "Querying bazel info failed.\n" +
-        "stdout: ${processResult.stdoutLines.joinToString("\n")}\n" +
-        "stderr: ${processResult.stderrLines.joinToString("\n")}",
-      )
-    return parseBazelInfo(workspaceRoot, processResult.stdoutLines, processResult.stderrLines, queryBazelBin)
+    if (processResult.isNotSuccess) error("Querying bazel info failed")
+    return parseBazelInfo(workspaceRoot, processResult.stdoutLines, queryBazelBin)
   }
 
-  private fun parseBazelInfo(workspaceRoot: Path, stdoutLines: List<String>, stderrLines: List<String>, queryBazelBin: Boolean): BazelInfo {
+  private fun parseBazelInfo(workspaceRoot: Path, stdoutLines: List<String>, queryBazelBin: Boolean): BazelInfo {
     val outputMap =
       stdoutLines
         .mapNotNull { line ->
           INFO_LINE_PATTERN.matchEntire(line)?.let { it.groupValues[1] to it.groupValues[2] }
         }.toMap()
 
-    fun extract(name: String): String =
-      outputMap[name]
-      ?: error(
-        "Failed to resolve $name from bazel info in $workspaceRoot. " +
-        "Bazel Info output: '${stderrLines.joinToString("\n")}'",
-      )
+    fun extract(name: String): String = outputMap[name] ?: error("Failed to resolve $name from bazel info in $workspaceRoot")
 
     val bazelReleaseVersion = BazelRelease.fromReleaseString(extract(RELEASE))
       .orFromBazelVersionFile(workspaceRoot)

@@ -34,7 +34,7 @@ class FirstPhaseProjectResolver(
 
       val bazelResult =
         bazelRunner
-          .runBazelCommand(command, logProcessOutput = false, taskId = taskId)
+          .runBazelCommand(command, taskId = taskId)
           .waitAndGetResult()
 
       val inputStream = bazelResult.stdout.inputStream()

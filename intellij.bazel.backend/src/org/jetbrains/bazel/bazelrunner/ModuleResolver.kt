@@ -218,7 +218,7 @@ class ModuleResolver(
         }
       val processResult =
         bazelRunner
-          .runBazelCommand(command, taskId, logProcessOutput = false)
+          .runBazelCommand(command, taskId)
           .waitAndGetResult()
       if (bazelInfo.isWorkspaceEnabled && processResult.isNotSuccess) {
         // work around https://github.com/bazelbuild/bazel/issues/28601
@@ -243,8 +243,7 @@ class ModuleResolver(
         if (currentModuleNames.size == 1) {
           // Failure of a request asking for a single repository, so we just answer that we don't know.
           excludedRepos[currentModuleNames[0]] = null
-          warnings.add("Bazel failed to show_repo ${currentModuleNames[0]}:\n" +
-            processResult.stdoutLines.joinToString("\n"))
+          warnings.add("Bazel failed to show_repo ${currentModuleNames[0]}")
           return ResolvedModulesAndWarning(excludedRepos, warnings)
         }
         val individualResults = resolveModulesIndividually(currentModuleNames, bazelInfo)
@@ -261,12 +260,7 @@ class ModuleResolver(
         else
           it.copy(
             warnings = listOf(
-              buildString {
-                append("Project depends on broken modules; bazel failed to show_repo ")
-                append(if (requestAll) "--all_repos" else currentModuleNames.joinToString())
-                appendLine()
-                append(processResult.stderrLines.joinToString("\n"))
-              },
+              "Project depends on broken modules; bazel failed to show_repo " + if (requestAll) "--all_repos" else currentModuleNames.joinToString(),
             ) + it.warnings,
           )
       }
@@ -317,12 +311,12 @@ class ModuleResolver(
       }
     val processResult =
       bazelRunner
-        .runBazelCommand(command, taskId, logProcessOutput = false)
+        .runBazelCommand(command, taskId)
         .waitAndGetResult()
 
     if (processResult.isNotSuccess) {
       // dumpRepoMapping was added in Bazel 7.1.0, so it's going to fail with 7.0.0: https://github.com/bazelbuild/bazel/issues/20972
-      error("dumpRepoMapping failed with output: ${processResult.stdoutLines.joinToString("\n")}")
+      error("dumpRepoMapping failed")
     }
     try {
       return processResult.stdoutLines.map { line ->

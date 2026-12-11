@@ -96,7 +96,7 @@ internal object WildcardTargetExpander {
       }
     val queryResult =
       bazelRunner
-        .runBazelCommand(command, taskId = taskId, logProcessOutput = false)
+        .runBazelCommand(command, taskId = taskId)
         .waitAndGetResult()
     return ExpandedTargetsResult(
       singleTargets = queryResult.stdoutLines.mapTo(LinkedHashSet()) { Label.parse(it) },

@@ -25,7 +25,7 @@ object JvmToolchainQuery {
       }
     val aqueryResult =
       bazelRunner
-        .runBazelCommand(command, logProcessOutput = false, taskId = null)
+        .runBazelCommand(command, taskId = null)
         .waitAndGetResult()
     if (aqueryResult.isNotSuccess) throw RuntimeException("Could not query target '$target' for jvm toolchain info")
 

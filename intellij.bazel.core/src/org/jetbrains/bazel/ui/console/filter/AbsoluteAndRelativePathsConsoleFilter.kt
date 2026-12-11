@@ -29,7 +29,7 @@ private val PathRegex = Regex(
 
 private val WindowsAbsolutePathRegex = Regex("""[A-Za-z]:[/\\]""")
 
-private val PositionRegex = Regex(":(?<$LINE_GROUP_ID>\\d+):(?<$COLUMN_GROUP_ID>\\d+)")
+private val PositionRegex = Regex(":(?<$LINE_GROUP_ID>\\d+)(?::(?<$COLUMN_GROUP_ID>\\d+))?")
 private val IntellijPositionRegex = Regex(" \\((?<$LINE_GROUP_ID>\\d+):(?<$COLUMN_GROUP_ID>\\d+)\\)")
 
 /**

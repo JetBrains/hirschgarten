@@ -6,11 +6,7 @@ import com.intellij.execution.Executor
 import com.intellij.execution.configurations.CommandLineState
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.execution.testframework.sm.SMTestRunnerConnectionUtil
-import com.intellij.execution.ui.RunContentManager
-import com.intellij.openapi.application.EDT
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.action.saveAllFiles
 import org.jetbrains.bazel.coroutines.BazelCoroutineService
@@ -58,17 +54,14 @@ abstract class BazelCommandLineStateBase(environment: ExecutionEnvironment) : Co
       bazelCoroutineService.startAsync(lazy = true) {
         project.connection.runWithServer { server: BazelServerFacade ->
           saveAllFiles()
-          withContext(Dispatchers.EDT) {
-            RunContentManager.getInstance(project).toFrontRunContent(environment.executor, handler)
-          }
           runCommand(server, pid, handler)
         }
       }
 
     handler = if (runningTests)
-      BazelTestProcessHandler(project, runDeferred, pid, isIdBasedTestTree)
+      BazelTestProcessHandler(project, environment.executor, runDeferred, pid, isIdBasedTestTree)
     else
-      BazelProcessHandler(project, runDeferred, pid)
+      BazelProcessHandler(project, environment.executor, runDeferred, pid)
 
     val runListener = createAndAddTaskListener(handler)
 
@@ -87,7 +80,7 @@ abstract class BazelCommandLineStateBase(environment: ExecutionEnvironment) : Co
 
   protected suspend fun withBuildConsoleTask(taskId: TaskId, command: suspend () -> RunResult): Int {
     var runResult: RunResult? = null
-    runBuildConsoleTask(environment.project, taskId, BazelRunConfiguration.get(environment).targets, ShowConsole.ON_FAIL) {
+    runBuildConsoleTask(environment.project, taskId, BazelRunConfiguration.get(environment).targets, ShowConsole.ALWAYS) {
       runResult = command()
       runResult.buildStatus
     }

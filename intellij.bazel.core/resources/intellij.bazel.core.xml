@@ -68,6 +68,9 @@
     <extensionPoint qualifiedName="org.jetbrains.bazel.entryPointMatcher"
                     interface="org.jetbrains.bazel.ui.gutters.BazelEntryPointMatcher"
                     dynamic="true"/>
+    <extensionPoint qualifiedName="org.jetbrains.bazel.outputParserProvider"
+                    interface="org.jetbrains.bazel.ui.console.BazelOutputParserProvider"
+                    dynamic="true"/>
   </extensionPoints>
 
   <resource-bundle>messages.BazelPluginBundle</resource-bundle>
@@ -158,6 +161,11 @@
 
   <extensions defaultExtensionNs="org.jetbrains.bazel">
     <projectPreSyncHook implementation="org.jetbrains.bazel.flow.open.ValidateProjectViewPreSyncHook" order="first"/>
+
+    <outputParserProvider id="bazelMessages" implementation="org.jetbrains.bazel.ui.console.BazelOutputMessageParserProvider" order="first"/>
+    <outputParserProvider implementation="org.jetbrains.bazel.ui.console.CompilerDiagnosticParserProvider"/>
+    <outputParserProvider implementation="org.jetbrains.bazel.ui.console.Scala3CompilerDiagnosticParserProvider"/>
+    <outputParserProvider implementation="org.jetbrains.bazel.ui.console.IntelliJJvmRulesRunnerOutputParserProvider"/>
 
     <projectSyncHook
       id="DirectoriesSyncHook"

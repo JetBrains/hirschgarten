@@ -31,6 +31,7 @@ import org.jetbrains.bazel.run.state.GenericTestState
 import org.jetbrains.bazel.run.state.HasEnv
 import org.jetbrains.bazel.run.state.HasTestFilter
 import org.jetbrains.bazel.run.task.BazelRunTaskListener
+import org.jetbrains.bazel.server.bep.AnsiEscapeCodes
 import org.jetbrains.bazel.sync.workspace.languages.jvm.JvmBuildTarget
 import org.jetbrains.bazel.target.allTestableTargetInfos
 import org.jetbrains.bazel.target.baseDirectory
@@ -39,10 +40,10 @@ import org.jetbrains.bazel.target.getTargetInfo
 import org.jetbrains.bazel.target.targetStorage
 import org.jetbrains.bazel.taskEvents.BazelTaskListener
 import org.jetbrains.bsp.protocol.BuildTargetInfo
+import org.jetbrains.bsp.protocol.TaskId
 import org.jetbrains.bsp.protocol.TestParams
-import org.jetbrains.bsp.protocol.id
 import java.nio.file.Path
-import kotlin.io.path.useLines
+import kotlin.io.path.readText
 
 private fun BuildTargetInfo.usesJetBrainsTestRunner(project: Project): Boolean =
   JetBrainsTestRunner.TAG in tags ||
@@ -241,32 +242,20 @@ internal class JetBrainsTestSuiteState(environment: ExecutionEnvironment, state:
   override fun createAndAddTaskListener(handler: BazelProcessHandler): BazelTaskListener = JetBrainsTestRunnerTaskListener(handler)
 }
 
-private const val TEAMCITY_PREFIX = "##teamcity[test"
-private const val TEST_NAME_TAG = " name='"
-private const val JAVA_TEST_SCHEMA = "java:test://"
-
 internal class JetBrainsTestRunnerTaskListener(handler: BazelProcessHandler) : BazelRunTaskListener(handler) {
-  init {
-    handler.notifyTextAvailable("##teamcity[enteredTheMatrix]\n", ProcessOutputType.STDOUT)
-    handler.notifyTextAvailable("##teamcity[testingStarted]\n", ProcessOutputType.STDOUT)
-  }
-
   override fun onCachedTestLog(testLog: Path) {
-    testLog.useLines { lines ->
-      lines.map { line ->
-        markTestNameAsCached(line)
-      }.forEach { line ->
-        handler.notifyTextAvailable(line + "\n", ProcessOutputType.STDOUT)
-      }
-    }
+    showRunContent()
+    handler.notifyTextAvailable(testLog.readText(), ProcessOutputType.STDOUT)
   }
 
-  private fun markTestNameAsCached(line: String): String {
-    if (!line.startsWith(TEAMCITY_PREFIX)) return line
-    if (JAVA_TEST_SCHEMA !in line) return line
-    val nameStart = line.indexOf(TEST_NAME_TAG)
-    if (nameStart == -1) return line
-    val nameEnd = line.indexOf('\'', startIndex = nameStart + TEST_NAME_TAG.length)
-    return line.substring(0 until nameEnd) + " (cached)" + line.substring(nameEnd)
+  override fun onLogMessage(taskId: TaskId, message: String) {
+    val text = AnsiEscapeCodes.strip(message)
+    if (text.startsWith("##teamcity[")) {
+      showRunContent()
+      handler.notifyTextAvailable(text, ProcessOutputType.STDOUT)  // Tests have to go to the test console, not build console
+    }
+    else {
+      super.onLogMessage(taskId, message)
+    }
   }
 }

@@ -299,7 +299,7 @@ class ImportRunConfigurationsSyncHookTest : IdeStarterCombinedBaseTest() {
             bazelFlags += " --foo=\"foo value\""
             runButton.click()
           }
-          waitForConsoleText("ERROR: --foo=foo value :: Unrecognized option: --foo=foo value", showRunToolWindow = true)
+          waitForConsoleText("ERROR: --foo=foo value :: Unrecognized option: --foo=foo value")
           runConfigurationsPopup {
             list().clickItem("Edit Configurations", fullMatch = false)
           }
@@ -307,7 +307,7 @@ class ImportRunConfigurationsSyncHookTest : IdeStarterCombinedBaseTest() {
             bazelFlags = bazelFlags.replace("--foo=\"foo value\"", "--bar='bar value'")
             runButton.click()
           }
-          waitForConsoleText("ERROR: --bar=bar value :: Unrecognized option: --bar=bar value", showRunToolWindow = true)
+          waitForConsoleText("ERROR: --bar=bar value :: Unrecognized option: --bar=bar value")
         }
         finally {
           // Restore even when a check above fails. Otherwise the later tests run "Bazel run :main" with an unknown flag.

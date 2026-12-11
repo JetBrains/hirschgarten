@@ -48,16 +48,6 @@ class JetBrainsTestRunnerTest : IdeStarterBaseProjectTest() {
           )
         }
 
-        step("run the same again to check that it is NOT cached because we use --script_path in this test") {
-          execute { openFile("custom/TestKotlin.kt") }
-          clickTestGutterOnLine(11)
-
-          verifyTestStatus(
-            listOf("1 test passed"),
-            listOf("TestKotlin", "interesting#test ()"),
-          )
-        }
-
         step("open TestJava.java and run the whole class") {
           execute { openFile("custom/TestJava.java") }
           clickTestGutterOnLine(14)
@@ -206,7 +196,7 @@ class JetBrainsTestRunnerTest : IdeStarterBaseProjectTest() {
 
             verifyTestStatus(
               listOf("1 test passed"),
-              listOf("TestKotlin", "interesting#test () (cached)"),
+              listOf("TestKotlin", "interesting#test ()"),
             )
           }
         }
@@ -235,18 +225,14 @@ class JetBrainsTestRunnerTest : IdeStarterBaseProjectTest() {
             )
           }
 
-          // Running twice also covers Bazel test caching: the " (cached)" suffix is added by the
-          // JetBrains test runner listener only, so a regular target must never be decorated with it.
-          repeat(2) { run ->
-            step("Run a single RegularTest method via gutter (run #${run + 1})") {
-              execute { openFile("regular/RegularTest.java") }
-              clickTestGutterOnLine(15)
+          step("Run a single RegularTest method via gutter") {
+            execute { openFile("regular/RegularTest.java") }
+            clickTestGutterOnLine(15)
 
-              verifyTestStatus(
-                listOf("1 test passed"),
-                listOf("RegularTest", "regularPass"),
-              )
-            }
+            verifyTestStatus(
+              listOf("1 test passed"),
+              listOf("RegularTest", "regularPass"),
+            )
           }
         }
       }

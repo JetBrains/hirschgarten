@@ -131,7 +131,7 @@ class BspProjectMapper(
 
     val result = runBazelQuery(bazelRunner, projectView, BazelQueryParams(expr, BazelQueryOutput.Raw(), taskId))
     if (result.status != BazelStatus.SUCCESS) {
-      throw RuntimeException("bazel query failed: ${result.stderrLines.joinToString("\n")}")
+      throw RuntimeException("bazel query failed")
     }
     return result.result
   }
