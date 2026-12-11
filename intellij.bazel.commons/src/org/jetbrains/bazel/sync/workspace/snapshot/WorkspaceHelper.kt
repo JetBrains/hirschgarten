@@ -41,3 +41,31 @@ val WorkspaceAspectIds.labelIds: List<Label>
 @get:ApiStatus.Internal
 val WorkspaceConfiguration.isExecConfig: Boolean
   get() = summary.mnemonic.endsWith("-exec") || summary.mnemonic == "exec"
+
+/**
+ * Returns the name that the user sees for each configuration in [ids].
+ * The name is the mnemonic of the configuration, or the short id when the configuration has no mnemonic.
+ * A name gets the short id when two mnemonics in [ids] are equal.
+ * The name of [WorkspaceConfigurationId.EMPTY] is `null`.
+ */
+@ApiStatus.Internal
+fun configurationPresentableNames(
+  ids: List<WorkspaceConfigurationId>,
+  configuration: (WorkspaceConfigurationId) -> WorkspaceConfiguration?,
+): List<String?> {
+  val mnemonics = ids.map { id -> configuration(id)?.summary?.mnemonic?.takeIf { it.isNotBlank() } }
+  val duplicateMnemonics = mnemonics.filterNotNull().groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+  return ids.zip(mnemonics) { id, mnemonic ->
+    val shortId = id.shortChecksum
+    when {
+      mnemonic == null -> shortId
+      mnemonic in duplicateMnemonics && shortId != null -> "$mnemonic $shortId"
+      else -> mnemonic
+    }
+  }
+}
+
+/** Returns the text that the user sees for a target: [label], followed by [configurationName] in parentheses when it is not `null`. */
+@ApiStatus.Internal
+fun targetPresentableText(label: String, configurationName: String?): String =
+  if (configurationName == null) label else "$label ($configurationName)"

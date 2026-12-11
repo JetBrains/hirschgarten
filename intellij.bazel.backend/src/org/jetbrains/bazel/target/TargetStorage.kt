@@ -22,6 +22,9 @@ import org.jetbrains.bazel.languages.starlark.repomapping.toShortString
 import org.jetbrains.bazel.sync.workspace.DefaultOutputLocationResolver
 import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotService
 import org.jetbrains.bazel.sync.workspace.snapshot.TARGET_KEY_COMPARATOR
+import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceAspectIds
+import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfiguration
+import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfigurationId
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
 import org.jetbrains.bsp.protocol.BuildTarget
@@ -90,6 +93,11 @@ class CachedSnapshotView(val snapshot: WorkspaceSnapshot) {
       .map { it.label }
       .distinct()
 
+  fun targetKeysForPath(path: Path): List<WorkspaceTargetKey> =
+    snapshot.fileToTarget.getTargetsByFile(path)
+      .map { if (it.aspectIds == WorkspaceAspectIds.EMPTY) it else it.copy(aspectIds = WorkspaceAspectIds.EMPTY) }
+      .distinct()
+
   fun executableTargetsFor(label: Label): List<Label> =
     label.toCanonicalLabelOrThis(snapshot.repoMapping)?.let { snapshot.executableTargets.executableTargetsFor(it) }.orEmpty()
 
@@ -137,9 +145,13 @@ class TargetStorage(private val project: Project, private val coroutineScope: Co
   val allExecutableTargetLabels: List<String>
     get() = view().executableShortLabels
 
+  /**
+   * Maps [file] to all keys of each label in [targets], as the sync maps a file in an unconditional source list.
+   * A file in a source list that depends on the configuration also gets the keys of the other configurations until the next sync.
+   */
   fun addFileToTargetIdEntry(file: Path, targets: Collection<Label>) {
     val view = view()
-    view.snapshot.fileToTarget.addMapping(file, targets.mapNotNull { view.label2Key[it] })
+    view.snapshot.fileToTarget.addMapping(file, targets.flatMap { view.label2AllKeys[it].orEmpty() }.distinct())
   }
 
   fun removeFileToTargetIdEntry(file: Path) {
@@ -156,6 +168,28 @@ class TargetStorage(private val project: Project, private val coroutineScope: Co
   fun getTargetsForPath(path: Path): List<Label> = view().targetsForPath(path)
 
   fun getTargetsForFile(file: VirtualFile): List<Label> = file.toNioPathOrNull()?.let { getTargetsForPath(it) } ?: emptyList()
+
+  /**
+   * Returns the keys of the targets of [path] without their aspect ids.
+   * A label has one key for each of its configurations.
+   */
+  fun getTargetKeysForPath(path: Path): List<WorkspaceTargetKey> = view().targetKeysForPath(path)
+
+  /** Returns [getTargetKeysForPath] of [file]. */
+  fun getTargetKeysForFile(file: VirtualFile): List<WorkspaceTargetKey> =
+    file.toNioPathOrNull()?.let { getTargetKeysForPath(it) } ?: emptyList()
+
+  fun getConfiguration(id: WorkspaceConfigurationId): WorkspaceConfiguration? = view().snapshot.configurations[id]
+
+  /**
+   * Returns the configurations of [label], one for each configuration.
+   * The list also has the configurations of the keys beyond the import depth.
+   */
+  fun getConfigurationIds(label: Label): List<WorkspaceConfigurationId> {
+    val view = view()
+    val keys = canonicalLabel(label)?.let { view.label2AllKeys[it] } ?: return emptyList()
+    return keys.map { it.configuration }.distinct()
+  }
 
   fun getExecutableTargetsForFile(file: VirtualFile): List<Label> {
     val path = file.toNioPathOrNull() ?: return emptyList()

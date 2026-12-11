@@ -19,6 +19,7 @@ import org.jetbrains.bazel.sync.workspace.languages.jvm.JvmBuildTarget
 import org.jetbrains.bazel.sync.workspace.persistence.WorkspaceSnapshotService
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfigurationId
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot
+import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
 import org.jetbrains.bazel.sync.workspace.snapshot.workspaceSnapshotOrNull
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.testproject.buildTarget
@@ -251,6 +252,54 @@ class TargetStorageTest {
 
     val targetUtils = project.targetStorage
     targetUtils.getTargetsForPath(file) shouldBe listOf(label)
+  }
+
+  @Test
+  fun `getConfigurationIds returns each configuration of a label once`(): Unit = runBlocking {
+    val first = javaLibrary("//lib:lib") {
+      configuration(WorkspaceConfigurationId.of("abcdef1"))
+    }
+    val firstWithAspect = javaLibrary("//lib:lib") {
+      configuration(WorkspaceConfigurationId.of("abcdef1"))
+      aspectIds("//tools:aspect.bzl%my_aspect")
+    }
+    val second = javaLibrary("//lib:lib") {
+      configuration(WorkspaceConfigurationId.of("abcdef2"))
+    }
+    val other = javaLibrary("//other:other")
+    testBazel.sync { targets(first, firstWithAspect, second, other) }
+
+    val targetStorage = project.targetStorage
+    targetStorage.getConfigurationIds(Label.parse("//lib:lib")) shouldContainExactlyInAnyOrder listOf(
+      WorkspaceConfigurationId.of("abcdef1"),
+      WorkspaceConfigurationId.of("abcdef2"),
+    )
+    targetStorage.getConfigurationIds(Label.parse("//other:other")) shouldBe listOf(WorkspaceConfigurationId.EMPTY)
+  }
+
+  @Test
+  fun `getTargetKeysForPath returns one key for each configuration without aspect ids`(): Unit = runBlocking {
+    val label = Label.parse("//lib:lib")
+    val file = testBazel.workspaceRoot.resolve("app/Bin.java")
+    val first = javaLibrary("//lib:lib") {
+      configuration(WorkspaceConfigurationId.of("abcdef1"))
+      srcs("app/Bin.java")
+    }
+    val firstWithAspect = javaLibrary("//lib:lib") {
+      configuration(WorkspaceConfigurationId.of("abcdef1"))
+      aspectIds("//tools:aspect.bzl%my_aspect")
+      srcs("app/Bin.java")
+    }
+    val second = javaLibrary("//lib:lib") {
+      configuration(WorkspaceConfigurationId.of("abcdef2"))
+      srcs("app/Bin.java")
+    }
+    testBazel.sync { targets(first, firstWithAspect, second) }
+
+    project.targetStorage.getTargetKeysForPath(file) shouldContainExactlyInAnyOrder listOf(
+      WorkspaceTargetKey(label, WorkspaceConfigurationId.of("abcdef1")),
+      WorkspaceTargetKey(label, WorkspaceConfigurationId.of("abcdef2")),
+    )
   }
 
   fun BuildTargetInfo.toFullTarget(snapshot: WorkspaceSnapshot): BuildTarget? =

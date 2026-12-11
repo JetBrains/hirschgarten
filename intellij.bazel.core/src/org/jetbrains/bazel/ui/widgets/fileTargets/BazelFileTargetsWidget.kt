@@ -10,12 +10,14 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.ui.popup.ListPopup
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.StatusBar
 import com.intellij.openapi.wm.StatusBarWidget
 import com.intellij.openapi.wm.StatusBarWidgetFactory
 import com.intellij.openapi.wm.impl.status.EditorBasedStatusBarPopup
 import com.intellij.openapi.wm.impl.status.widget.StatusBarWidgetsManager
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.assets.BazelPluginIcons
 import org.jetbrains.bazel.config.BazelPluginBundle
 import org.jetbrains.bazel.config.isBazelProject
@@ -23,6 +25,12 @@ import org.jetbrains.bazel.debug.actions.StarlarkDebugAction
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.languages.starlark.repomapping.toShortString
 import org.jetbrains.bazel.runnerAction.BuildTargetAction
+import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfiguration
+import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfigurationId
+import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
+import org.jetbrains.bazel.sync.workspace.snapshot.configurationPresentableNames
+import org.jetbrains.bazel.sync.workspace.snapshot.targetPresentableText
+import org.jetbrains.bazel.target.TargetStorage
 import org.jetbrains.bazel.target.getTargetInfo
 import org.jetbrains.bazel.target.targetStorage
 import org.jetbrains.bazel.ui.gutters.getExecutorActions
@@ -80,27 +88,28 @@ internal class BazelFileTargetsWidget(project: Project) : EditorBasedStatusBarPo
   }
 
   private fun calculatePopupGroup(file: VirtualFile): ActionGroup {
-    val targetUtils = project.targetStorage
-    val targetIds = targetUtils.getTargetsForFile(file)
-    val executableTargetIds = targetUtils.getExecutableTargetsForFile(file) - targetIds.toSet()
+    val targetStorage = project.targetStorage
+    val entries = fileTargetEntries(targetStorage.getTargetKeysForFile(file), targetStorage::getConfiguration)
+    val executableEntries = (targetStorage.getExecutableTargetsForFile(file) - entries.map { it.label }.toSet())
+      .map { FileTargetEntry(it, configurationName = null) }
 
-    val targets = targetIds.getTargetInfos()
-    val executableTargets = executableTargetIds.getTargetInfos()
+    val targets = entries.mapNotNull { it.calculatePopupGroup(targetStorage) }
+    val executableTargets = executableEntries.mapNotNull { it.calculatePopupGroup(targetStorage) }
 
     return DefaultActionGroup().also {
-      it.addAll(targets.map { it.calculatePopupGroup() })
+      it.addAll(targets)
       if (targets.isNotEmpty() && executableTargets.isNotEmpty()) it.addSeparator()
-      it.addAll(executableTargets.map { it.calculatePopupGroup() })
+      it.addAll(executableTargets)
     }
   }
 
-  private fun List<Label>.getTargetInfos(): List<BuildTargetInfo> {
-    val targetUtils = project.targetStorage
-    return this.mapNotNull { targetUtils.getTargetInfo(it) }
+  private fun FileTargetEntry.calculatePopupGroup(targetStorage: TargetStorage): ActionGroup? {
+    val info = targetStorage.getTargetInfo(label) ?: return null
+    return info.calculatePopupGroup(popupGroupName(info.id))
   }
 
-  private fun BuildTargetInfo.calculatePopupGroup(): ActionGroup =
-    createActionGroup(id.toShortString(project)).also {
+  private fun BuildTargetInfo.calculatePopupGroup(name: @NlsSafe String): ActionGroup =
+    createActionGroup(name).also {
       it.add(CopyTargetIdAction.FromTargetInfo(this))
       it.addSeparator()
       it.add(BuildTargetAction(id))
@@ -110,12 +119,40 @@ internal class BazelFileTargetsWidget(project: Project) : EditorBasedStatusBarPo
       it.add(StarlarkDebugAction(this.id))
     }
 
+  private fun FileTargetEntry.popupGroupName(canonicalLabel: Label): @NlsSafe String =
+    targetPresentableText(canonicalLabel.toShortString(project), configurationName)
+
   private fun createActionGroup(name: String) =
     DefaultActionGroup(name, true)
       .apply { templatePresentation.setText(name, false) } // BAZEL-3104 - do not parse label as mnemonic text
 
   override fun createInstance(project: Project): StatusBarWidget = BazelFileTargetsWidget(project)
 }
+
+/**
+ * One row of the file targets popup.
+ *
+ * @property configurationName The name of the configuration, or `null` when no other row has the same label
+ */
+@ApiStatus.Internal
+data class FileTargetEntry(val label: Label, val configurationName: String?)
+
+/**
+ * Returns one entry for each key in [keys], in the order of the first key of each label.
+ * An entry gets a configuration name only when two or more keys have the same label.
+ * [configurationPresentableNames] gives the names.
+ */
+@ApiStatus.Internal
+fun fileTargetEntries(
+  keys: List<WorkspaceTargetKey>,
+  configuration: (WorkspaceConfigurationId) -> WorkspaceConfiguration?,
+): List<FileTargetEntry> =
+  keys.distinct().groupBy { it.label }.flatMap { (label, labelKeys) ->
+    val configurationNames =
+      if (labelKeys.size == 1) listOf(null)
+      else configurationPresentableNames(labelKeys.map { it.configuration }, configuration)
+    configurationNames.map { FileTargetEntry(label, it) }
+  }
 
 internal class BazelFileTargetsWidgetFactory : StatusBarWidgetFactory {
   override fun getId(): String = WIDGET_ID

@@ -4,6 +4,7 @@ import org.jetbrains.bazel.commons.TargetKind
 import org.jetbrains.bazel.label.DependencyLabel
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.sync.workspace.snapshot.OutputLocationCollectionBuilder
+import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceAspectIds
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfigurationId
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
 import org.jetbrains.bazel.test.framework.target.TestBuildTarget
@@ -20,6 +21,7 @@ class TestTargetBuilder internal constructor(private val label: Label, private v
   private val data = mutableListOf<BuildTargetData>()
   private val tags = mutableListOf<String>()
   private var configuration = WorkspaceConfigurationId.EMPTY
+  private var aspectIds = WorkspaceAspectIds.EMPTY
 
   fun srcs(vararg paths: String, generated: Boolean = false) {
     sources += locations(paths, generated)
@@ -45,6 +47,11 @@ class TestTargetBuilder internal constructor(private val label: Label, private v
     this.configuration = configuration
   }
 
+  /** Marks the target as a target that an aspect created. */
+  fun aspectIds(vararg ids: String) {
+    this.aspectIds = WorkspaceAspectIds.of(ids.toList())
+  }
+
   fun data(vararg items: BuildTargetData) {
     for (item in items) {
       val index = data.indexOfFirst { it::class == item::class }
@@ -59,7 +66,7 @@ class TestTargetBuilder internal constructor(private val label: Label, private v
 
   internal fun build(): BuildTarget =
     TestBuildTarget(
-      key = WorkspaceTargetKey(label = label, configuration = configuration),
+      key = WorkspaceTargetKey(label = label, configuration = configuration, aspectIds = aspectIds),
       dependencies = dependencies.toList(),
       kind = kind,
       sources = OutputLocationCollectionBuilder.ofLocations(sources),
