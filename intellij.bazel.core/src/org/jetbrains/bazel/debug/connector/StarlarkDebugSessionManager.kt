@@ -1,14 +1,11 @@
 package org.jetbrains.bazel.debug.connector
 
-import com.intellij.execution.filters.TextConsoleBuilderFactory
-import com.intellij.execution.ui.ConsoleView
+import com.intellij.build.BuildTextConsoleView
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.ide.progress.withBackgroundProgress
-import com.intellij.terminal.TerminalExecutionConsoleBuilder
 import com.intellij.xdebugger.XDebugProcess
 import com.intellij.xdebugger.XDebugProcessStarter
 import com.intellij.xdebugger.XDebugSession
@@ -21,8 +18,6 @@ import org.jetbrains.bazel.coroutines.BazelCoroutineService
 import org.jetbrains.bazel.debug.console.StarlarkDebugTaskListener
 import org.jetbrains.bazel.debug.platform.StarlarkBreakpointHandler
 import org.jetbrains.bazel.debug.platform.StarlarkDebugProcess
-import org.jetbrains.bazel.sync.environment.BazelApplicationContextService
-import org.jetbrains.bazel.ui.console.startSessionWithoutProcess
 import java.io.IOException
 import java.util.concurrent.CancellationException
 
@@ -35,13 +30,7 @@ import java.util.concurrent.CancellationException
 class StarlarkDebugSessionManager(private val project: Project) : Disposable {
   internal val taskListener: StarlarkDebugTaskListener
 
-  private val console: ConsoleView =
-    if (service<BazelApplicationContextService>().enablePty) {
-      TerminalExecutionConsoleBuilder(project).build().also { it.startSessionWithoutProcess() }
-    }
-    else {
-      TextConsoleBuilderFactory.getInstance().createBuilder(project).console
-    }
+  private val console = BuildTextConsoleView(project, true, emptyList())
 
   private var jobToCancel: Job? = null // job to be cancelled when debug stops
   private var messenger: StarlarkDebugMessenger? = null
@@ -51,7 +40,7 @@ class StarlarkDebugSessionManager(private val project: Project) : Disposable {
 
   init {
     Disposer.register(this, console)
-    taskListener = StarlarkDebugTaskListener(console, service<BazelApplicationContextService>().enablePty)
+    taskListener = StarlarkDebugTaskListener(console)
   }
 
   private fun startDebuggingProcess(session: XDebugSession, connector: StarlarkSocketConnector): StarlarkDebugProcess =

@@ -20,7 +20,6 @@ import java.nio.file.Path
  */
 @ApiStatus.Internal
 open class BazelRunTaskListener(protected val handler: ProcessHandler) : BazelTaskListener {
-  private val usePty: Boolean = (handler as? BazelProcessHandler)?.usePty == true
   private val ansiEscapeDecoder = AnsiEscapeDecoder()
   private val buildListener: BazelBuildTaskListener? =
     (handler as? BazelProcessHandler)?.let { BazelBuildTaskListener(ConsoleService.getInstance(it.project).buildConsole) }
@@ -57,11 +56,6 @@ open class BazelRunTaskListener(protected val handler: ProcessHandler) : BazelTa
   }
 
   private fun notifyBazelOutput(text: String, outputType: ProcessOutputType) {
-    if (usePty) {
-      handler.notifyTextAvailable(text, outputType)
-    }
-    else {
-      ansiEscapeDecoder.escapeText(text, outputType) { s: String, key: Key<Any> -> handler.notifyTextAvailable(s, key) }
-    }
+    ansiEscapeDecoder.escapeText(text, outputType) { s: String, key: Key<Any> -> handler.notifyTextAvailable(s, key) }
   }
 }

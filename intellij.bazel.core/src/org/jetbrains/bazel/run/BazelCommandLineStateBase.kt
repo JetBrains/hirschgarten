@@ -6,11 +6,8 @@ import com.intellij.execution.Executor
 import com.intellij.execution.configurations.CommandLineState
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.execution.testframework.sm.SMTestRunnerConnectionUtil
-import com.intellij.execution.ui.ConsoleView
 import com.intellij.execution.ui.RunContentManager
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.components.service
-import com.intellij.terminal.TerminalExecutionConsoleBuilder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,11 +16,9 @@ import org.jetbrains.bazel.action.saveAllFiles
 import org.jetbrains.bazel.coroutines.BazelCoroutineService
 import org.jetbrains.bazel.progress.ShowConsole
 import org.jetbrains.bazel.run.config.BazelRunConfiguration
-import org.jetbrains.bazel.run.test.BazelTestConsoleProperties
 import org.jetbrains.bazel.server.BazelServerFacade
 import org.jetbrains.bazel.server.connection
 import org.jetbrains.bazel.server.tasks.runBuildConsoleTask
-import org.jetbrains.bazel.sync.environment.BazelApplicationContextService
 import org.jetbrains.bazel.taskEvents.BazelTaskEventsService
 import org.jetbrains.bazel.taskEvents.BazelTaskListener
 import org.jetbrains.bsp.protocol.RunResult
@@ -37,8 +32,6 @@ abstract class BazelCommandLineStateBase(environment: ExecutionEnvironment) : Co
 
   protected open val isIdBasedTestTree: Boolean get() = false
 
-  protected open val usePty: Boolean get() = service<BazelApplicationContextService>().enablePty
-
   protected abstract fun createAndAddTaskListener(handler: BazelProcessHandler): BazelTaskListener
 
   /** Run the command and return its exit code, or throw an exception if the server does not support running the configuration */
@@ -49,13 +42,6 @@ abstract class BazelCommandLineStateBase(environment: ExecutionEnvironment) : Co
   ): Int
 
   final override fun startProcess(): BazelProcessHandler = doStartProcess(false)
-
-  override fun createConsole(executor: Executor): ConsoleView? {
-    if (!usePty) return super.createConsole(executor)
-    return TerminalExecutionConsoleBuilder(environment.project)
-      .convertLfToCrlfForProcessWithoutPty(true)
-      .build()
-  }
 
   private fun doStartProcess(runningTests: Boolean): BazelProcessHandler {
     val configuration = BazelRunConfiguration.get(environment)
@@ -80,9 +66,9 @@ abstract class BazelCommandLineStateBase(environment: ExecutionEnvironment) : Co
       }
 
     handler = if (runningTests)
-      BazelTestProcessHandler(project, runDeferred, pid, isIdBasedTestTree, usePty)
+      BazelTestProcessHandler(project, runDeferred, pid, isIdBasedTestTree)
     else
-      BazelProcessHandler(project, runDeferred, pid, usePty)
+      BazelProcessHandler(project, runDeferred, pid)
 
     val runListener = createAndAddTaskListener(handler)
 
@@ -112,7 +98,6 @@ abstract class BazelCommandLineStateBase(environment: ExecutionEnvironment) : Co
     val configuration = BazelRunConfiguration.get(environment)
     val properties = configuration.createTestConsoleProperties(executor)
     properties.isIdBasedTestTree = isIdBasedTestTree
-    (properties as? BazelTestConsoleProperties)?.usePty = usePty
     val handler = doStartProcess(true)
     val console = SMTestRunnerConnectionUtil.createConsole(properties)
     console.attachToProcess(handler)

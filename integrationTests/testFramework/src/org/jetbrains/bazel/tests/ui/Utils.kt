@@ -9,7 +9,6 @@ import com.intellij.driver.sdk.ui.components.common.IdeaFrameUI
 import com.intellij.driver.sdk.ui.components.common.editorTabs
 import com.intellij.driver.sdk.ui.components.common.gutter
 import com.intellij.driver.sdk.ui.components.elements.ActionButtonUi
-import com.intellij.driver.sdk.ui.components.elements.JBTerminalPanelUiComponent
 import com.intellij.driver.sdk.ui.components.elements.JTreeUiComponent
 import com.intellij.driver.sdk.ui.components.elements.popup
 import com.intellij.driver.sdk.ui.components.elements.tree
@@ -182,7 +181,6 @@ private val RUN_CONSOLE_TIMEOUT = 3.minutes
 
 /**
  * Waits until a console in the IDE frame shows a line that contains [text].
- * A run of Bazel with a PTY shows its output in a terminal, and a debug run in a plain console. The wait reads both.
  *
  * A Bazel run first builds its target in the Build tool window, and its console appears only when the run starts.
  * So the wait covers the build, and it looks up the consoles again on each poll.
@@ -206,16 +204,10 @@ fun IdeaFrameUI.waitForConsoleText(text: String, timeout: Duration = RUN_CONSOLE
   )
 }
 
-/** The lines of each plain console, and the whole text of each terminal, which has no line breaks. */
-private fun IdeaFrameUI.consoleTexts(): List<String> {
-  val consoleLines = xx("//div[@class='ConsoleViewImpl']").list().flatMap { console ->
+private fun IdeaFrameUI.consoleTexts(): List<String> =
+  xx("//div[@class='ConsoleViewImpl']").list().flatMap { console ->
     runCatching { console.getAllTexts().map { it.text } }.getOrDefault(emptyList())
   }
-  val terminalTexts = xx(JBTerminalPanelUiComponent::class.java) { byClass("JBTerminalPanel") }.list().mapNotNull { terminal ->
-    runCatching { terminal.text }.getOrNull()
-  }
-  return consoleLines + terminalTexts
-}
 
 private data class DebuggerPauseState(
   val toolWindowPresent: Boolean = false,

@@ -102,6 +102,7 @@ jvm_library(
         "@community//platform/buildView",
         "@community//platform/statistics",
         "@community//platform/testRunner",
+        "@community//platform/consoleView/impl",
     ],
 )
 ### auto-generated section `build intellij.bazel.core` end

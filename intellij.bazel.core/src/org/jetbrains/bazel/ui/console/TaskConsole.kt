@@ -1,14 +1,11 @@
 package org.jetbrains.bazel.ui.console
 
-import com.intellij.build.BuildContentDescriptor
 import com.intellij.build.BuildProgressListener
 import com.intellij.build.DefaultBuildDescriptor
 import com.intellij.build.FilePosition
-import com.intellij.build.events.BuildEvent
 import com.intellij.build.events.EventResult
 import com.intellij.build.events.FailureResult
 import com.intellij.build.events.MessageEvent
-import com.intellij.build.events.OutputBuildEvent
 import com.intellij.build.events.StartBuildEvent
 import com.intellij.build.events.impl.FailureResultImpl
 import com.intellij.build.events.impl.FileMessageEventImpl
@@ -17,20 +14,13 @@ import com.intellij.build.events.impl.FinishEventImpl
 import com.intellij.build.events.impl.MessageEventImpl
 import com.intellij.build.events.impl.OutputBuildEventImpl
 import com.intellij.build.events.impl.ProgressBuildEventImpl
-import com.intellij.execution.ui.ConsoleView
-import com.intellij.execution.ui.ConsoleViewContentType
 import com.intellij.icons.AllIcons
-import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
-import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.openapi.diagnostic.runAndLogException
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.Disposer
-import com.intellij.terminal.TerminalExecutionConsoleBuilder
 import com.intellij.util.causeChain
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.action.SuspendableAction
@@ -39,7 +29,6 @@ import org.jetbrains.bazel.config.BazelPluginConstants
 import org.jetbrains.bazel.progress.ConsoleService
 import org.jetbrains.bazel.progress.ShowConsole
 import org.jetbrains.bazel.progress.TaskConsole
-import org.jetbrains.bazel.sync.environment.BazelApplicationContextService
 import org.jetbrains.bazel.sync.status.SyncStatusListener
 import org.jetbrains.bazel.sync.status.isSyncInProgress
 import org.jetbrains.bsp.protocol.TaskId
@@ -50,7 +39,6 @@ abstract class BaseTaskConsole(
   private val taskView: BuildProgressListener,
   private val basePath: String,
   private val project: Project,
-  private val usePty: Boolean = service<BazelApplicationContextService>().enablePty
 ) : TaskConsole {
   companion object {
     private val log = logger<BaseTaskConsole>()
@@ -109,8 +97,6 @@ abstract class BaseTaskConsole(
     }
     addRedoActionToDescriptor(taskDescriptor, redoAction)
     addCancelActionToDescriptor(taskId, taskDescriptor, cancelAction)
-    if (usePty)
-      addPtyToDescriptor(taskId, taskDescriptor)
     val startEvent = StartBuildEvent.builder(message, taskDescriptor).build()
     taskView.onEvent(taskId, startEvent)
   }
@@ -127,33 +113,6 @@ abstract class BaseTaskConsole(
   private fun addRedoActionToDescriptor(taskDescriptor: DefaultBuildDescriptor, redoAction: (suspend () -> Unit)? = null) {
     val action = calculateRedoAction(redoAction)
     taskDescriptor.withAction(action)
-  }
-
-  private fun addPtyToDescriptor(taskId: TaskId, taskDescriptor: DefaultBuildDescriptor) {
-    val consoleDelegate = log.runAndLogException {
-      TerminalExecutionConsoleBuilder(project).build()
-    } ?: return
-
-    val console = object : ConsoleView by consoleDelegate, BuildProgressListener {
-      override fun onEvent(buildId: Any, event: BuildEvent) {
-        if (event is OutputBuildEvent) {
-          consoleDelegate.print(event.message, ConsoleViewContentType.getConsoleViewType(event.outputType))
-        }
-      }
-    }
-
-    val contentDescriptor =
-      BuildContentDescriptor(console, null, consoleDelegate.component, null)
-    contentDescriptor.apply {
-      // copy values from taskDescriptor, where it had been set before already
-      isActivateToolWindowWhenAdded = taskDescriptor.isActivateToolWindowWhenAdded
-      isActivateToolWindowWhenFailed = taskDescriptor.isActivateToolWindowWhenFailed
-    }
-    Disposer.register(contentDescriptor, consoleDelegate)
-    Disposer.register(taskView as Disposable, contentDescriptor)
-
-    consoleDelegate.startSessionWithoutProcess()
-    taskDescriptor.withContentDescriptor { contentDescriptor }
   }
 
   protected abstract fun calculateRedoAction(redoAction: (suspend () -> Unit)?): AnAction
