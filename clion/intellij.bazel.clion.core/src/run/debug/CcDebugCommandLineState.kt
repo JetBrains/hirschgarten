@@ -117,7 +117,8 @@ private class CcCidrLauncher(private val environment: ExecutionEnvironment, priv
       project = project,
       isElevated = false,
       isEmulateTerminal = false,
-      environment = cachedRunEnvironment ?: DEBUG_ENVIRONMENT,
+      // the cached run environment for the inferior cannot be used for the debugger as it might overwrite important env varibales
+      environment = cachedRunEnvironment?.let { CPPEnvironment(it.toolchain) } ?: DEBUG_ENVIRONMENT,
     )
 
     // external paths must be mapped before the workspace root, since one is a prefix of the other
