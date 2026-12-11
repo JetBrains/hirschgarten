@@ -48,7 +48,7 @@ class StarlarkStringLiteralLexer(private val literalType: IElementType) : LexerB
     }
 
     add(TextRange(startOffset, contents.startOffset), literalType)
-    for (part in scanStarlarkStringContents(buffer, contents, isRaw)) {
+    for (part in StarlarkStringPart.fromText(buffer, contents, isRaw)) {
       val type = when (part) {
         is StarlarkStringPart.Text -> literalType
         is StarlarkStringPart.Escape, is StarlarkStringPart.LineContinuation -> StringEscapesTokenTypes.VALID_STRING_ESCAPE_TOKEN

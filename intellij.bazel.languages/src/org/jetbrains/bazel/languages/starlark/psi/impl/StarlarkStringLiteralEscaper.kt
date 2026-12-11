@@ -5,7 +5,6 @@ import com.intellij.psi.LiteralTextEscaper
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.elements.StarlarkQuote
 import org.jetbrains.bazel.languages.starlark.lexer.StarlarkStringPart
-import org.jetbrains.bazel.languages.starlark.lexer.scanStarlarkStringContents
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
 import org.jetbrains.bazel.languages.starlark.psi.ext.isRaw
 import org.jetbrains.bazel.languages.starlark.psi.ext.quote
@@ -14,7 +13,7 @@ import org.jetbrains.bazel.languages.starlark.psi.ext.quote
  * Maps between the source text of a Starlark string literal and its decoded value, so that
  * languages injected into the literal see the actual string value and can map offsets back.
  *
- * It decodes escape sequences that Bazel accepts, as [scanStarlarkStringContents] finds them.
+ * It decodes escape sequences that Bazel accepts, as [StarlarkStringPart.fromText] finds them.
  * An invalid escape sequence stays as it is, as Bazel stores it. Raw strings (`r"..."`) are not decoded at all.
  *
  * The companion also provides the inverse operation, [escape], which is used when the contents of a literal are
@@ -67,7 +66,7 @@ class StarlarkStringLiteralEscaper(host: StarlarkStringLiteralExpression) :
         for (index in range.startOffset until range.endOffset) append(source[index], index)
       }
 
-      for (part in scanStarlarkStringContents(source, TextRange(0, source.length), isRaw = false)) {
+      for (part in StarlarkStringPart.fromText(source, TextRange(0, source.length), isRaw = false)) {
         when (part) {
           is StarlarkStringPart.Text -> appendSource(part.range)
           is StarlarkStringPart.Escape -> append(part.value, part.range.startOffset)

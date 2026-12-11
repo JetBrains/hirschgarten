@@ -73,6 +73,36 @@ class StarlarkStringSplitEnterTest {
   }
 
   @Test
+  fun `should not split a raw literal after an odd count of backslashes`() {
+    pressEnter("""x = r"dir\<caret>file"""")
+    splitResult() shouldBe "x = (r\"dir\" +\n     r\"<caret>\\file\")"
+    pressEnter("""x = r"dir\\<caret>file"""")
+    splitResult() shouldBe "x = (r\"dir\\\\\" +\n     r\"<caret>file\")"
+  }
+
+  @Test
+  fun `should continue a load literal on the next line`() {
+    pressEnter("""load(":ru<caret>les.bzl", "rule")""")
+    splitResult() shouldBe "load(\":ru\\\n<caret>les.bzl\", \"rule\")"
+    pressEnter("""load(":rules.bzl", alias = "ru<caret>le")""")
+    splitResult() shouldBe "load(\":rules.bzl\", alias = \"ru\\\n<caret>le\")"
+  }
+
+  @Test
+  fun `should escape a raw load literal when it continues on the next line`() {
+    pressEnter("""load(r":a\b<caret>c.bzl", "rule")""")
+    splitResult() shouldBe "load(\":a\\\\b\\\n<caret>c.bzl\", \"rule\")"
+  }
+
+  @Test
+  fun `should continue a docstring on the next line`() {
+    pressEnter("def f():\n    \"Return <caret>one.\"\n    return 1\n", fileName = "defs.bzl")
+    splitResult() shouldBe "def f():\n    \"Return \\\n<caret>one.\"\n    return 1\n"
+    pressEnter("\"Module <caret>doc.\"\nx = 1\n", fileName = "defs.bzl")
+    splitResult() shouldBe "\"Module \\\n<caret>doc.\"\nx = 1\n"
+  }
+
+  @Test
   fun `should not split a triple quoted literal`() {
     pressEnter("foo('''ab<caret>cd''')")
     myFixture.editor.document.text shouldNotContain "ab'''"
@@ -84,8 +114,8 @@ class StarlarkStringSplitEnterTest {
     myFixture.editor.document.text shouldNotContain "\"ab\""
   }
 
-  private fun pressEnter(text: String) {
-    myFixture.configureByText("BUILD", text)
+  private fun pressEnter(text: String, fileName: String = "BUILD") {
+    myFixture.configureByText(fileName, text)
     myFixture.type("\n")
   }
 

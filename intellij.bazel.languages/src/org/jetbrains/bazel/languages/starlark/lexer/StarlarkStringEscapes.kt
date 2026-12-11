@@ -16,7 +16,7 @@ sealed interface StarlarkStringPart {
   // string escapes, e.g., "\n"
   data class Escape(override val range: TextRange, val value: Char) : StarlarkStringPart
 
-  // backslash before multiline string break, it suppress new line in string value
+  // backslash before multiline string break, it suppresses new line in string value
   data class LineContinuation(override val range: TextRange) : StarlarkStringPart
 
   data class InvalidEscape(
@@ -24,6 +24,11 @@ sealed interface StarlarkStringPart {
     val problem: StarlarkEscapeProblem,
     val value: Char?,
   ) : StarlarkStringPart
+
+  companion object {
+    fun fromText(text: CharSequence, range: TextRange, isRaw: Boolean): List<StarlarkStringPart> =
+      scanStarlarkStringContents(text, range, isRaw)
+  }
 }
 
 @get:ApiStatus.Internal

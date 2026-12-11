@@ -59,12 +59,12 @@ class StarlarkStringEscapesTest {
 
   @Test
   fun `should scan only given range`() {
-    scanStarlarkStringContents(""""a\n"""", TextRange(1, 4), isRaw = false).map { it.range } shouldBe
+    StarlarkStringPart.fromText(""""a\n"""", TextRange(1, 4), isRaw = false).map { it.range } shouldBe
       listOf(TextRange(1, 2), TextRange(2, 4))
   }
 
   private fun scan(contents: String, isRaw: Boolean = false): List<StarlarkStringPart> =
-    scanStarlarkStringContents(contents, TextRange(0, contents.length), isRaw)
+    StarlarkStringPart.fromText(contents, TextRange(0, contents.length), isRaw)
 
   private fun String.parts(isRaw: Boolean = false): List<Pair<String, String>> =
     scan(this, isRaw).map { part ->

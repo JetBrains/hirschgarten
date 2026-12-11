@@ -6,7 +6,6 @@ import com.intellij.psi.impl.source.tree.LeafElement
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.starlark.elements.StarlarkQuote
 import org.jetbrains.bazel.languages.starlark.lexer.StarlarkStringPart
-import org.jetbrains.bazel.languages.starlark.lexer.scanStarlarkStringContents
 import org.jetbrains.bazel.languages.starlark.parser.generated.StarlarkTokenTypes
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkKeywordArgumentExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkListLiteralExpression
@@ -79,7 +78,7 @@ val StarlarkStringLiteralExpression.decodedText: String?
 
 @get:ApiStatus.Internal
 val StarlarkStringLiteralExpression.stringParts: List<StarlarkStringPart>
-  get() = scanStarlarkStringContents(text, stringContentsOffset, isRaw)
+  get() = StarlarkStringPart.fromText(text, stringContentsOffset, isRaw)
 
 @get:ApiStatus.Internal
 val StarlarkSequenceExpression.allStringContents: List<String>

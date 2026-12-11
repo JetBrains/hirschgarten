@@ -5,6 +5,7 @@ import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.psi.PsiElement
+import com.intellij.psi.util.startOffset
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.lexer.StarlarkEscapeProblem
 import org.jetbrains.bazel.languages.starlark.lexer.StarlarkStringPart
@@ -40,7 +41,7 @@ internal class StarlarkStringAnnotator : Annotator {
         StarlarkEscapeProblem.OCTAL_OUT_OF_RANGE -> StarlarkBundle.message("annotator.octal.escape.out.of.range")
       }
       var annotation = holder.newAnnotation(HighlightSeverity.ERROR, message)
-        .range(escape.range.shiftRight(literal.textRange.startOffset))
+        .range(escape.range.shiftRight(literal.startOffset))
         .withFix(StarlarkEscapeBackslashQuickFix(literal, escape.range.startOffset))
       if (canBeRaw) {
         annotation = annotation.withFix(StarlarkConvertToRawStringQuickFix(literal))

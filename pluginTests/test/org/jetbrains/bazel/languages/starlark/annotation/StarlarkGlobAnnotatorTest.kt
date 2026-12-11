@@ -462,13 +462,14 @@ class StarlarkGlobAnnotatorTest {
   @Test
   fun testPatternWithEscapeSequenceAnnotator() {
     val segment = StarlarkBundle.message("annotator.glob.pattern.illegal.segment", "..")
+    val escape = StarlarkBundle.message("annotator.invalid.escape.sequence", "\\x")
     myFixture.addFileToProject("Main.java", "")
     myFixture.configureByText(
       "BUILD",
       """
       java_library(
           name = "myLib",
-          srcs = glob(["M\141in.java", <error descr="$segment">"\056\056/x"</error>, <warning descr="$patternMsg">"M\x61in.java"</warning>]),
+          srcs = glob(["M\141in.java", <error descr="$segment">"\056\056/x"</error>, <warning descr="$patternMsg">"M<error descr="$escape">\x</error>61in.java"</warning>]),
       )
       """.trimIndent(),
     )
