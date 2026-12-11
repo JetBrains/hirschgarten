@@ -82,7 +82,7 @@ internal class BazelFileTargetsWidget(project: Project) : EditorBasedStatusBarPo
     val file = CommonDataKeys.VIRTUAL_FILE.getData(context)!!
     val group = calculatePopupGroup(file)
     val mnemonics = JBPopupFactory.ActionSelectionAid.MNEMONICS
-    val title = BazelPluginBundle.message("widget.title")
+    val title = BazelPluginBundle.message("widget.title", file.name)
 
     return JBPopupFactory.getInstance().createActionGroupPopup(title, group, context, mnemonics, true)
   }
