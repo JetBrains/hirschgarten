@@ -59,7 +59,7 @@ internal class BazelFileTargetsWidget(project: Project) : EditorBasedStatusBarPo
     return if (targets.isEmpty()) {
       inactiveWidgetState(icon)
     } else {
-      activeWidgetState(targets.firstOrNull(), icon)
+      activeWidgetState(targets.first(), icon)
     }
   }
 
@@ -70,9 +70,9 @@ internal class BazelFileTargetsWidget(project: Project) : EditorBasedStatusBarPo
     return state
   }
 
-  private fun activeWidgetState(loadedTarget: Label?, icon: Icon): WidgetState {
-    val text = loadedTarget?.toShortString(project) ?: ""
-    val state = WidgetState(BazelPluginBundle.message("widget.tooltip.text.active"), text, true)
+  private fun activeWidgetState(loadedTarget: Label, icon: Icon): WidgetState {
+    val toolTip = BazelPluginBundle.message("widget.tooltip.text.active", loadedTarget.toShortString(project))
+    val state = WidgetState(toolTip, loadedTarget.targetName, true)
     state.icon = icon
 
     return state
