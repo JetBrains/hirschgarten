@@ -49,14 +49,14 @@ class DependencyBuilder(
   )
 
   fun resolve(target: BuildTarget): Resolved {
-    val deps = jvmResolved[target.key.stripAspects()]?.jvmDependencies?.flatMap { dep ->
+    val deps = jvmResolved[target.key.stripAspects()]?.classpathDependencies()?.flatMap { dep ->
       // TODO: investigate "experimental_prune_transitive_deps" option in .bazelrc
       when (dep) {
         is JvmDependency.ModuleDependency ->
-          // TODO: Ultimate monorepo specifics. Drop shortly
-          if (target.kind.kind == "jvm_library" || target.kind.kind == "_jvm_library_jps")
+          if (JvmRulesSemantics.exportsModuleDependencies(target.kind.kind))
+            listOf(dep.dependency.export())
+          else
             listOf(dep.dependency)
-          else listOf(dep.dependency.export())
 
         is JvmDependency.LibraryDependency ->
           redirectLibraryShadow(target.key, dep.dependency).map { it.export() }
@@ -69,6 +69,27 @@ class DependencyBuilder(
     )
   }
 
+  private fun JvmResolvedTarget.classpathDependencies(): List<JvmDependency> {
+    val ownDependencies = jvmDependencies.filterNot { it.isExportOnly }
+    val exportsOfDependencies = ownDependencies
+      .filter { it.dependency.kind != DependencyLabelKind.RUNTIME }
+      .flatMap { exportsClosure(it.dependency.targetKey.stripAspects()) }
+      .map { it.withKind(DependencyLabelKind.COMPILE) }
+    return ownDependencies + exportsOfDependencies
+  }
+
+  private val exportsClosureCache = HashMap<WorkspaceTargetKey, List<JvmDependency>>()
+
+  private fun exportsClosure(key: WorkspaceTargetKey): List<JvmDependency> =
+    exportsClosureCache.getOrPut(key) {
+      val resolved = jvmResolved[key] ?: return@getOrPut emptyList()
+      val ownKeys = resolved.jvmDependencies.filterNot { it.isExportOnly }
+        .map { it.dependency.targetKey.stripAspects() }
+        .toHashSet()
+      val exports = resolved.jvmDependencies.filter { it.isExportOnly && it.dependency.targetKey.stripAspects() !in ownKeys }
+      (exports + exports.flatMap { exportsClosure(it.dependency.targetKey.stripAspects()) }).distinct()
+    }
+
   private fun checkStrictDependencies(target: BuildTarget): StrictDependencyCheckedType {
     if (!target.isWorkspace(repoMapping)) return StrictDependencyCheckedType.OFF
     return extractJvmBuildTarget(target)?.checkStrictDependencies ?: StrictDependencyCheckedType.OFF
@@ -77,19 +98,21 @@ class DependencyBuilder(
   private fun calculateExportedDependenciesTransitiveClosure(): Map<WorkspaceTargetKey, List<Label>> {
     val strictTargets = targets.filter { checkStrictDependencies(it) != StrictDependencyCheckedType.OFF }.map { it.key.stripAspects() }
 
-    val fDependencies: ((WorkspaceTargetKey) -> List<DependencyLabel>) = dependencies@{ key ->
-      val resolved = jvmResolved[key] ?: return@dependencies emptyList()
-      resolved.jvmDependencies.flatMap { redirectLibraryShadow(key, it.dependency) }
+    fun fDependencies(key: WorkspaceTargetKey, withOwnExports: Boolean): List<DependencyLabel> {
+      val resolved = jvmResolved[key] ?: return emptyList()
+      return resolved.jvmDependencies
+        .filter { withOwnExports || !it.isExportOnly }
+        .flatMap { redirectLibraryShadow(key, it.dependency) }
         .filter { it.targetKey.label != key.label /* filter out module dependency on library */ }
         .distinct()
     }
 
     val exportedDependenciesClosure = DependenciesClosure { key ->
-      fDependencies(key).filter { it.exported }.map { it.targetKey.stripAspects() }
+      fDependencies(key, withOwnExports = true).filter { it.exported }.map { it.targetKey.stripAspects() }
     }
 
     return strictTargets.associateWith { targetKey ->
-      fDependencies(targetKey)
+      fDependencies(targetKey, withOwnExports = false)
         .flatMap { exportedDependenciesClosure[it.targetKey.stripAspects()].map { key -> key.label } + it.targetKey.label }
         .distinct()
     }
@@ -115,6 +138,17 @@ class DependencyBuilder(
       .filter { it.stripAspects() != consumer.stripAspects() }
       .map { DependencyLabel(targetKey = it, kind = dep.kind) }
     return moduleDeps + dep
+  }
+}
+
+private val JvmDependency.isExportOnly: Boolean
+  get() = dependency.kind == DependencyLabelKind.EXPORT_ONLY
+
+private fun JvmDependency.withKind(kind: DependencyLabelKind): JvmDependency {
+  val dependency = dependency.copy(kind = kind)
+  return when (this) {
+    is JvmDependency.LibraryDependency -> JvmDependency.LibraryDependency(dependency)
+    is JvmDependency.ModuleDependency -> JvmDependency.ModuleDependency(dependency)
   }
 }
 

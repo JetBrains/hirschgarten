@@ -314,6 +314,119 @@ class DependencyBuilderTest {
     resolved.strictDependencies shouldContainExactlyInAnyOrder listOf(b)
   }
 
+  @Test
+  fun `export-only dependency moves from exporting target to its dependents`() {
+    // app -> exporter (deps)
+    // exporter -> exported (exports only)
+    val app = Label.parse("//app")
+    val exporter = Label.parse("//exporter")
+    val exported = Label.parse("//exported")
+    val targetApp = jvmTarget(
+      label = app.toString(),
+      jvmDependencies = listOf(JvmDependency.ModuleDependency(DependencyLabel(exporter.asKey()))),
+    )
+    val targetExporter = jvmTarget(
+      label = exporter.toString(),
+      jvmDependencies = listOf(
+        JvmDependency.ModuleDependency(DependencyLabel(exported.asKey(), DependencyLabelKind.EXPORT_ONLY)),
+      ),
+    )
+    val targetExported = jvmTarget(label = exported.toString())
+    val builder = DependencyBuilder(listOf(targetApp, targetExporter, targetExported), resolvedByKey, RepoMappingDisabled)
+
+    builder.resolve(targetExporter).dependencies shouldBe emptyList()
+    builder.resolve(targetApp).dependencies shouldContainExactlyInAnyOrder listOf(
+      DependencyLabel(exporter.asKey(), DependencyLabelKind.EXPORTED_COMPILE_TIME),
+      DependencyLabel(exported.asKey(), DependencyLabelKind.EXPORTED_COMPILE_TIME),
+    )
+  }
+
+  @Test
+  fun `dependents get export-only dependencies of chain of exports`() {
+    // app -> a (deps)
+    // a -> b (exports only)
+    // b -> c (exports only)
+    val app = Label.parse("//app")
+    val a = Label.parse("//a")
+    val b = Label.parse("//b")
+    val c = Label.parse("//c")
+    val targetApp = jvmTarget(
+      label = app.toString(),
+      jvmDependencies = listOf(JvmDependency.ModuleDependency(DependencyLabel(a.asKey()))),
+    )
+    val targetA = jvmTarget(
+      label = a.toString(),
+      jvmDependencies = listOf(JvmDependency.ModuleDependency(DependencyLabel(b.asKey(), DependencyLabelKind.EXPORT_ONLY))),
+    )
+    val targetB = jvmTarget(
+      label = b.toString(),
+      jvmDependencies = listOf(JvmDependency.LibraryDependency(DependencyLabel(c.asKey(), DependencyLabelKind.EXPORT_ONLY))),
+    )
+    val builder = DependencyBuilder(listOf(targetApp, targetA, targetB), resolvedByKey, RepoMappingDisabled)
+
+    builder.resolve(targetA).dependencies shouldBe emptyList()
+    builder.resolve(targetApp).dependencies shouldContainExactlyInAnyOrder listOf(
+      DependencyLabel(a.asKey(), DependencyLabelKind.EXPORTED_COMPILE_TIME),
+      DependencyLabel(b.asKey(), DependencyLabelKind.EXPORTED_COMPILE_TIME),
+      DependencyLabel(c.asKey(), DependencyLabelKind.EXPORTED_COMPILE_TIME),
+    )
+  }
+
+  @Test
+  fun `export-only dependencies of a target are not its strict dependencies`() {
+    // a -> b (deps)
+    // a -> c (exports only)
+    // b -> d (exported)
+    val a = Label.parse("//a")
+    val b = Label.parse("//b")
+    val c = Label.parse("//c")
+    val d = Label.parse("//d")
+    val targetA = jvmTarget(
+      label = a.toString(),
+      checkStrictDependencies = StrictDependencyCheckedType.ERROR,
+      jvmDependencies = listOf(
+        JvmDependency.ModuleDependency(DependencyLabel(b.asKey())),
+        JvmDependency.ModuleDependency(DependencyLabel(c.asKey(), DependencyLabelKind.EXPORT_ONLY)),
+      ),
+    )
+    val targetB = jvmTarget(
+      label = b.toString(),
+      jvmDependencies = listOf(JvmDependency.ModuleDependency(DependencyLabel(d.asKey(), DependencyLabelKind.EXPORTED_COMPILE_TIME))),
+    )
+    val targetC = jvmTarget(label = c.toString())
+    val targetD = jvmTarget(label = d.toString())
+
+    val resolved = listOf(targetA, targetB, targetC, targetD).resolveDeps(targetA)
+
+    resolved.strictDependencies shouldContainExactlyInAnyOrder listOf(b, d)
+  }
+
+  @Test
+  fun `dependency in both deps and exports stays on the target and is not copied to its dependents`() {
+    val app = Label.parse("//app")
+    val exporter = Label.parse("//exporter")
+    val exported = Label.parse("//exported")
+    val targetApp = jvmTarget(
+      label = app.toString(),
+      jvmDependencies = listOf(JvmDependency.ModuleDependency(DependencyLabel(exporter.asKey()))),
+    )
+    val targetExporter = jvmTarget(
+      label = exporter.toString(),
+      jvmDependencies = listOf(
+        JvmDependency.ModuleDependency(DependencyLabel(exported.asKey())),
+        JvmDependency.ModuleDependency(DependencyLabel(exported.asKey(), DependencyLabelKind.EXPORT_ONLY)),
+      ),
+    )
+    val builder = DependencyBuilder(listOf(targetApp, targetExporter), resolvedByKey, RepoMappingDisabled)
+
+    builder.resolve(targetExporter).dependencies shouldContainExactlyInAnyOrder listOf(
+      DependencyLabel(exported.asKey(), DependencyLabelKind.EXPORTED_COMPILE_TIME),
+    )
+    builder.resolve(targetApp).dependencies shouldContainExactlyInAnyOrder listOf(
+      DependencyLabel(exporter.asKey(), DependencyLabelKind.EXPORTED_COMPILE_TIME),
+    )
+  }
+
   private fun Label.asKey(): WorkspaceTargetKey = WorkspaceTargetKey(label = this)
 
   @Test

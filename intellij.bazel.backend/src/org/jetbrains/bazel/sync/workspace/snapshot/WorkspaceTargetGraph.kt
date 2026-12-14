@@ -419,7 +419,7 @@ object WorkspaceTargetGraphBuilder {
     }
 
     val compilePredicate: (DependencyLabel) -> Boolean =
-      { it.kind == DependencyLabelKind.COMPILE || it.kind == DependencyLabelKind.EXPORTED_COMPILE_TIME }
+      { it.kind == DependencyLabelKind.COMPILE || it.exported }
     val allPredicate: (DependencyLabel) -> Boolean = { true }
 
     return WorkspaceTargetGraphImpl(

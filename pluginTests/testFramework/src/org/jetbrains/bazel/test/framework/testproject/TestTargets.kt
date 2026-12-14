@@ -2,6 +2,7 @@ package org.jetbrains.bazel.test.framework.testproject
 
 import org.jetbrains.bazel.commons.TargetKind
 import org.jetbrains.bazel.label.DependencyLabel
+import org.jetbrains.bazel.label.DependencyLabelKind
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.sync.workspace.snapshot.OutputLocationCollectionBuilder
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceAspectIds
@@ -37,6 +38,12 @@ class TestTargetBuilder internal constructor(private val label: Label, private v
 
   fun deps(vararg labels: String) {
     dependencies += labels.map { DependencyLabel(targetKey = WorkspaceTargetKey(label = Label.parse(it))) }
+  }
+
+  fun exports(vararg labels: String) {
+    dependencies += labels.map {
+      DependencyLabel(targetKey = WorkspaceTargetKey(label = Label.parse(it)), kind = DependencyLabelKind.EXPORT_ONLY)
+    }
   }
 
   fun tags(vararg tags: String) {

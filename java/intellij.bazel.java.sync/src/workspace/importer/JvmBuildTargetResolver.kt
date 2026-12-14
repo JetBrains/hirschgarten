@@ -137,19 +137,13 @@ class JvmBuildTargetResolver(
     return dependenciesCache.getOrPut(target.key) F@{
       val kind = target.kind.kind
 
-      // Well-known targets which include generated libraries as dependencies.
-      // They must be exported, but this is not returned from aspects:
-      // https://bazel.build/reference/be/protocol-buffer#proto_library_args
-      if (kind == "java_proto_library") {
+      if (JvmRulesSemantics.exportsAllDependencies(kind)) {
         return@F target.dependencies.map {
           it.copy(kind = DependencyLabelKind.EXPORTED_COMPILE_TIME)
         }
       }
 
-      // Scala proto libraries do not have meaningful dependencies despite somethign might return from aspects
-      // The entire transitive closure of libraries, which is used by compiler,
-      // is returned in targetInfo.javaProvider.fullCompileJarsList
-      if (kind == "scala_proto_library") {
+      if (JvmRulesSemantics.keepsClasspathInFullCompileJars(kind)) {
         return@F emptyList()
       }
 
@@ -157,8 +151,7 @@ class JvmBuildTargetResolver(
       // Some custom rules declare the dependent output jar as its own,
       // thus making the dependency effectively exported
       val exportByOutputJarsPatcher: DependencyLabelPatcher =
-        if (kind in wellKnownTargetKinds) {
-          // Well known rules have well known behavior
+        if (JvmRulesSemantics.isWellKnown(kind)) {
           { it }
         }
         else {
@@ -173,8 +166,26 @@ class JvmBuildTargetResolver(
           }
         }
 
+      // Only rules with bazel meaning of `exports` hide an exported target from the target itself.
+      // Target without sources has no code to hide it from. Its exports stay on it,
+      // so that each dependent of an aggregator target does not get copy of them.
+      val exportsPatcher: DependencyLabelPatcher =
+        if (JvmRulesSemantics.hidesExportsFromOwnSources(kind) && target.sources.getOutputLocations().any()) {
+          { it }
+        }
+        else {
+          {
+            if (it.kind == DependencyLabelKind.EXPORT_ONLY) {
+              it.copy(kind = DependencyLabelKind.EXPORTED_COMPILE_TIME)
+            }
+            else {
+              it
+            }
+          }
+        }
+
       return@F target.dependencies.map {
-        exportByOutputJarsPatcher(it.toWellKnownTargetByMavenCoordinates())
+        exportByOutputJarsPatcher(exportsPatcher(it.toWellKnownTargetByMavenCoordinates()))
       }
     }
   }
@@ -185,7 +196,7 @@ class JvmBuildTargetResolver(
   private fun computeWellKnownTargetKeyByMavenCoordinates(): Map<MavenCoordinatesKey, WorkspaceTargetKey> {
     val unknownTargetsWithMavenCoordinates = allTargets.values
       .asSequence()
-      .filter { it.kind.kind !in wellKnownTargetKinds && it.isWorkspace(repoMapping) }
+      .filter { !JvmRulesSemantics.isWellKnown(it.kind.kind) && it.isWorkspace(repoMapping) }
       .mapNotNull {
         val key = it.mavenCoordinatesKeyOrNull() ?: return@mapNotNull null
         key to it.key
@@ -194,7 +205,7 @@ class JvmBuildTargetResolver(
     val result = mutableMapOf<MavenCoordinatesKey, WorkspaceTargetKey>()
     val ambiguousResults = mutableSetOf<MavenCoordinatesKey>()
     for (target in allTargets.values) {
-      if (target.kind.kind !in wellKnownTargetKinds || !target.isWorkspace(repoMapping)) continue
+      if (!JvmRulesSemantics.isWellKnown(target.kind.kind) || !target.isWorkspace(repoMapping)) continue
       val coordinatesKey = target.mavenCoordinatesKeyOrNull() ?: continue
       val targetsToReplaceKeys = unknownTargetsWithMavenCoordinates[coordinatesKey] ?: continue
       val targetsToReplace = targetsToReplaceKeys.mapNotNull { allTargets[it] }.ifEmpty { null } ?: continue
@@ -212,7 +223,7 @@ class JvmBuildTargetResolver(
 
   private fun DependencyLabel.toWellKnownTargetByMavenCoordinates(): DependencyLabel {
     val target = allTargets[targetKey] ?: return this
-    if (target.kind.kind in wellKnownTargetKinds || !target.isWorkspace(repoMapping)) return this
+    if (JvmRulesSemantics.isWellKnown(target.kind.kind) || !target.isWorkspace(repoMapping)) return this
     val coordinatesKey = target.mavenCoordinatesKeyOrNull() ?: return this
     val libraryKey = wellKnownTargetKeyByMavenCoordinates[coordinatesKey] ?: return this
     return this.copy(targetKey = libraryKey)
@@ -234,7 +245,7 @@ class JvmBuildTargetResolver(
         val depTarget = allTargets[dependency.targetKey]
         when {
           depTarget != null && depTarget.shouldBeExportedForMavenArtifact() -> dependency
-            .copy(kind = DependencyLabelKind.EXPORTED_COMPILE_TIME)
+            .let { if (it.kind == DependencyLabelKind.EXPORT_ONLY) it else it.copy(kind = DependencyLabelKind.EXPORTED_COMPILE_TIME) }
             .let(::listOf)
             .plus(depTarget.mavenExportDependencies())
 
@@ -333,13 +344,13 @@ class JvmBuildTargetResolver(
 
   private fun shouldCreateOutputJarsLibrary(target: BuildTarget): Boolean {
     // Resource-only targets and non-JVM targets never produce output jars worth indexing.
-    if (target.kind.kind.endsWith("_resources") || target.findBuildData<JvmBuildTarget>() == null) {
+    if (JvmRulesSemantics.isResourcesOnly(target.kind.kind) || target.findBuildData<JvmBuildTarget>() == null) {
       return false
     }
 
     val hasOnlyNonJvmSources = target.nonGeneratedSources().any() && !hasKnownJvmSources(target)
     val isUnknownTargetWithoutSources =
-      target.nonGeneratedSources().none() && target.kind.kind !in wellKnownTargetKinds &&
+      target.nonGeneratedSources().none() && !JvmRulesSemantics.isWellKnown(target.kind.kind) &&
       !(target.findBuildData<JvmBuildTarget>()?.hasExecutableInfo ?: false)
     val hasApiGeneratingPlugins = target.findBuildData<JavaProviderData>()?.hasApiGeneratingPlugins ?: false
     val dependsOnExportedApiGeneratingPlugins =
@@ -352,24 +363,6 @@ class JvmBuildTargetResolver(
            hasApiGeneratingPlugins ||
            dependsOnExportedApiGeneratingPlugins
   }
-
-  private val wellKnownTargetKinds =
-    setOf(
-      "java_library",
-      "java_binary",
-      "java_test",
-      "kt_jvm_library",
-      "kt_jvm_binary",
-      "kt_jvm_test",
-      "jvm_library",
-      "_jvm_library_jps",
-      "jvm_resources",
-      "_resourcegroup_jps",
-      "scala_library",
-      "scala_binary",
-      "scala_test",
-      "intellij_plugin_debug_target",
-    )
 
   private fun calculateOutputJarsLibraries(
     targetsToImport: Collection<BuildTarget>,
@@ -549,7 +542,9 @@ class JvmBuildTargetResolver(
   ): Map<WorkspaceTargetKey, Set<Path>> {
     val jdepsJars =
       targetsToImport
-        .mapValues { (_, target) -> target.findBuildData<JvmBuildTarget>()?.jdepsJars.orEmpty().mapNotNull { resolveLocation(it.jar) }.toSet() }
+        .mapValues { (_, target) ->
+          target.findBuildData<JvmBuildTarget>()?.jdepsJars.orEmpty().mapNotNull { resolveLocation(it.jar) }.toSet()
+        }
         .filterValues { it.isNotEmpty() }
 
     val allJdepsJars =
@@ -675,7 +670,7 @@ class JvmBuildTargetResolver(
   private fun getTargetOutputJarsList(target: BuildTarget): List<Path> {
     // proto generator put the generated jar into `javaProvider.fullCompileJarsList`
     // See test `plugins/bazel/integrationTests/testProjects/protobufStrictDepsTest`
-    if (target.kind.kind == "scala_proto_library")
+    if (JvmRulesSemantics.keepsClasspathInFullCompileJars(target.kind.kind))
       return target.findBuildData<JavaProviderData>()?.fullCompileJars?.resolvePaths(resolveLocation).orEmpty()
 
     return target.outputBinaryJars().toList()

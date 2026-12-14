@@ -28,6 +28,7 @@ import org.jetbrains.bazel.sync.workspace.languages.jvm.JvmBuildTarget
 import org.jetbrains.bazel.sync.workspace.languages.jvm.JvmOutputs
 import org.jetbrains.bazel.sync.workspace.snapshot.OutputLocationCollectionBuilder
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSyncConfig
+import org.jetbrains.bazel.workspace.importer.JvmRulesSemantics
 import org.jetbrains.bsp.protocol.BuildTargetData
 import org.jetbrains.bsp.protocol.OutputLocation
 import org.jetbrains.bsp.protocol.StrictDependencyCheckedType
@@ -133,9 +134,7 @@ class JavaLanguagePlugin : LanguagePlugin {
   }
 
   private fun targetChecksStrictDeps(target: TargetIdeInfo): StrictDependencyCheckedType {
-    // Special case, to be dropped shortly
-    // Ultimate monorepo rules do not support strict deps
-    if (target.kind == "jvm_library" || target.kind == "_jvm_library_jps")
+    if (!JvmRulesSemantics.supportsStrictDependencies(target.kind))
       return StrictDependencyCheckedType.OFF
 
     // At the moment only java supports strict deps

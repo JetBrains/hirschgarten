@@ -30,12 +30,23 @@ data class DependencyLabel(
     get() = kind == DependencyLabelKind.RUNTIME
 
   val exported: Boolean
-    get() = kind == DependencyLabelKind.EXPORTED_COMPILE_TIME
+    get() = kind == DependencyLabelKind.EXPORTED_COMPILE_TIME || kind == DependencyLabelKind.EXPORT_ONLY
 }
 
 @ApiStatus.Internal
 enum class DependencyLabelKind {
-  COMPILE, EXPORTED_COMPILE_TIME, RUNTIME, TOOLCHAIN
+  COMPILE,
+
+  /** Target and its dependents see the dependency. */
+  EXPORTED_COMPILE_TIME,
+  RUNTIME,
+  TOOLCHAIN,
+
+  /**
+   * `exports` attribute of target lists dependency.
+   * Dependents of the target see it, but target itself does not.
+   */
+  EXPORT_ONLY,
 }
 
 @ApiStatus.Internal
@@ -43,7 +54,7 @@ fun IntellijIdeInfo.Dependency.toDependencyLabel(): DependencyLabel =
   DependencyLabel(
     targetKey = target.toWorkspaceTargetKey(),
     kind = when (dependencyType) {
-      DependencyType.EXPORTED_COMPILE_TIME -> DependencyLabelKind.EXPORTED_COMPILE_TIME
+      DependencyType.EXPORTED_COMPILE_TIME -> DependencyLabelKind.EXPORT_ONLY
       DependencyType.RUNTIME -> DependencyLabelKind.RUNTIME
       DependencyType.TOOLCHAIN -> DependencyLabelKind.TOOLCHAIN
       else -> DependencyLabelKind.COMPILE
