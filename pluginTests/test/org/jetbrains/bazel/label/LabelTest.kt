@@ -6,6 +6,9 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class LabelTest {
   @Test
@@ -329,6 +332,39 @@ class LabelTest {
   fun `should not parse label with spaces in target name`() {
     shouldThrow<IllegalArgumentException> {
       Label.parse("@//path/to:target with spaces")
+    }
+  }
+
+  @Test
+  fun `concurrent parsing returns one label instance with shared package segments`() {
+    val parser = LabelParser()
+    val values = (0 until 2_000).map { "@//common/pkg${it % 50}/sub:target$it" }
+    val threadCount = 8
+    val barrier = CyclicBarrier(threadCount)
+    val executor = Executors.newFixedThreadPool(threadCount)
+    try {
+      val results = (0 until threadCount)
+        .map {
+          executor.submit<List<Label>> {
+            barrier.await()
+            values.map { parser.parse(it) }
+          }
+        }
+        .map { it.get(1, TimeUnit.MINUTES) }
+
+      val first = results.first()
+      for (result in results) {
+        for (i in values.indices) {
+          (result[i] === first[i]) shouldBe true
+        }
+      }
+      for (label in first) {
+        (label.packagePath.pathSegments[0] === first[0].packagePath.pathSegments[0]) shouldBe true
+      }
+      first.map { it.toString() } shouldBe values
+    }
+    finally {
+      executor.shutdownNow()
     }
   }
 }

@@ -1,6 +1,5 @@
 package org.jetbrains.bazel.label
 
-import com.intellij.util.containers.Interner
 import com.google.devtools.intellij.ideinfo.IntellijIdeInfo
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.label.Label.Companion.synthetic
@@ -207,6 +206,7 @@ sealed interface Label : Comparable<Label> {
     @ApiStatus.Internal
     fun synthetic(targetName: String): Label = SyntheticLabel(SingleTarget(targetName.removeSuffix(SYNTHETIC_TAG)))
 
+    @Volatile
     private var parser = LabelParser()
 
     @ApiStatus.Internal
@@ -229,13 +229,17 @@ sealed interface Label : Comparable<Label> {
 
 @ApiStatus.Internal
 class LabelParser {
-  private val partsIntern = Interner.createStringInterner()
+  private val partsIntern = ConcurrentHashMap<String, String>()
   private val labelIntern = ConcurrentHashMap<String, Label>()
 
+  /**
+   * Holds no lock while it parses, so concurrent callers do not wait for each other.
+   * Concurrent callers can parse the same value twice, but all of them get the first stored label.
+   */
   fun parse(value: String): Label {
-    return labelIntern.computeIfAbsent(value) {
-      parseImpl(value)
-    }
+    labelIntern[value]?.let { return it }
+    val label = parseImpl(value)
+    return labelIntern.putIfAbsent(value, label) ?: label
   }
 
   private fun parseImpl(value: String): Label {
@@ -285,11 +289,7 @@ class LabelParser {
     return ResolvedLabel(repo, packageType, target)
   }
 
-  private fun String.intern(): String =
-    synchronized(partsIntern) {
-      partsIntern.intern(this)
-    }
-
+  private fun String.intern(): String = partsIntern.putIfAbsent(this, this) ?: this
 }
 
 @ApiStatus.Internal
