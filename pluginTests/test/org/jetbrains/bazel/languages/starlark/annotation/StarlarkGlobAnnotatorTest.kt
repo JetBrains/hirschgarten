@@ -560,6 +560,46 @@ class StarlarkGlobAnnotatorTest {
     myFixture.checkHighlighting(true, false, false)
   }
 
+  /** BAZEL-3731: a glob does not go into a subpackage, so `"sub/**/*.java"` matches no file. */
+  @Test
+  fun testPatternMatchingOnlySubpackageFilesAnnotator() {
+    myFixture.addFileToProject("src/Main.java", "")
+    myFixture.addFileToProject("sub/BUILD", "")
+    myFixture.addFileToProject("sub/Sub.java", "")
+    myFixture.configureByText(
+      "BUILD",
+      """
+      java_library(
+          name = "myLib",
+          srcs = glob(["src/**/*.java", <warning descr="$patternMsg">"sub/**/*.java"</warning>, <warning descr="$patternMsg">"none/**/*.java"</warning>]),
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
+  /** BAZEL-3731: with the default 'exclude_directories = 1', a pattern that matches only a directory matches no file. */
+  @Test
+  fun testPatternMatchingOnlyDirectoryAnnotator() {
+    myFixture.addFileToProject("Main.java", "")
+    myFixture.addFileToProject("data/a.txt", "")
+    myFixture.configureByText(
+      "BUILD",
+      """
+      filegroup(
+          name = "files",
+          srcs = glob(["*.java", <warning descr="$patternMsg">"dat*"</warning>]),
+      )
+
+      filegroup(
+          name = "dirs",
+          srcs = glob(["dat*"], exclude_directories = 0),
+      )
+      """.trimIndent(),
+    )
+    myFixture.checkHighlighting(true, false, false)
+  }
+
   @Test
   fun testMalformedPatternOutsideOfGlobAnnotator() {
     myFixture.configureByText(

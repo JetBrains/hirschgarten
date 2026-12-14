@@ -60,11 +60,10 @@ internal class StarlarkGlobAnnotator : Annotator, DumbAware {
    */
   private fun annotateIncludePatternsMatchingNoFile(glob: StarlarkGlobCall, holder: AnnotationHolder) {
     if (glob.isEmptyAllowed()) return
-    val containingDirectory = glob.call.containingFile.parent?.virtualFile ?: return
     for (literal in glob.includeLiterals()) {
       val pattern = literal.decodedText ?: continue
       if (GlobPatternValidator.validateInclude(pattern) != null) continue
-      if (StarlarkGlob.forPath(containingDirectory).addPattern(pattern).build().execute().isNotEmpty()) continue
+      if (glob.patternMatchesAnyFile(pattern)) continue
       holder
         .newAnnotation(HighlightSeverity.WARNING, StarlarkBundle.message("annotator.glob.empty.pattern"))
         .range(literal)

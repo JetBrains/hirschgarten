@@ -72,7 +72,17 @@ value class StarlarkGlobCall internal constructor(val call: StarlarkCallExpressi
    */
   fun excludeLiterals(): List<StarlarkStringLiteralExpression> = excludes()?.allStringLiterals.orEmpty()
 
-  private fun buildMatcher(): StarlarkGlob? {
+  /**
+   * Returns `true` if the include [pattern] alone matches a file of the package.
+   * The glob does not go into a subpackage, and it uses the 'exclude_directories' argument of the call.
+   */
+  fun patternMatchesAnyFile(pattern: String): Boolean =
+    buildMatcher(listOf(pattern), emptyList())?.execute()?.isNotEmpty() ?: true
+
+  private fun buildMatcher(): StarlarkGlob? =
+    buildMatcher(includeLiterals().mapNotNull { it.decodedText }, excludeLiterals().mapNotNull { it.decodedText })
+
+  private fun buildMatcher(includes: List<String>, excludes: List<String>): StarlarkGlob? {
     val containingDirectory = call.containingFile?.parent?.virtualFile ?: return null
 
     fun directoryFilter(base: String): (VirtualFile) -> Boolean = { dir ->
@@ -81,8 +91,8 @@ value class StarlarkGlobCall internal constructor(val call: StarlarkCallExpressi
 
     return StarlarkGlob
       .forPath(containingDirectory)
-      .addPatterns(includeLiterals().mapNotNull { it.decodedText })
-      .addExcludes(excludeLiterals().mapNotNull { it.decodedText })
+      .addPatterns(includes)
+      .addExcludes(excludes)
       .setExcludeDirectories(areDirectoriesExcluded())
       .setDirectoryFilter(directoryFilter(containingDirectory.path))
       .build()
