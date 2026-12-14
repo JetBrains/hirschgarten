@@ -8,10 +8,10 @@ import com.intellij.ide.projectView.impl.nodes.PsiDirectoryNode
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.newvfs.NewVirtualFile
 import org.jetbrains.bazel.assets.BazelPluginIcons
-import org.jetbrains.bazel.commons.constants.Constants.SUPPORTED_CONFIG_FILE_NAMES
+import org.jetbrains.bazel.commons.constants.Constants
 import org.jetbrains.bazel.config.isBazelProject
 
-private class BazelProjectViewNodeDecorator(private val project: Project) : ProjectViewNodeDecorator {
+internal class BazelProjectViewNodeDecorator(private val project: Project) : ProjectViewNodeDecorator {
   override fun decorate(node: ProjectViewNode<*>, data: PresentationData) {
     if (project.isBazelProject) {
       decorateForBsp(node, data)
@@ -41,9 +41,11 @@ private class BazelProjectViewNodeDecorator(private val project: Project) : Proj
 
   private fun PresentationData.setIconIfBazelDirectory(node: PsiDirectoryNode) {
     node.virtualFile?.let { virtualFile ->
-      if ((virtualFile is NewVirtualFile) && virtualFile.iterInDbChildren().any { it.name in SUPPORTED_CONFIG_FILE_NAMES }) {
+      if (virtualFile is NewVirtualFile && virtualFile.iterInDbChildren().any { it.name in BAZEL_DIRECTORY_FILE_NAMES }) {
         setIcon(BazelPluginIcons.bazelDirectory)
       }
     }
   }
 }
+
+private val BAZEL_DIRECTORY_FILE_NAMES = Constants.PROJECT_STORE_FILE_NAMES.toSet()

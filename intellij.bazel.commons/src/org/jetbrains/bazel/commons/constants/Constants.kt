@@ -26,7 +26,7 @@ object Constants {
   val BUILD_FILE_NAMES: Array<String> = arrayOf("BUILD.bazel", "BUILD")
   val BAZELISK_FILE_NAMES = listOf(BAZEL_VERSION_FILE_NAME, BAZELISK_RC_FILE_NAME)
   val SUPPORTED_EXTENSIONS: Array<String> = arrayOf("bazel", "bazelproject", "bzlmod", "bzl")
-  val SUPPORTED_CONFIG_FILE_NAMES: Array<String> = WORKSPACE_FILE_NAMES + BUILD_FILE_NAMES + BAZELISK_FILE_NAMES
+  val PROJECT_STORE_FILE_NAMES: Array<String> = WORKSPACE_FILE_NAMES + BUILD_FILE_NAMES + BAZELISK_FILE_NAMES
 
   fun defaultBuildFileName() = BUILD_FILE_NAMES.first()
 

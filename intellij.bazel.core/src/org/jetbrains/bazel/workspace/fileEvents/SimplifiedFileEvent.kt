@@ -164,11 +164,18 @@ sealed class SimplifiedFileEvent private constructor(
         else -> null
       }
 
-    val SUPPORTED_CONFIG_FILE_NAMES: Set<String> = Constants.SUPPORTED_CONFIG_FILE_NAMES.toSet()
+    private val WATCHED_CONFIG_FILE_NAMES: Set<String> =
+      buildSet {
+        addAll(Constants.WORKSPACE_FILE_NAMES)
+        addAll(Constants.BUILD_FILE_NAMES)
+        addAll(Constants.BAZELISK_FILE_NAMES)
+        add(Constants.BAZEL_RC_FILE_NAME)
+        add(Constants.BAZEL_IGNORE_FILE_NAME)
+      }
 
     /** Returns true if [file] names a Bazel configuration file. */
     fun isBazelConfigFile(file: Path): Boolean {
-      return file.fileName.toString() in SUPPORTED_CONFIG_FILE_NAMES ||
+      return file.fileName.toString() in WATCHED_CONFIG_FILE_NAMES ||
              file.extension in Constants.SUPPORTED_EXTENSIONS
     }
   }

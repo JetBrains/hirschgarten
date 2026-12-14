@@ -21,7 +21,7 @@ internal class BazelProjectStorePathCustomizer : ProjectStorePathCustomizer {
 
   private fun isFileSupported(fileBeingOpen: Path): Boolean {
     // do not use isDirectory, as we also want to check that the file exists
-    return fileBeingOpen.hasNameOf(*Constants.SUPPORTED_CONFIG_FILE_NAMES) ||
+    return fileBeingOpen.hasNameOf(*Constants.PROJECT_STORE_FILE_NAMES) ||
            fileBeingOpen.hasExtensionOf(*Constants.SUPPORTED_EXTENSIONS)
   }
 

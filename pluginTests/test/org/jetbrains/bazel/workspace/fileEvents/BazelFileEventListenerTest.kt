@@ -741,7 +741,13 @@ class BazelFileEventListenerTest {
 
   @Test
   fun `a root configuration file change marks the whole project dirty`() {
-    listOf("MODULE.bazel", ".bazelversion", ".bazelproject").forEach { name ->
+    listOf(
+      "MODULE.bazel",
+      ".bazelversion",
+      ".bazelproject",
+      ".bazelrc",
+      ".bazelignore",
+    ).forEach { name ->
       clearDirtyState()
       val file = project.rootDir.createFile(name)
 
