@@ -154,6 +154,89 @@ internal class RefactorFileWithReferencesTest {
   }
 
   @Test
+  fun `rename file should update glob pattern without wildcard in build file`() {
+    val kotlinFile = myFixture.addFileToProject("src/TestUtils.kt", "")
+    myFixture.configureByText(
+      "BUILD",
+      """
+      kt_jvm_test(
+          name = "test_example",
+          srcs = glob(["src/TestUtils.kt", "*.kt"]),
+      )
+      """.trimIndent(),
+    )
+
+    renameElement(kotlinFile, "TestUtilsRenamed.kt")
+
+    myFixture.checkResult(
+      """
+      kt_jvm_test(
+          name = "test_example",
+          srcs = glob(["src/TestUtilsRenamed.kt", "*.kt"]),
+      )
+      """.trimIndent(),
+    )
+  }
+
+  @Test
+  fun `rename file should not change a wildcard glob pattern that matches only this file`() {
+    val kotlinFile = myFixture.addFileToProject("src/Old.kt", "")
+    myFixture.addFileToProject("src/Keep.java", "")
+    myFixture.configureByText("BUILD", """filegroup(name = "lib", srcs = glob(["src/Ol*.kt"]))""")
+
+    renameElement(kotlinFile, "New.kt")
+
+    myFixture.checkResult("""filegroup(name = "lib", srcs = glob(["src/Ol*.kt"]))""")
+  }
+
+  @Test
+  fun `rename file should update an exclude path without wildcard`() {
+    val kotlinFile = myFixture.addFileToProject("src/Old.kt", "")
+    myFixture.addFileToProject("src/Keep.kt", "")
+    myFixture.configureByText("BUILD", """filegroup(name = "lib", srcs = glob(["src/*.kt"], exclude = ["src/Old.kt"]))""")
+
+    renameElement(kotlinFile, "New.kt")
+
+    myFixture.checkResult("""filegroup(name = "lib", srcs = glob(["src/*.kt"], exclude = ["src/New.kt"]))""")
+  }
+
+  @Test
+  fun `rename file should update an include path without wildcard that an exclude removes`() {
+    val kotlinFile = myFixture.addFileToProject("src/Old.kt", "")
+    myFixture.addFileToProject("src/Keep.kt", "")
+    myFixture.configureByText(
+      "BUILD",
+      """filegroup(name = "lib", srcs = glob(["src/Keep.kt", "src/Old.kt"], exclude = ["src/O*.kt", "src/N*.kt"]))""",
+    )
+
+    renameElement(kotlinFile, "New.kt")
+
+    myFixture.checkResult("""filegroup(name = "lib", srcs = glob(["src/Keep.kt", "src/New.kt"], exclude = ["src/O*.kt", "src/N*.kt"]))""")
+  }
+
+  @Test
+  fun `rename file should not change a glob pattern with an escaped wildcard`() {
+    val kotlinFile = myFixture.addFileToProject("src/Old.kt", "")
+    myFixture.addFileToProject("src/Keep.kt", "")
+    myFixture.configureByText("BUILD", """filegroup(name = "lib", srcs = glob(["src/\052.kt"]))""")
+
+    renameElement(kotlinFile, "New.kt")
+
+    myFixture.checkResult("""filegroup(name = "lib", srcs = glob(["src/\052.kt"]))""")
+  }
+
+  @Test
+  fun `rename file should keep the directory of a glob path with an escaped separator`() {
+    val kotlinFile = myFixture.addFileToProject("src/Old.kt", "")
+    myFixture.addFileToProject("src/Keep.kt", "")
+    myFixture.configureByText("BUILD", """filegroup(name = "lib", srcs = glob(["src\057Old.kt"]))""")
+
+    renameElement(kotlinFile, "New.kt")
+
+    myFixture.checkResult("""filegroup(name = "lib", srcs = glob(["src/New.kt"]))""")
+  }
+
+  @Test
   fun `rename file should update labels in multiple build files`() {
     val sharedFile =
       myFixture.addFileToProject(

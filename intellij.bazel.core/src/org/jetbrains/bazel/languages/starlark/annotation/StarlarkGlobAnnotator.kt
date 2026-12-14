@@ -5,7 +5,6 @@ import com.intellij.lang.annotation.Annotator
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.project.DumbAware
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiPolyVariantReference
 import org.jetbrains.bazel.languages.starlark.StarlarkBundle
 import org.jetbrains.bazel.languages.starlark.globbing.GlobPatternValidator
 import org.jetbrains.bazel.languages.starlark.globbing.StarlarkGlob
@@ -79,7 +78,7 @@ internal class StarlarkGlobAnnotator : Annotator, DumbAware {
    */
   private fun isGlobValid(glob: StarlarkGlobCall): Boolean {
     if (glob.isEmptyAllowed() || !glob.areIncludePatternsKnown()) return true
-    val matchedFiles = (glob.calledExpression.reference as? PsiPolyVariantReference)?.multiResolve(false) ?: return true
+    val matchedFiles = glob.matcher()?.execute() ?: return true
     return matchedFiles.isNotEmpty()
   }
 }

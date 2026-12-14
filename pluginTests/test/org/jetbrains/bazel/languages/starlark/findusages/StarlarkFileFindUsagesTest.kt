@@ -10,6 +10,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldBeSingleton
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.bazelCodeInsightFixture
@@ -99,12 +100,8 @@ class StarlarkFileFindUsagesTest {
       """.trimIndent(),
     )
 
-    val usages = timeoutRunBlocking { readAction { myFixture.findUsages(ktFile).mapNotNull { it.element?.parent?.text } } }
-    usages.shouldContain(
-      """
-      glob(["**/*.kt"])
-      """.trimIndent()
-    )
+    val usages = timeoutRunBlocking { readAction { myFixture.findUsages(ktFile).mapNotNull { it.element?.text } } }
+    usages.shouldContainExactly("\"**/*.kt\"")
   }
 
   @Test
@@ -129,12 +126,8 @@ class StarlarkFileFindUsagesTest {
       """.trimIndent(),
     )
 
-    val usages = timeoutRunBlocking { readAction { myFixture.findUsages(ktFile).mapNotNull { it.element?.parent?.text } } }
-    usages.shouldContain(
-      """
-      glob(["", "**/*.kt"])
-      """.trimIndent()
-    )
+    val usages = timeoutRunBlocking { readAction { myFixture.findUsages(ktFile).mapNotNull { it.element?.text } } }
+    usages.shouldContainExactly("\"**/*.kt\"")
   }
 
   @Test
@@ -213,6 +206,24 @@ class StarlarkFileFindUsagesTest {
 
     val usages = timeoutRunBlocking { readAction { myFixture.findUsages(ktFile) } }
     usages.shouldBeEmpty()
+  }
+
+  @Test
+  fun `should find usage for file in glob exclude path without wildcard`() {
+    val ktFile = myFixture.addFileToProject("com/example/MyClass.kt", "")
+
+    myFixture.configureByText(
+      "BUILD",
+      """
+      java_binary(
+          name = "test_example",
+          srcs = glob(["**/*.kt"], exclude = ["com/example/MyClass.kt"]),
+      )
+      """.trimIndent(),
+    )
+
+    val usages = timeoutRunBlocking { readAction { myFixture.findUsages(ktFile).mapNotNull { it.element?.text } } }
+    usages.shouldContainExactly("\"com/example/MyClass.kt\"")
   }
 
   @Test

@@ -5,6 +5,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
+import com.intellij.psi.util.parentOfType
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.languages.bazelversion.psi.toSemVer
 import org.jetbrains.bazel.languages.bazelversion.service.BazelVersionCheckerService
@@ -28,6 +29,15 @@ import org.jetbrains.bazel.languages.starlark.references.findBuildFile
 fun StarlarkCallExpression.asGlobCallOrNull(): StarlarkGlobCall? = when {
     calledFunctionName == "glob" -> StarlarkGlobCall(this)
     else -> null
+}
+
+/**
+ * Returns the glob call whose include list or exclude list holds this literal as a pattern.
+ */
+@ApiStatus.Internal
+fun StarlarkStringLiteralExpression.patternGlobCallOrNull(): StarlarkGlobCall? {
+  val glob = parentOfType<StarlarkCallExpression>()?.asGlobCallOrNull() ?: return null
+  return glob.takeIf { this in it.includeLiterals() || it.isExcludeLiteral(this) }
 }
 
 @ApiStatus.Internal
@@ -79,6 +89,32 @@ value class StarlarkGlobCall internal constructor(val call: StarlarkCallExpressi
   fun patternMatchesAnyFile(pattern: String): Boolean =
     buildMatcher(listOf(pattern), emptyList())?.execute()?.isNotEmpty() ?: true
 
+  /**
+   * Returns `true` if [literal] is a pattern of the exclude list.
+   */
+  fun isExcludeLiteral(literal: StarlarkStringLiteralExpression): Boolean = literal in excludeLiterals()
+
+  /**
+   * Returns the files that the include [pattern] matches and that the exclude patterns of the call keep.
+   */
+  fun includePatternFiles(pattern: String): List<VirtualFile> =
+    buildMatcher(listOf(pattern), excludeLiterals().mapNotNull { it.decodedText })?.execute().orEmpty()
+
+  /**
+   * Returns the file that the wildcard-free [path] names, with the exclude patterns of the call ignored.
+   * The path does not go into a subpackage, and it uses the 'exclude_directories' argument of the call.
+   */
+  fun exactPathFile(path: String): VirtualFile? = buildMatcher(listOf(path), emptyList())?.execute()?.singleOrNull()
+
+  /**
+   * Returns the files of the package that the exclude [pattern] matches, with the include patterns of the call ignored.
+   */
+  fun excludePatternFiles(pattern: String): List<VirtualFile> {
+    val all = buildMatcher(listOf(ALL_FILES), emptyList())?.execute() ?: return emptyList()
+    val kept = buildMatcher(listOf(ALL_FILES), listOf(pattern))?.execute()?.toSet() ?: return emptyList()
+    return all.filterNot { it in kept }
+  }
+
   private fun buildMatcher(): StarlarkGlob? =
     buildMatcher(includeLiterals().mapNotNull { it.decodedText }, excludeLiterals().mapNotNull { it.decodedText })
 
@@ -118,5 +154,6 @@ value class StarlarkGlobCall internal constructor(val call: StarlarkCallExpressi
     const val EXCLUDE = "exclude"
     const val EXCLUDE_DIRECTORIES = "exclude_directories"
     const val ALLOW_EMPTY = "allow_empty"
+    const val ALL_FILES = "**"
   }
 }

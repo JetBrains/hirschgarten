@@ -15,6 +15,7 @@ import com.intellij.util.Processor
 import org.jetbrains.bazel.config.isBazelProject
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.languages.starlark.globbing.asGlobCallOrNull
+import org.jetbrains.bazel.languages.starlark.globbing.patternGlobCallOrNull
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkFile
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkStringLiteralExpression
@@ -57,12 +58,14 @@ internal class StarlarkFileUsageSearcher : QueryExecutorBase<PsiReference, Searc
       val starlarkFile = candidate.findPsiFile(file.project) as? StarlarkFile ?: return@processCandidateFilesForText true
       starlarkFile
         .descendantsOfType<StarlarkStringLiteralExpression>()
-        .filter { isReferringToFile(it, file, starlarkFile) }
+        .filter { it.patternGlobCallOrNull() == null && isReferringToFile(it, file, starlarkFile) }
         .all { processor.process(BazelLabelReference(it, true)) }
     }
 
   /**
-   * Finds the BUILD file for the Bazel package to which [file] belongs to and checks if any glob in this BUILD file contains [file].
+   * Finds the BUILD file for the Bazel package to which [file] belongs to,
+   * and reports each pattern of a glob in this BUILD file that refers to [file].
+   * A glob that excludes [file] can still name it in a pattern without a wildcard.
    *
    * It's enough to search through only single BUILD file due to the [glob restrictions](https://bazel.build/reference/be/functions#glob).
    * Globs are matching only files in current Bazel package and cannot cross the package boundaries.
@@ -78,8 +81,8 @@ internal class StarlarkFileUsageSearcher : QueryExecutorBase<PsiReference, Searc
     val starlarkFile = buildFile.findPsiFile(file.project) as? StarlarkFile ?: return
     val _ = starlarkFile.descendantsOfType<StarlarkCallExpression>()
       .mapNotNull { it.asGlobCallOrNull() }
-      .filter { it.matcher()?.match(file.virtualFile) == true }
-      .mapNotNull { it.calledExpression.reference }
+      .flatMap { it.includeLiterals() + it.excludeLiterals() }
+      .mapNotNull { literal -> literal.reference?.takeIf { it.isReferenceTo(file) } }
       .all { processor.process(it) }
   }
 

@@ -4,7 +4,7 @@ import com.intellij.model.psi.PsiSymbolReference
 import com.intellij.model.psi.PsiSymbolService
 import com.intellij.psi.PsiReference
 import org.jetbrains.bazel.languages.starlark.bazel.BazelGlobalFunctions
-import org.jetbrains.bazel.languages.starlark.globbing.asGlobCallOrNull
+import org.jetbrains.bazel.languages.starlark.globbing.patternGlobCallOrNull
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkCallExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkKeywordArgumentExpression
 import org.jetbrains.bazel.languages.starlark.psi.StarlarkLoadStatement
@@ -30,7 +30,6 @@ internal class StarlarkReferenceSupportImpl : StarlarkReferenceSupport {
       isBinding -> StarlarkLocalVariableReference(this, true)
       isThrowaway() -> null
       isQualified -> StarlarkQualifiedReferenceExpressionReference(this)
-      callByCallee?.asGlobCallOrNull() != null -> StarlarkGlobReference(this)
       callByCallee != null -> identifier?.let { StarlarkFunctionCallReference(this, it.textRangeInParent) }
       else -> StarlarkLocalVariableReference(this, false)
     }
@@ -46,6 +45,7 @@ internal class StarlarkReferenceSupportImpl : StarlarkReferenceSupport {
 
   override fun getReference(element: StarlarkStringLiteralExpression): PsiReference? {
     with(element) {
+      patternGlobCallOrNull()?.let { return StarlarkGlobPatternReference(this, it) }
       if (isInVisibilityList()) return StarlarkVisibilityReference(this)
       if (isLoadedFileName) return BazelLabelReference(this, true)
       val loadedFileNamePsi = when {
