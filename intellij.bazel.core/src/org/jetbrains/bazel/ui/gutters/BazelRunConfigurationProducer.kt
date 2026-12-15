@@ -37,15 +37,12 @@ abstract class BazelRunConfigurationProducer : LazyRunConfigurationProducer<Baze
     if (!acceptsTarget(context.project, target)) return false
     val gutterAction = getGutterAction(location.originalLocation, target) ?: return false
     configuration.updateTargets(listOf(target.id), RunHandlerProvider.getRunHandlerProvider(context.project, listOf(target)))
-    configuration.handler?.state?.let { gutterAction.applyTo(it) } ?: return false
+    val state = configuration.handler?.state ?: return false
+    gutterAction.applyTo(state)
     configuration.handler?.extensionsManager?.extendCreatedConfiguration(configuration, location)
     val targetName = target.id.toShortString(context.project)
-    configuration.name = gutterAction.additionalLocationString?.let {
-      BazelPluginBundle.message(
-        "runconfig.name.and.location",
-        targetName,
-        gutterAction.additionalLocationString,
-      )
+    configuration.name = gutterAction.additionalLocationString?.takeIf { state is HasTestFilter }?.let {
+      BazelPluginBundle.message("runconfig.name.and.location", targetName, it)
     } ?: targetName
     return true
   }
