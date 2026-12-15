@@ -91,8 +91,8 @@ internal class BazelGoPackageEntityImpl(private val dataSource: BazelGoPackageEn
       updateChildToParentReferences(parents)
     }
 
-    override fun index() {
-      index(this, "sources", this.sources)
+    override fun collectVirtualFileUrls(): Set<VirtualFileUrl> {
+      return this.sources.toSet()
     }
 
     override var importPath: String
@@ -104,7 +104,7 @@ internal class BazelGoPackageEntityImpl(private val dataSource: BazelGoPackageEn
       }
     private val sourcesUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
       if (inDiff()) {
-        index(this, "sources", value)
+        index(this, collectVirtualFileUrls())
       }
       addChangedProperty("sources")
     }
