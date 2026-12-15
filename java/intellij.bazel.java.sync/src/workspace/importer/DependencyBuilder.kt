@@ -41,6 +41,7 @@ class DependencyBuilder(
   private val libraryShadowedProducers: Map<WorkspaceTargetKey, List<WorkspaceTargetKey>> = emptyMap(),
 ) {
   private val strictDependencies: Map<WorkspaceTargetKey, List<Label>> = calculateExportedDependenciesTransitiveClosure()
+  private val exportsClosures: Map<WorkspaceTargetKey, List<JvmDependency>> by lazy { calculateExportsClosures() }
 
   data class Resolved(
     val dependencies: List<DependencyLabel>,
@@ -72,23 +73,37 @@ class DependencyBuilder(
   private fun JvmResolvedTarget.classpathDependencies(): List<JvmDependency> {
     val ownDependencies = jvmDependencies.filterNot { it.isExportOnly }
     val exportsOfDependencies = ownDependencies
+      .asSequence()
       .filter { it.dependency.kind != DependencyLabelKind.RUNTIME }
-      .flatMap { exportsClosure(it.dependency.targetKey.stripAspects()) }
+      .map { it.dependency.targetKey.stripAspects() }
+      .filterNot { it == key.stripAspects() }
+      .flatMap { exportsClosures[it].orEmpty() }
       .map { it.withKind(DependencyLabelKind.COMPILE) }
+      .toList()
     return ownDependencies + exportsOfDependencies
   }
 
-  private val exportsClosureCache = HashMap<WorkspaceTargetKey, List<JvmDependency>>()
+  private fun calculateExportsClosures(): Map<WorkspaceTargetKey, List<JvmDependency>> {
+    val closures = HashMap<WorkspaceTargetKey, List<JvmDependency>>()
 
-  private fun exportsClosure(key: WorkspaceTargetKey): List<JvmDependency> =
-    exportsClosureCache.getOrPut(key) {
-      val resolved = jvmResolved[key] ?: return@getOrPut emptyList()
-      val ownKeys = resolved.jvmDependencies.filterNot { it.isExportOnly }
-        .map { it.dependency.targetKey.stripAspects() }
-        .toHashSet()
-      val exports = resolved.jvmDependencies.filter { it.isExportOnly && it.dependency.targetKey.stripAspects() !in ownKeys }
-      (exports + exports.flatMap { exportsClosure(it.dependency.targetKey.stripAspects()) }).distinct()
+    fun exportsClosure(key: WorkspaceTargetKey): List<JvmDependency> =
+      closures.getOrPut(key) {
+        val dependencies = jvmResolved[key]?.jvmDependencies ?: return@getOrPut emptyList()
+        if (dependencies.none { it.isExportOnly }) {
+          return@getOrPut emptyList()
+        }
+        val ownKeys = dependencies.filterNot { it.isExportOnly || it.dependency.isRuntime }
+          .map { it.dependency.targetKey.stripAspects() }
+          .toHashSet()
+        val exports = dependencies.filter { it.isExportOnly && it.dependency.targetKey.stripAspects() !in ownKeys }
+        (exports + exports.flatMap { exportsClosure(it.dependency.targetKey.stripAspects()) }).distinct()
+      }
+
+    for (key in jvmResolved.keys) {
+      exportsClosure(key.stripAspects())
     }
+    return closures
+  }
 
   private fun checkStrictDependencies(target: BuildTarget): StrictDependencyCheckedType {
     if (!target.isWorkspace(repoMapping)) return StrictDependencyCheckedType.OFF
