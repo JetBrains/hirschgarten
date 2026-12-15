@@ -51,6 +51,15 @@ class BazelJavaRunConfigurationProducerTest {
     tags = listOf(JetBrainsTestRunner.TAG),
   )
 
+  private val binaryTarget = BuildTargetInfo(
+    Label.synthetic("mock-binary"),
+    TargetKind(
+      kind = "java_binary",
+      ruleType = RuleType.BINARY,
+      languageClasses = setOf(JavaLanguageClass.JAVA),
+    ),
+  )
+
   private fun CodeInsightTestFixture.getKotlinTestFile(): PsiFile =
     configureByText(
       "BspJVMRunLineMarkerContributorTestData.kt",
@@ -183,6 +192,20 @@ class BazelJavaRunConfigurationProducerTest {
     // then
     val expectedSingleTestFilter = "org.jetbrains.bazel.ui.gutters.BspJVMRunLineMarkerContributorTestData"
     result shouldBe expectedSingleTestFilter
+  }
+
+  @Test
+  fun `should return gutter action for Java test function in a binary target`() {
+    // given
+    myFixture.getJavaTestFile()
+    val psiElement = runReadActionBlocking { myFixture.findElementByText("addOnePlusOne", PsiMethod::class.java).childrenOfType<PsiIdentifier>().first() }
+    val runConfigurationProducer = BazelJavaRunConfigurationProducer()
+
+    // when
+    val result = runReadActionBlocking { runConfigurationProducer.getGutterAction(psiElement, binaryTarget) }
+
+    // then
+    result.shouldNotBeNull()
   }
 
   private fun CodeInsightTestFixture.getJavaNestedTestFile(): PsiFile =
