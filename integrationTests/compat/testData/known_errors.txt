@@ -1,0 +1,25 @@
+# BAZEL-2442: Marketplace-compatible nightly .55 (1234569), IU-263.8311.190, verifier 1.410 online.
+Method org.jetbrains.bazel.flow.vcs.BazelVcsRootErrorFilter.Companion.removeBazelOutputMappings(Project project, Continuation $completion) : Object references an unresolved class com.intellij.openapi.vcs.VcsDirectoryMapping. This can lead to **NoSuchClassError** exception at runtime.
+Package 'com.intellij.ide.structureView.impl.common' is not found along with its class com.intellij.ide.structureView.impl.common.PsiTreeElementBase.
+Probably the package 'com.intellij.ide.structureView.impl.common' belongs to a library or dependency that is not resolved by the checker.
+It is also possible, however, that this package was actually removed from a dependency causing the detected problems. Access to unresolved classes at runtime may lead to **NoSuchClassError**.
+The following classes of 'com.intellij.ide.structureView.impl.common' are not resolved:
+Method org.jetbrains.bazel.flow.vcs.BazelVcsRootErrorFilter.Companion.removeBazelOutputMappings(Project project, Continuation $completion) : Object references an unresolved class com.intellij.openapi.vcs.ProjectLevelVcsManager. This can lead to **NoSuchClassError** exception at runtime.
+Method org.jetbrains.bazel.flow.vcs.BazelVcsRootErrorFilter.Companion.removeBazelOutputMappings$3.invokeSuspend(Object $result) : Object references an unresolved class com.intellij.openapi.vcs.VcsDirectoryMapping. This can lead to **NoSuchClassError** exception at runtime.
+Package 'com.jetbrains.rdserver.core' is not found along with its class com.jetbrains.rdserver.core.RemoteClientSessionListener.
+Probably the package 'com.jetbrains.rdserver.core' belongs to a library or dependency that is not resolved by the checker.
+It is also possible, however, that this package was actually removed from a dependency causing the detected problems. Access to unresolved classes at runtime may lead to **NoSuchClassError**.
+The following classes of 'com.jetbrains.rdserver.core' are not resolved:
+Method org.jetbrains.bazel.flow.vcs.BazelVcsRootErrorFilter.filterErrors(Project project, Collection errors) : Collection references an unresolved class com.intellij.openapi.vcs.VcsRootError. This can lead to **NoSuchClassError** exception at runtime.
+Method org.jetbrains.bazel.flow.vcs.BazelVcsRootErrorFilter.filterErrors(Project project, Collection errors) : Collection references an unresolved class com.intellij.openapi.vcs.VcsRootError.Type. This can lead to **NoSuchClassError** exception at runtime.
+Method org.jetbrains.bazel.projectAware.BspExternalServicesSubscriber.subscribeForBranchChanges(Disposable parentDisposable) : void references an unresolved class com.intellij.openapi.vcs.BranchChangeListener. This can lead to **NoSuchClassError** exception at runtime.
+Plugin uses classes of Java plugin, for example
+'com.intellij.codeInsight.AttachSourcesProvider' is used at 'org.jetbrains.bazel.ui.notifications.BazelAttachSourcesProvider'
+'com.intellij.codeInsight.AttachSourcesProvider.AttachSourcesAction' is used at 'org.jetbrains.bazel.ui.notifications.BazelAttachSourcesProvider.BazelAttachSourcesAction'
+'com.intellij.codeInsight.daemon.impl.LibrarySourcesMismatchSuppressor' is used at 'org.jetbrains.bazel.java.analysis.BazelInterfaceJarSourceMismatchSuppressor'
+but the plugin does not declare explicit dependency on the Java plugin, via <depends>com.intellij.modules.java</depends>.
+Java functionality was extracted from the IntelliJ Platform to a separate plugin in IDEA 2019.2.
+For more info refer to https://blog.jetbrains.com/platform/2019/06/java-functionality-extracted-as-a-plugin
+Class org.jetbrains.bazel.flow.vcs.BazelVcsRootErrorFilter references an unresolved class com.intellij.openapi.vcs.VcsRootErrorFilter. This can lead to **NoSuchClassError** exception at runtime.
+Class org.jetbrains.bazel.projectAware.BspExternalServicesSubscriber.subscribeForBranchChanges$1 references an unresolved class com.intellij.openapi.vcs.BranchChangeListener. This can lead to **NoSuchClassError** exception at runtime.
+Method org.jetbrains.bazel.flow.vcs.BazelVcsRootErrorFilter.filterErrors(Project project, Collection errors) : Collection references an unresolved class com.intellij.openapi.vcs.VcsDirectoryMapping. This can lead to **NoSuchClassError** exception at runtime.
