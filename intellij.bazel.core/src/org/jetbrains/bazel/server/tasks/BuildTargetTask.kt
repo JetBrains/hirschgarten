@@ -1,11 +1,14 @@
 package org.jetbrains.bazel.server.tasks
 
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.ide.progress.withBackgroundProgress
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.action.saveAllFiles
 import org.jetbrains.bazel.commons.BazelStatus
@@ -20,6 +23,7 @@ import org.jetbrains.bazel.progress.TaskConsole
 import org.jetbrains.bazel.run.task.BazelBuildTaskListener
 import org.jetbrains.bazel.server.BazelServerFacade
 import org.jetbrains.bazel.server.connection
+import org.jetbrains.bazel.sync.BazelOutFileHardLinks
 import org.jetbrains.bazel.taskEvents.BazelTaskEventsService
 import org.jetbrains.bsp.protocol.CompileParams
 import org.jetbrains.bsp.protocol.TaskGroupId
@@ -71,19 +75,30 @@ suspend fun runBuildTargetTask(
         finally {
           BazelTaskEventsService.getInstance(project).removeListener(taskGroupId)
         }
-        // asyncRefresh() refreshes the whole VFS, which includes all projects that have ever been opened in the IDE, not just the current one.
-        // That can lead to long UI freezes, which is why asyncRefresh() is now deprecated in IJ platform.
-        // On the other hand, BazelOutFileHardLinks handles VFS refresh granularly:
-        // only on project sync, and only for changed Bazel outputs that are used in the current project.
-        if (!server.outFileHardLinks.allHardLinksCreatedSuccessfully) {
-          VirtualFileManager.getInstance().asyncRefresh()
-        }
+        refreshOutputFilesAfterBuild(server.outFileHardLinks)
         status
       }
     }
   }
   finally {
     BazelBuildInvocationCollector.logFinished(project)
+  }
+}
+
+/**
+ * Refreshes the output files without a hard link, because the project model can use them and a build can rewrite them.
+ * The project model uses the hard links of the other output files, and the build does not change them.
+ * When no output file has a hard link, this refreshes the whole VFS.
+ * That refresh includes all projects that the IDE ever opened, and it can freeze the UI.
+ */
+private suspend fun refreshOutputFilesAfterBuild(hardLinks: BazelOutFileHardLinks) {
+  val files = hardLinks.outputFilesWithoutHardLink
+  when {
+    files == null -> VirtualFileManager.getInstance().asyncRefresh()
+    // the file watcher does not watch the output base, so the files must be marked dirty
+    files.isNotEmpty() -> withContext(Dispatchers.IO) {
+      VfsUtil.markDirtyAndRefresh(/* async = */ true, /* recursive = */ true, /* reloadChildren = */ false, *files.toTypedArray())
+    }
   }
 }
 

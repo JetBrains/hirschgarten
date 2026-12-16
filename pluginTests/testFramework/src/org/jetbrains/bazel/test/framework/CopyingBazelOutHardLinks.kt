@@ -25,5 +25,5 @@ class CopyingBazelOutHardLinks(private val outputBase: Path, private val hardLin
 
   override fun resolveCachedPath(fileOrDir: Path): Path = hardLinksRoot.resolve(fileOrDir.relativeTo(outputBase))
 
-  override val allHardLinksCreatedSuccessfully: Boolean = true
+  override val outputFilesWithoutHardLink: Collection<Path> = emptyList()
 }

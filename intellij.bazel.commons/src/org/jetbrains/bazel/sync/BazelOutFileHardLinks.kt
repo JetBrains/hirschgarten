@@ -60,7 +60,12 @@ interface BazelOutFileHardLinks {
    */
   fun resolveCachedPath(fileOrDir: Path): Path
 
-  val allHardLinksCreatedSuccessfully: Boolean
+  /**
+   * The output files of the last sync that have no hard link, because the link failed.
+   * The project model can use such a file in place of its hard link.
+   * `null` means that no output file has a hard link.
+   */
+  val outputFilesWithoutHardLink: Collection<Path>?
 
   companion object {
     val NONE = object: BazelOutFileHardLinks {
@@ -70,8 +75,8 @@ interface BazelOutFileHardLinks {
       override suspend fun createOutputFileHardLinks(files: Collection<Path>): List<Path> = files.toList()
       override fun resolveCachedPath(fileOrDir: Path): Path = fileOrDir
 
-      override val allHardLinksCreatedSuccessfully: Boolean
-        get() = false
+      override val outputFilesWithoutHardLink: Collection<Path>?
+        get() = null
     }
   }
 }

@@ -142,11 +142,16 @@ internal class BazelOutFileHardLinksTest {
     links.onBeforeSync()
     val paths = links.createOutputFileHardLinks(listOf(original))
     assertThat(Files.isReadable(original)).isTrue()
-    assertThat(links.allHardLinksCreatedSuccessfully).isFalse()
+    assertThat(links.outputFilesWithoutHardLink).containsExactly(source)
     assertThat(paths).containsExactly(source)
     assertThat(links.findPreparedOutputFile(original)).isEqualTo(source)
     links.onAfterSync(false)
     assertThat(links.findPreparedOutputFile(original)).isNull()
+    // the builds after the sync must refresh the file that the project model uses in place of the hard link
+    assertThat(links.outputFilesWithoutHardLink).containsExactly(source)
+    links.onBeforeSync()
+    assertThat(links.outputFilesWithoutHardLink).isEmpty()
+    links.onAfterSync(false)
   }
 
   @Test
@@ -163,7 +168,7 @@ internal class BazelOutFileHardLinksTest {
     assertThat(cached).isEqualTo(links.resolveCachedPath(original))
     links.onAfterSync(true)
     assertThat(cached.resolve("header.h").readText()).isEqualTo("VALUE 42")
-    assertThat(links.allHardLinksCreatedSuccessfully).isTrue()
+    assertThat(links.outputFilesWithoutHardLink).isEmpty()
   }
 
   @Test
@@ -178,7 +183,7 @@ internal class BazelOutFileHardLinksTest {
     val cached = checkNotNull(links.createOutputFileHardLink(original))
     assertThat(cached).isEqualTo(links.resolveCachedPath(original))
     assertThat(cached.readText()).isEqualTo("VALUE 42")
-    assertThat(links.allHardLinksCreatedSuccessfully).isTrue()
+    assertThat(links.outputFilesWithoutHardLink).isEmpty()
     links.onAfterSync(false)
   }
 
@@ -207,7 +212,7 @@ internal class BazelOutFileHardLinksTest {
 
       assertThat(imported).isEqualTo(links.cacheDir.resolve("execroot/repo+/bazel-out/k8-fastbuild/bin/pkg/lib.jar"))
       assertThat(imported.readText()).isEqualTo("JAR")
-      assertThat(links.allHardLinksCreatedSuccessfully).isTrue()
+      assertThat(links.outputFilesWithoutHardLink).isEmpty()
     }
 
   @Test

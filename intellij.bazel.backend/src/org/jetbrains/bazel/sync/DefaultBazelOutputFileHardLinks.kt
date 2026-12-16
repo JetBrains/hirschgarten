@@ -81,10 +81,10 @@ class DefaultBazelOutputFileHardLinks(
   private val hardLinksDuringSync = ConcurrentHashMap<Path, Deferred<HardLink>>()
   private val missingFilesDuringSync = ConcurrentHashMap.newKeySet<Path>()
   private val syncRunning = AtomicBoolean(false)
+  private val failedHardLinkFiles = ConcurrentHashMap.newKeySet<Path>()
 
-  @Volatile
-  override var allHardLinksCreatedSuccessfully: Boolean = true
-    private set
+  override val outputFilesWithoutHardLink: Collection<Path>
+    get() = failedHardLinkFiles.toList()
 
   /**
    * @param path the hard link, or the original file when [failed] is true
@@ -155,7 +155,7 @@ class DefaultBazelOutputFileHardLinks(
             catch (e: Throwable) {
               rethrowControlFlowException(e)
               logger.warn("Failed to create hard link for $realFile", e)
-              allHardLinksCreatedSuccessfully = false
+              failedHardLinkFiles.add(realFile)
               HardLink(realFile, failed = true)
             }
           }
@@ -232,7 +232,7 @@ class DefaultBazelOutputFileHardLinks(
     hardLinksDuringSync.clear()
     missingFilesDuringSync.clear()
     syncRunning.set(true)
-    allHardLinksCreatedSuccessfully = true
+    failedHardLinkFiles.clear()
   }
 
   override suspend fun onBeforeProjectModelUpdate() {

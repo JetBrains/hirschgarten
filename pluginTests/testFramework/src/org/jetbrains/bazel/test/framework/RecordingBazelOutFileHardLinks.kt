@@ -23,5 +23,5 @@ class RecordingBazelOutFileHardLinks(private val cacheRoot: Path = Path("cached"
 
   override fun resolveCachedPath(fileOrDir: Path): Path = cacheRoot.resolve(fileOrDir.root?.relativize(fileOrDir) ?: fileOrDir)
 
-  override val allHardLinksCreatedSuccessfully: Boolean = true
+  override val outputFilesWithoutHardLink: Collection<Path> = emptyList()
 }
