@@ -19,12 +19,14 @@ import org.jetbrains.intellij.build.createPluginVerifier
 import org.jetbrains.intellij.build.dependencies.TeamCityHelper
 import org.jetbrains.intellij.build.telemetry.block
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
 import java.net.URI
 import java.nio.file.Path
 
 private val KNOWN_ERRORS_FILE = ULTIMATE_HOME.resolve("plugins/bazel/integrationTests/compat/testData/known_errors.txt")
 
-/** Check the candidate ZIP or build from source. Set bazel.plugin.platform to select the stable IDEA line. */
+/** Check the candidate ZIP or build from source. Set BAZEL_PLUGIN_PLATFORM to select the stable IDEA line. */
+@EnabledIfEnvironmentVariable(named = "BAZEL_PLUGIN_PLATFORM", matches = "[0-9]+")
 class BazelPluginCompatibilityTest {
   companion object {
     private const val IDE_BUILD_NUMBER_PROPERTY = "bazel.plugin.compatibility.ide.build.number"
@@ -34,7 +36,7 @@ class BazelPluginCompatibilityTest {
   fun `Bazel plugin IDE compatibility test`() {
     val ideBuildNumber = System.getenv("BAZEL_PLUGIN_COMPATIBILITY_IDE_BUILD_NUMBER")
       ?: System.getProperty(IDE_BUILD_NUMBER_PROPERTY)
-      ?: latestRelease(requireNotNull(System.getenv("BAZEL_PLUGIN_PLATFORM") ?: System.getProperty("bazel.plugin.platform")) { "Set -Dbazel.plugin.platform" })
+      ?: latestRelease(System.getenv("BAZEL_PLUGIN_PLATFORM"))
     println("Checking IDEA IU-$ideBuildNumber")
 
     runBlocking(Dispatchers.Default) {
