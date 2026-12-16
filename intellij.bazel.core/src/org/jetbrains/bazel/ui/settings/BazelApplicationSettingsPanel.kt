@@ -23,7 +23,6 @@ internal class BazelApplicationSettingsConfigurable : SearchableConfigurable {
   private val panelApplicationSettings = BazelApplicationSettingsService.getInstance().settings.copy()
 
   private val updateChannelComboBox: ComboBox<UpdateChannel> = ComboBox<UpdateChannel>()
-  private val enablePhasedSyncCheckBox: JBCheckBox = initEnablePhasedSyncCheckBox()
   private val forwardProxyCheckBox: JBCheckBox = initForwardProxyCheckBox()
   private val proxyStatusLabel: JBLabel = JBLabel()
 
@@ -39,15 +38,6 @@ internal class BazelApplicationSettingsConfigurable : SearchableConfigurable {
       panelApplicationSettings.updateChannel = updateChannelComboBox.selectedItem as UpdateChannel
     }
   }
-
-  private fun initEnablePhasedSyncCheckBox(): JBCheckBox =
-    JBCheckBox(BazelPluginBundle.message("application.settings.plugin.enable.phased.sync.checkbox.text")).apply {
-      val settings = panelApplicationSettings
-      isSelected = settings.enablePhasedSync
-      addItemListener {
-        settings.enablePhasedSync = isSelected
-      }
-    }
 
   private fun initForwardProxyCheckBox(): JBCheckBox =
     JBCheckBox(BazelPluginBundle.message("application.settings.proxy.forward.checkbox.text")).apply {
@@ -88,12 +78,6 @@ internal class BazelApplicationSettingsConfigurable : SearchableConfigurable {
           }
         }.visibleIf(forwardProxyCheckBox.selected)
       }
-      group(BazelPluginBundle.message("application.settings.plugin.experimental.settings")) {
-        row {
-          cell(enablePhasedSyncCheckBox)
-            .contextHelp(BazelPluginBundle.message("application.settings.plugin.enable.phased.sync.help.text"))
-        }
-      }
     }
 
   private fun updateProxyStatus() {
@@ -121,7 +105,6 @@ internal class BazelApplicationSettingsConfigurable : SearchableConfigurable {
   override fun reset() {
     val settings = BazelApplicationSettingsService.getInstance().settings
     updateChannelComboBox.selectedItem = settings.updateChannel
-    enablePhasedSyncCheckBox.isSelected = settings.enablePhasedSync
     forwardProxyCheckBox.isSelected = settings.forwardProxySettings
   }
 

@@ -128,7 +128,7 @@ class ProjectSyncTask(
     // The status service publishes this result to everyone who waits for the end of the sync.
     var endResult = ProjectSyncResult(ProjectSyncCompletionResult.FAILURE)
     try {
-      log.debug("Starting sync project task")
+      log.info("Starting a Bazel sync: $scope")
 
       try {
         val taskListener = BazelBuildTaskListener(syncConsole)

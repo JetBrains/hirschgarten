@@ -12,6 +12,7 @@ object BazelFeatureFlags {
   private const val EXCLUDE_COMPILED_SOURCE_CODE_INSIDE_JARS = "bsp.exclude.compiled.source.code.inside.jars"
   private const val SYMLINK_SCAN_MAX_DEPTH = "bazel.symlink.scan.max.depth"
   private const val SHUTDOWN_BEFORE_SHARD_BUILD = "bazel.shutdown.before.shard.build"
+  private const val PHASED_SYNC = "bazel.phased.sync"
   @VisibleForTesting
   const val MERGE_SOURCE_ROOTS = "bazel.merge.source.roots"
 
@@ -52,6 +53,9 @@ object BazelFeatureFlags {
 
   val shutDownBeforeShardBuild: Boolean
     get() = isEnabled(SHUTDOWN_BEFORE_SHARD_BUILD)
+
+  val phasedSync: Boolean
+    get() = isEnabled(PHASED_SYNC)
 
   val mergeSourceRoots: Boolean
     get() = isEnabled(MERGE_SOURCE_ROOTS)

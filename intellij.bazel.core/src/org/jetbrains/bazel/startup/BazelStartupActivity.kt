@@ -12,7 +12,6 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import org.jetbrains.bazel.config.BazelFeatureFlags
 import org.jetbrains.bazel.projectAware.BazelWorkspace
-import org.jetbrains.bazel.settings.bazel.BazelApplicationSettingsService
 import org.jetbrains.bazel.startup.utils.BazelProjectActivity
 import org.jetbrains.bazel.sync.ProjectDirtyStateService
 import org.jetbrains.bazel.sync.ProjectSyncScope
@@ -74,12 +73,10 @@ private suspend fun resyncProjectIfNeeded(project: Project) {
   if (!isProjectInIncompleteState(project))
     return
 
-  val phased = serviceAsync<BazelApplicationSettingsService>().settings.enablePhasedSync
-  log.info(if (phased) "Running Bazel phased sync task" else "Running Bazel sync task")
   project.serviceAsync<ProjectSyncService>().sync(
     ProjectSyncScope.Full(
       build = BazelFeatureFlags.isBuildProjectOnSyncEnabled,
-      phased = phased,
+      phased = BazelFeatureFlags.phasedSync,
     )
   )
 }
