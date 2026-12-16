@@ -2,6 +2,7 @@ package org.jetbrains.bazel.test.framework
 
 import com.intellij.openapi.application.PathManager
 import org.jetbrains.bazel.commons.BazelRelease
+import org.jetbrains.bazel.commons.constants.Constants.BAZELISK_RC_FILE_NAME
 import java.io.File
 import java.net.URI
 import java.nio.file.Path
@@ -17,6 +18,27 @@ import kotlin.io.path.writeText
  * access errors during a test sync.
  */
 object BazelTestCaches {
+  private const val BAZELISK_REDIRECT = "BAZELISK_BASE_URL=https://cache-redirector.jetbrains.com/github.com/bazelbuild/bazel/releases/download"
+  private val OFFICIAL_RELEASE = Regex("""\d+\.\d+\.\d+(?:rc\d+)?""")
+
+  /**
+   * Routes official releases through Cache Redirector and hides the outer workspace configuration.
+   * Preserves a project's custom `.bazeliskrc` and the default route for fork-qualified versions.
+   */
+  fun configureBazeliskForProject(projectRoot: Path) {
+    val rc = projectRoot.resolve(BAZELISK_RC_FILE_NAME)
+    val existing = if (rc.exists()) rc.readText() else ""
+    if (existing.isBlank() || existing.trim() == BAZELISK_REDIRECT) {
+      rc.writeText(bazeliskRedirect(projectRoot))
+    }
+  }
+
+  private fun bazeliskRedirect(projectRoot: Path): String {
+    val versionFile = projectRoot.resolve(".bazelversion")
+    val version = if (versionFile.exists()) versionFile.readText().trim() else ""
+    return if (OFFICIAL_RELEASE.matches(version)) "$BAZELISK_REDIRECT\n" else ""
+  }
+
   private const val BAZEL_SETTINGS_START = "# BEGIN IntelliJ Bazel unit-test settings"
   private const val BAZEL_SETTINGS_END = "# END IntelliJ Bazel unit-test settings"
 
@@ -66,7 +88,11 @@ object BazelTestCaches {
 
     val bazelVersion = BazelRelease.fromBazelVersionFile(projectRoot)
     val bazeliskCache = cacheRoot.resolve("bazelisk").createDirectories()
-    projectRoot.resolve(".bazeliskrc").writeText("BAZELISK_HOME=${bazeliskCache.toBazelPath()}\n")
+    // Bazelisk downloads Bazel before Bazel can read its downloader config.
+    projectRoot.resolve(BAZELISK_RC_FILE_NAME).writeText(buildString {
+      appendLine("BAZELISK_HOME=${bazeliskCache.toBazelPath()}")
+      if (useDownloaderConfig) append(bazeliskRedirect(projectRoot))
+    })
 
     val repositoryCache = cacheRoot.resolve("repository-cache").createDirectories()
     val repoContentsCache = cacheRoot.resolve("repo-contents-cache").createDirectories()

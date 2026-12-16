@@ -8,7 +8,6 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
-import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.bazel.commons.RuleType
 import org.jetbrains.bazel.commons.TargetKind
@@ -221,19 +220,36 @@ class TargetStorageTest {
   }
 
   @Test
-  fun `allTargetInfos returns the same cached List instance for the same snapshot`(): Unit = runBlocking {
+  fun `allTargetInfos returns the same cached List instance for the same snapshot`() {
+    // Match project startup, which initializes TargetStorage before sync.
+    val storage = project.targetStorage
+    storage.allTargetInfos() shouldBe emptyList()
     val bin = javaBinary("//app:bin")
     testBazel.sync { targets(bin) }
 
-    val targetUtils = project.targetStorage
-    val first = targetUtils.allTargetInfos()
-    val second = targetUtils.allTargetInfos()
-    second shouldBeSameInstanceAs first
+    val first = storage.allTargetInfos()
+    first shouldBe listOf(bin.info)
+    storage.allTargetInfos() shouldBeSameInstanceAs first
 
+    val lib = javaLibrary("//app:lib")
+    testBazel.sync { targets(lib) }
+
+    storage.allTargetInfos() shouldBe listOf(lib.info)
+    first shouldBe listOf(bin.info)
+  }
+
+  @Test
+  fun `the first read after sync sees the targets and follows later syncs`() {
+    // Leave TargetStorage uninitialized until the snapshot contains targets.
+    val bin = javaBinary("//app:bin")
     testBazel.sync { targets(bin) }
+    val storage = project.targetStorage
+    val first = storage.allTargetInfos()
+    storage.allTargetInfos() shouldBe listOf(bin.info)
 
-    val afterNewSnapshot = targetUtils.allTargetInfos()
-    afterNewSnapshot shouldNotBeSameInstanceAs first
+    testBazel.sync()
+    storage.allTargetInfos() shouldBe emptyList()
+    first shouldBe listOf(bin.info)
   }
 
   @Test
