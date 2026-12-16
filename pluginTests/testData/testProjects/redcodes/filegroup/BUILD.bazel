@@ -1,0 +1,41 @@
+load("@rules_java//java:defs.bzl", "java_library", "java_binary")
+
+genrule(
+    name = "greet_java",
+    outs = ["Greet.java"],
+    cmd = "\n".join(
+        ["echo 'package com.example.complex;' >> $@",
+        "echo 'public class Greet {' >> $@",
+        "echo 'public void greet() { System.out.println(\"Hello World\");}' >> $@",
+        "echo '}' >> $@",
+        ]
+    )
+)
+
+filegroup(
+    name = "srcs",
+    srcs = [":greet_java"]
+)
+
+java_library(
+    name = "greet",
+    srcs = [":srcs"]
+)
+
+java_binary(
+    name = "hello",
+    srcs = ["Hello.java"],
+    main_class = "com.example.complex.Hello",
+    deps = [":greet"]
+)
+
+genrule(
+  name = "will_not_build",
+  outs = ["wont_happen.txt"],
+  cmd = "/this/will/not/work",
+)
+
+filegroup(
+  name = "badsrcs",
+  srcs = [":will_not_build"],
+)
