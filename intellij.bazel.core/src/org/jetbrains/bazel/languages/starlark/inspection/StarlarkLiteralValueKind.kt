@@ -15,20 +15,30 @@ import org.jetbrains.bazel.languages.starlark.psi.StarlarkTupleExpression
 internal enum class StarlarkLiteralValueKind(
   val typeName: String,
   private val mutatingMethods: Set<String> = emptySet(),
+  private val readOnlyMethods: Set<String> = emptySet(),
 ) {
   LIST(
     "list",
     mutatingMethods = setOf("append", "clear", "extend", "insert", "pop", "remove"),
+    readOnlyMethods = setOf("index"),
   ),
 
   DICT(
     "dict",
     mutatingMethods = setOf("clear", "pop", "popitem", "setdefault", "update"),
+    readOnlyMethods = setOf("get", "items", "keys", "values"),
   ),
 
   TUPLE("tuple"),
 
-  STRING("string"),
+  STRING(
+    "string",
+    readOnlyMethods = setOf(
+      "capitalize", "count", "elems", "endswith", "find", "format", "index", "isalnum", "isalpha", "isdigit", "islower",
+      "isspace", "istitle", "isupper", "join", "lower", "lstrip", "partition", "removeprefix", "removesuffix", "replace",
+      "rfind", "rindex", "rpartition", "rsplit", "rstrip", "split", "splitlines", "startswith", "strip", "title", "upper",
+    ),
+  ),
 
   INT("int"),
   FLOAT("float"),
@@ -36,6 +46,8 @@ internal enum class StarlarkLiteralValueKind(
   NONE("NoneType");
 
   fun isMutatedBy(methodName: String): Boolean = methodName in mutatingMethods
+
+  fun hasMethod(methodName: String): Boolean = methodName in readOnlyMethods || methodName in mutatingMethods
 
   companion object {
     val KNOWN_MUTATING_METHODS: Set<String> = entries.flatMapTo(mutableSetOf()) { it.mutatingMethods }

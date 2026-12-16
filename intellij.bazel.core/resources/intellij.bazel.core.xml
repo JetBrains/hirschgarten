@@ -593,6 +593,14 @@
                      level="ERROR"
                      implementationClass="org.jetbrains.bazel.languages.starlark.inspection.StarlarkUnavailableTypeSyntaxInspection"/>
 
+    <localInspection language="Starlark"
+                     key="inspection.display.name.starlark.static.member.access.check"
+                     groupPath="Bazel"
+                     groupKey="starlark.inspection.group.name"
+                     enabledByDefault="true"
+                     level="ERROR"
+                     implementationClass="org.jetbrains.bazel.languages.starlark.inspection.StarlarkStaticMemberAccessInspection"/>
+
     <completion.contributor
       implementationClass="org.jetbrains.bazel.languages.bazelquery.completion.BazelQueryCompletionContributor"
       language="BazelQuery"
