@@ -46,6 +46,8 @@ import org.jetbrains.bazel.sync.workspace.snapshot.FileToTargetMap
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceAspectIds
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
 import org.jetbrains.bazel.sync.workspace.snapshot.findBuildData
+import org.jetbrains.bazel.sync.workspace.snapshot.get
+import org.jetbrains.bazel.sync.workspace.snapshot.isTestTarget
 import org.jetbrains.bazel.target.baseDirectoryLocation
 import org.jetbrains.bazel.workspace.ProjectViewGlobSet
 import org.jetbrains.bazel.workspacemodel.entities.BazelDummyEntitySource
@@ -89,7 +91,7 @@ class ImportContext(
   val resolveExecrootLocation: (OutputLocation) -> Path? = resolveLocation,
   val progressReporter: RawProgressReporter? = null,
 ) {
-  private val targetKeys: Set<WorkspaceTargetKey> by lazy { plan.targets.mapTo(mutableSetOf(), BuildTarget::key) }
+  private val targetKeys: Set<WorkspaceTargetKey> = plan.targets.mapTo(mutableSetOf(), BuildTarget::key)
 
   val targets: List<BuildTarget> get() = plan.targets
 
@@ -115,6 +117,11 @@ class ImportContext(
 
   // targets contain stripped keys, so we need to ensure that `key` is stripped too
   fun isInTargets(key: WorkspaceTargetKey): Boolean = targetKeys.contains(key.stripAspects())
+
+  private val productionTargetKeys: Set<WorkspaceTargetKey> = plan.targets.filterNot { it.isTestTarget() }.mapTo(mutableSetOf(), BuildTarget::key)
+
+  /** A non-test target of the import owns the source at [path]. */
+  fun isProductionSource(path: Path): Boolean = fileToTargets[path].any { it.stripAspects() in productionTargetKeys }
 }
 
 // intentionally skip propagated aspect IDs, they're stripped before anyway
@@ -153,6 +160,13 @@ class JvmTargetEntitiesBuilder(private val ctx: ImportContext) {
 
     ctx.progressReporter?.text(BazelJavaBackendBundle.message("workspace.java.importer.resolving.targets", ctx.targets.size))
     ctx.progressReporter?.fraction(0.0)
+
+    ctx.sourceRootMerger.refreshDirectoriesToRead(
+      ctx.targets.asSequence().filter { it.isMergeRootsCandidate() }.mapNotNull { target ->
+        val baseDirectory = ctx.resolveLocation(target.baseDirectoryLocation) ?: return@mapNotNull null
+        baseDirectory to SourceRootBuilder.resolve(target, ctx.testSourcesGlob, ctx.resolveLocation, ctx::isProductionSource)
+      },
+    )
 
     // phase 1: resolve every target. no storage writes.
     val dispatcher = Dispatchers.Default.limitedParallelism(resolverParallelism)
@@ -199,6 +213,13 @@ class JvmTargetEntitiesBuilder(private val ctx: ImportContext) {
     ctx.progressReporter?.text(null)
   }
 
+  /** The target can get to [JavaSourceRootMerger.merge] in [resolve]. */
+  private fun BuildTarget.isMergeRootsCandidate(): Boolean = kind.isJvmTarget() && !sources.isEmpty() && !needsMissingKotlinFacetUpdater()
+
+  /** The target has Kotlin, and no [KotlinFacetEntityUpdater] is registered, so [resolve] skips it when it has sources. */
+  private fun BuildTarget.needsMissingKotlinFacetUpdater(): Boolean =
+    kind.includesKotlin() && KotlinFacetEntityUpdater.ep.extensionList.isEmpty()
+
   /**
    * Returns null when the target should be skipped:
    *  - non-JVM targets (matches the `isJvmTarget` filter in the old TargetIdToModuleEntitiesMap),
@@ -228,7 +249,7 @@ class JvmTargetEntitiesBuilder(private val ctx: ImportContext) {
       !hasSources && !hasResources && isJavaKotlin ->
         TargetPlan.WithoutSources(moduleName, resolvedDeps, jdkName, javaLangVersion)
 
-      target.kind.includesKotlin() && KotlinFacetEntityUpdater.ep.extensionList.isEmpty() ->
+      target.needsMissingKotlinFacetUpdater() ->
         // original behavior: kotlin module with sources requires the EP, skip otherwise.
         //
         // but if target has both java + kotlin and `KotlinFacetEntityUpdater` is empty,
@@ -240,7 +261,7 @@ class JvmTargetEntitiesBuilder(private val ctx: ImportContext) {
         null
 
       else -> {
-        val resolvedSourceRoots = SourceRootBuilder.resolve(target, ctx.testSourcesGlob, ctx.resolveLocation)
+        val resolvedSourceRoots = SourceRootBuilder.resolve(target, ctx.testSourcesGlob, ctx.resolveLocation, ctx::isProductionSource)
         val baseDirectory = ctx.resolveLocation(target.baseDirectoryLocation) ?: return null
         val mainSourceRoots = ctx.sourceRootMerger.merge(
           baseDirectory = baseDirectory,

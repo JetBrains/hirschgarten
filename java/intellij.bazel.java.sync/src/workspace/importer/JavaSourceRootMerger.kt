@@ -1,11 +1,16 @@
 package org.jetbrains.bazel.workspace.importer
 
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VFileProperty
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.refreshAndFindVirtualFileOrDirectory
+import com.intellij.openapi.vfs.newvfs.RefreshQueue
 import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.platform.workspace.jps.entities.SourceRootTypeId
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.bazel.commons.constants.Constants
 import org.jetbrains.bazel.config.BazelFeatureFlags
 import org.jetbrains.bazel.sync.workspace.languages.jvm.BazelConventionalRoots
@@ -56,6 +61,46 @@ class JavaSourceRootMerger(private val fileToTargets: FileToTargetMap) {
     val (generatedSourceRoots, realSourceRoots) = mergeableSourceRoots.partition { it.generated }
     val decisions = mergeGeneratedSources(generatedSourceRoots, checker) + mergeRealSources(realSourceRoots, baseDirectory, checker)
     return decisions.toSourceRoots() + keptSourceRoots
+  }
+
+  /**
+   * Brings the VFS of the directories that [merge] reads up to date with the disk, so the merge sees the current files.
+   * Call it once before the [merge] calls. Each item of [targets] holds the base directory and the source roots of one target.
+   * One recursive refresh covers all directories, and it visits only the dirty files.
+   * The merge reads a directory that the VFS does not know yet from the disk.
+   * It does nothing when the `file` file system is not a [LocalFileSystem], such as in the language server.
+   * Such a file system reads the disk on each access, so it has nothing to refresh.
+   */
+  suspend fun refreshDirectoriesToRead(targets: Sequence<Pair<Path, List<ResolvedSourceRoot>>>) {
+    val fileSystem = VirtualFileManager.getInstance().getFileSystem(StandardFileSystems.FILE_PROTOCOL) as? LocalFileSystem ?: return
+    val files = targets
+      .flatMapTo(mutableSetOf()) { (baseDirectory, sourceRoots) -> directoriesToRead(baseDirectory, sourceRoots) }
+      .mapNotNull { fileSystem.findFileByNioFile(it) }
+    if (files.isNotEmpty()) {
+      RefreshQueue.getInstance().refresh(recursive = true, files)
+    }
+  }
+
+  /**
+   * Returns the directories whose files [merge] reads for [sourceRoots].
+   * The merge goes no higher than a direct subdirectory of [baseDirectory] for a real source, and the parent directory
+   * for a generated source. A real source that is not strictly below [baseDirectory] is kept, so its files are not read.
+   */
+  @VisibleForTesting
+  fun directoriesToRead(baseDirectory: Path, sourceRoots: List<ResolvedSourceRoot>): Set<Path> {
+    if (!BazelFeatureFlags.mergeSourceRoots)
+      return emptySet()
+
+    return sourceRoots
+      .filter { it.sourcePath.extension in Constants.JVM_LANGUAGES_EXTENSIONS }
+      .mapNotNullTo(mutableSetOf()) { sourceRoot ->
+        val parent = sourceRoot.sourcePath.parent
+        when {
+          sourceRoot.generated -> parent
+          parent.isStrictlyUnder(baseDirectory) -> baseDirectory.resolve(baseDirectory.relativize(parent).getName(0))
+          else -> null
+        }
+      }
   }
 
   private fun ResolvedSourceRoot.isMergeable(): Boolean =

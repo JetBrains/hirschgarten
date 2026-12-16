@@ -19,6 +19,7 @@ import org.jetbrains.bazel.workspace.indexing.IndexableContent
 import org.jetbrains.bazel.workspace.indexing.IndexableContentCollector
 import org.jetbrains.bazel.workspacemodel.entities.BazelProjectDirectoriesEntity
 import org.jetbrains.bazel.workspacemodel.entities.BazelProjectEntitySource
+import org.jetbrains.bsp.protocol.WorkspaceDirectoriesResult
 import java.nio.file.Path
 
 /**
@@ -32,10 +33,11 @@ import java.nio.file.Path
 internal class DirectoriesSyncHook : ProjectSyncHook {
 
   override suspend fun onSync(environment: ProjectSyncHookEnvironment) {
+    val directories = environment.workspaceDirectories ?: return
     val project = environment.project
     val virtualFileUrlManager = project.serviceAsync<WorkspaceModel>().getVirtualFileUrlManager()
     val directoryRoots = environment.withSubtask("Collect project directories") {
-      computeProjectDirectories(environment, virtualFileUrlManager)
+      computeProjectDirectories(environment, directories, virtualFileUrlManager)
     }
     val indexPatterns = environment.server.projectView.index
     val indexableContent = environment.withSubtask("Collect indexable content") {
@@ -61,11 +63,9 @@ internal class DirectoriesSyncHook : ProjectSyncHook {
 
   private suspend fun computeProjectDirectories(
     environment: ProjectSyncHookEnvironment,
+    directories: WorkspaceDirectoriesResult,
     virtualFileUrlManager: VirtualFileUrlManager,
   ): DirectoryRoots {
-    val directories = environment
-      .server
-      .workspaceDirectories(environment.snapshot.repoMapping, environment.taskId)
     val symlinkExcludes = BazelSymlinkExcludeService
       .getInstance(environment.project)
       .scanForBazelSymlinksToExclude(environment.project.rootDir.toNioPath())

@@ -1,6 +1,5 @@
 package org.jetbrains.bazel.sync
 
-import com.google.devtools.intellij.ideinfo.IntellijIdeInfo.TargetIdeInfo
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
 import com.intellij.platform.util.progress.SequentialProgressReporter
@@ -8,9 +7,11 @@ import com.intellij.platform.workspace.storage.MutableEntityStorage
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.progress.syncConsole
 import org.jetbrains.bazel.progress.withSubtask
-import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot
 import org.jetbrains.bazel.server.BazelServerFacade
+import org.jetbrains.bazel.sync.task.SyncPhase
+import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot
 import org.jetbrains.bsp.protocol.TaskId
+import org.jetbrains.bsp.protocol.WorkspaceDirectoriesResult
 
 /**
  * Represents a sync hook which will be executed on each sync (if `isEnabled` returns true).
@@ -42,6 +43,10 @@ interface ProjectSyncHook {
    * @param diff diff which was prepared before sync and which should be updated in the hook
    * @param taskId task id which should be used in the sync console as root
    * @param progressReporter should be used to report the progress of the hook
+   * @param phase the phase of the sync that runs the hook. A phased sync runs the sync hooks in each phase,
+   * and each phase applies a new [diff]. A hook that adds entities to [diff] must run in each phase.
+   * @param workspaceDirectories the directories of the workspace, or null when the sync could not compute them.
+   * A phased sync computes them one time, and each phase gets the same result.
    */
   @ConsistentCopyVisibility
   data class ProjectSyncHookEnvironment @ApiStatus.Internal constructor(
@@ -52,6 +57,9 @@ interface ProjectSyncHook {
     val taskId: TaskId,
     val diff: MutableEntityStorage,
     val progressReporter: SequentialProgressReporter,
+    val phase: SyncPhase,
+    @get:ApiStatus.Internal
+    val workspaceDirectories: WorkspaceDirectoriesResult?,
   )
 }
 

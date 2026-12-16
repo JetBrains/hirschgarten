@@ -5,6 +5,7 @@ import io.kotest.matchers.collections.shouldBeUnique
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import org.jetbrains.bazel.commons.BazelStatus
 import org.jetbrains.bazel.commons.constants.Constants
 import org.jetbrains.bazel.config.BazelExtBundle
 import org.jetbrains.bazel.impl.flow.sync.DisabledTestProjectPostSyncHook
@@ -86,7 +87,7 @@ class ProjectSyncTaskTest {
   @Test
   fun `should call post-sync hooks after failed sync without project model update`() {
     // given
-    testBazel.aspectSyncServer(hasError = true)
+    testBazel.aspectSyncServer(bazelStatus = BazelStatus.BUILD_ERROR)
 
     val postSyncHook = TestProjectPostSyncHook()
     ProjectPostSyncHook.ep.point.registerExtension(postSyncHook, testBazel.disposable)

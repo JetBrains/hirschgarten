@@ -322,6 +322,26 @@ class FirstPhaseTargetToBspMapperTest {
     }
 
     @Test
+    fun `should give the labels of the synced targets, also of a target of an unsupported kind`() {
+      // given
+      val targets =
+        listOf(
+          createMockTarget(name = "//:macro", kind = "alias"),
+          createMockTarget(name = "//:impl", kind = "java_library"),
+          createMockTarget(name = "//:manual_target", kind = "java_library", tags = listOf("manual")),
+          createMockTarget(name = "//:no_ide_target", kind = "java_library", tags = listOf("no-ide")),
+        ).associateBy { Label.parse(it.rule.name) }
+      val mapper = PhasedBazelProjectMapper(BazelPathsResolver(testBazel.bazelInfo), ProjectView(emptyMap(), emptyList()))
+
+      // when
+      val labels = mapper.syncedTargetLabels(targets)
+
+      // then the alias stays, although the mapping drops it
+      labels shouldContainExactlyInAnyOrder listOf(Label.parse("//:macro"), Label.parse("//:impl"))
+      mapper.mapTargets(targets).map { it.id.toString() } shouldContainExactlyInAnyOrder listOf("@//:impl")
+    }
+
+    @Test
     fun `should keep manual targets if manual targets sync is allowed`() {
       // given
       val targets =

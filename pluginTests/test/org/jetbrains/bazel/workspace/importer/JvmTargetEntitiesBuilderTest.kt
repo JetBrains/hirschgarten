@@ -42,6 +42,7 @@ import org.jetbrains.bazel.test.framework.target.withTags
 import org.jetbrains.bazel.test.framework.testproject.bazelInfo
 import org.jetbrains.bazel.test.framework.testproject.outputResolver
 import org.jetbrains.bazel.test.framework.testproject.testBazelProjectFixture
+import org.jetbrains.bazel.test.framework.testproject.testFileToTargetMap
 import org.jetbrains.bazel.test.framework.testproject.virtualFileUrlManager
 import org.jetbrains.bazel.test.framework.testproject.workspaceRoot
 import org.jetbrains.bazel.workspace.ProjectViewGlobSet
@@ -121,6 +122,37 @@ internal class JvmTargetEntitiesBuilderTest {
 
     storage.entities<SourceRootEntity>().map { it.url }.toList()
       .shouldContainExactlyInAnyOrder(javaRoot.toVirtualFileUrl(testBazel.virtualFileUrlManager))
+  }
+
+  @Test
+  fun `a source shared by a test target and a binary target gets production roots only`(): Unit = timeoutRunBlocking {
+    val sourceDirectory = testBazel.workspaceRoot.resolve("mixed/src").createDirectories()
+    val sharedPath = sourceDirectory.resolve("SharedSource.java").apply { writeText("class SharedSource {}") }
+    val testPath = sourceDirectory.resolve("JavaTest.java").apply { writeText("class JavaTest {}") }
+    val mainPath = sourceDirectory.resolve("Main.java").apply { writeText("class Main {}") }
+    val testTarget = createTestBuildTarget(
+      id = Label.parse("//mixed:test"),
+      kind = TargetKind(kind = "java_test", ruleType = RuleType.TEST, languageClasses = setOf(JavaLanguageClass.JAVA)),
+      sources = listOf(testPath, sharedPath),
+    )
+    val binaryTarget = createTestBuildTarget(
+      id = Label.parse("//mixed:binary"),
+      kind = TargetKind(kind = "java_binary", ruleType = RuleType.BINARY, languageClasses = setOf(JavaLanguageClass.JAVA)),
+      sources = listOf(mainPath, sharedPath),
+    )
+    val fileToTargets = testFileToTargetMap(
+      targets = mapOf(
+        sharedPath to listOf(testTarget.key, binaryTarget.key),
+        testPath to listOf(testTarget.key),
+        mainPath to listOf(binaryTarget.key),
+      ),
+    )
+
+    runImport(targets = listOf(testTarget, binaryTarget), fileToTargets = fileToTargets)
+
+    val rootTypes = storage.entities<SourceRootEntity>().toList().groupBy({ it.url }, { it.rootTypeId })
+    rootTypes[sharedPath.toVirtualFileUrl(testBazel.virtualFileUrlManager)] shouldBe listOf(JAVA_SOURCE_ROOT_TYPE, JAVA_SOURCE_ROOT_TYPE)
+    rootTypes[testPath.toVirtualFileUrl(testBazel.virtualFileUrlManager)] shouldBe listOf(JAVA_TEST_SOURCE_ROOT_TYPE)
   }
 
   @Test
@@ -512,6 +544,7 @@ internal class JvmTargetEntitiesBuilderTest {
   private suspend fun runImport(
     targets: List<BuildTarget>,
     resolved: Map<WorkspaceTargetKey, JvmResolvedTarget> = defaultResolved(targets),
+    fileToTargets: FileToTargetMap = FileToTargetMap.EMPTY,
   ) {
     val plan = JvmImportPlan(rawTargets = targets, jvmResolved = resolved, resolveLocation = ::resolveProjectLocation)
     val naming = GlobalNamingContextBuilder.create(RepoMappingDisabled)
@@ -526,7 +559,7 @@ internal class JvmTargetEntitiesBuilderTest {
       projectBasePath = testBazel.workspaceRoot,
       defaultJdkName = null,
       testSourcesGlob = ProjectViewGlobSet.of(testBazel.workspaceRoot, emptyList()),
-      fileToTargets = FileToTargetMap.EMPTY,
+      fileToTargets = fileToTargets,
       virtualFileUrlManager = testBazel.virtualFileUrlManager,
       entitySource = BazelProjectEntitySource,
       excludeCompiledSourceCodeInsideJars = true,

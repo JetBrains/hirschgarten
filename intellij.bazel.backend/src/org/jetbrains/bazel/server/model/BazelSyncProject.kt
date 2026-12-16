@@ -6,26 +6,34 @@ import com.google.devtools.intellij.ideinfo.IntellijIdeInfo
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.bazelrunner.ShowRepoResult
 import org.jetbrains.bazel.commons.BazelRelease
+import org.jetbrains.bazel.commons.BazelStatus
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfiguration
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceConfigurationId
 import org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceTargetKey
 import java.nio.file.Path
 
+/**
+ * @property bazelStatus the status of the `bazel query` call.
+ */
 @ApiStatus.Internal
 data class PhasedSyncProject(
   val workspaceRoot: Path,
   val bazelRelease: BazelRelease,
   val modules: Map<Label, Target>,
-  val hasError: Boolean = false,
+  val bazelStatus: BazelStatus = BazelStatus.SUCCESS,
 )
 
-/** Project is the internal model of the project. Bazel/Aspect Model -> Project -> BSP Model  */
+/**
+ * Project is the internal model of the project. Bazel/Aspect Model -> Project -> BSP Model
+ *
+ * @property bazelStatus the status of the aspect build.
+ */
 @ApiStatus.Internal
 data class AspectSyncProject(
   val workspaceRoot: Path,
   val bazelRelease: BazelRelease,
-  val hasError: Boolean = false,
+  val bazelStatus: BazelStatus = BazelStatus.SUCCESS,
 
   // TODO: use abstract BEP artifact access here instead of java.nio.Path
   val targetProtoPaths: Set<Path>,

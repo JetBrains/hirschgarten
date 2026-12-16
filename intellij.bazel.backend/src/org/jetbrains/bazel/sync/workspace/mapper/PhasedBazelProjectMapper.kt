@@ -35,19 +35,21 @@ class PhasedBazelProjectMapper(
 ) {
   fun mapTargets(
     targets: Map<Label, Build.Target>
-  ): List<BuildTarget> {
-    val shouldSyncManualTargets = projectView.allowManualTargetsSync
-    val targets: List<BuildTarget> =
-      targets
-        .asSequence()
-        .map { it.value }
-        .filter { it.isSupported() }
-        .filter { shouldSyncManualTargets || !it.isManual }
-        .filterNot { it.isNoIde }
-        .map { it.toBspBuildTarget(targets) }
-        .toList()
-    return targets
-  }
+  ): List<BuildTarget> =
+    targets.values
+      .asSequence()
+      .filter { it.isSupported() && it.isSynced() }
+      .map { it.toBspBuildTarget(targets) }
+      .toList()
+
+  /**
+   * The labels of all [targets] that the sync covers.
+   * [mapTargets] maps only the targets whose kind it supports, so it leaves out a target such as an `alias`.
+   */
+  fun syncedTargetLabels(targets: Map<Label, Build.Target>): List<Label> =
+    targets.filterValues { it.isSynced() }.keys.toList()
+
+  private fun Build.Target.isSynced(): Boolean = (projectView.allowManualTargetsSync || !isManual) && !isNoIde
 
   private fun Build.Target.toBspBuildTarget(targets: Map<Label, Build.Target>): BuildTarget {
     val label = Label.parse(name).assumeResolved()
@@ -77,6 +79,13 @@ class PhasedBazelProjectMapper(
     LanguageClass.fromExtension(it.substringAfterLast('.'))
   }
 
+  /**
+   * Keeps a target in the first-phase snapshot only when its kind is a predefined rule or its sources have a known language.
+   * A target of another kind, such as a `filegroup`, an `alias` or a copy rule, gives no module in the first phase.
+   * Such targets are most of a large query result, so this filter keeps the first phase fast.
+   * In ultimate, the query finds about 79,000 synced targets, and this filter keeps about 16,000 of them.
+   * The aspect phase still gets all synced targets through [syncedTargetLabels].
+   */
   private fun Build.Target.isSupported(): Boolean {
     return TargetKindService.getInstance().findPredefinedRule(kind) != null ||
            languagesFromSources().any()

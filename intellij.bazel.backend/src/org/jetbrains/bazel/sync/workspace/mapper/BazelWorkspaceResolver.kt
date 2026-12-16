@@ -3,6 +3,7 @@ package org.jetbrains.bazel.sync.workspace.mapper
 import com.intellij.build.events.MessageEvent
 import com.intellij.openapi.project.Project
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.bazel.commons.BazelStatus
 import org.jetbrains.bazel.commons.RepoMapping
 import org.jetbrains.bazel.commons.constants.Constants
 import org.jetbrains.bazel.config.BazelBackendBundle
@@ -13,6 +14,7 @@ import org.jetbrains.bazel.progress.syncConsole
 import org.jetbrains.bazel.progress.withSubtask
 import org.jetbrains.bazel.server.BazelServerFacade
 import org.jetbrains.bazel.server.bzlmod.extendRepoMapping
+import org.jetbrains.bazel.sync.ProjectSyncAbortException
 import org.jetbrains.bazel.sync.workspace.BazelResolvedWorkspace
 import org.jetbrains.bsp.protocol.BuildTarget
 import org.jetbrains.bsp.protocol.TaskId
@@ -24,8 +26,23 @@ import java.nio.file.Path
 
 @ApiStatus.Internal
 object BazelWorkspaceResolver {
-  suspend fun fetchPhasedWorkspace(server: BazelServerFacade, repoMapping: RepoMapping, taskId: TaskId): BazelResolvedWorkspace {
+  /**
+   * Resolves the target structure with `bazel query`.
+   *
+   * A query with errors in some packages gives a partial result, and the aspect sync can still give a correct project model.
+   * A fatal Bazel failure, such as an out-of-memory error, a crash or an interrupt, makes the aspect sync fail in the same way.
+   * Then this function reports the failure and throws [ProjectSyncAbortException], which stops the sync.
+   */
+  suspend fun fetchPhasedWorkspace(project: Project, server: BazelServerFacade, repoMapping: RepoMapping, taskId: TaskId): BazelResolvedWorkspace {
     val phasedSyncProject = server.workspaceBuildPhasedTargets(WorkspaceBuildTargetPhasedParams(taskId))
+    if (phasedSyncProject.bazelStatus.isFatal()) {
+      project.syncConsole.addDiagnosticMessage(
+        taskId = taskId,
+        message = BazelBackendBundle.message("console.task.sync.phase.first.fatal", phasedSyncProject.bazelStatus),
+        severity = MessageEvent.Kind.ERROR,
+      )
+      throw ProjectSyncAbortException()
+    }
     val phasedMapper = PhasedBazelProjectMapper(
       bazelPathsResolver = server.bazelPathsResolver,
       projectView = server.projectView,
@@ -36,10 +53,18 @@ object BazelWorkspaceResolver {
       repoMapping = repoMapping,
       rootTargets = targets.map { it.key }.toSet(),
       targets = targets,
-      hasError = phasedSyncProject.hasError,
+      bazelStatus = phasedSyncProject.bazelStatus,
       configurations = emptyMap(),
+      queriedTargetLabels = phasedMapper.syncedTargetLabels(phasedSyncProject.modules)
+        .takeIf { phasedSyncProject.bazelStatus == BazelStatus.SUCCESS },
     )
   }
+
+  private fun BazelStatus.isFatal(): Boolean =
+    when (this) {
+      BazelStatus.SUCCESS, BazelStatus.BAD_COMMAND_LINE_ARGUMENTS, BazelStatus.BUILD_ERROR -> false
+      BazelStatus.CANCEL, BazelStatus.OOM_ERROR, BazelStatus.FATAL_ERROR -> true
+    }
 
   suspend fun fetchAspectWorkspace(
     project: Project,
@@ -65,14 +90,14 @@ object BazelWorkspaceResolver {
 
     reportImportedNoIdeTargets(project, taskId, targets, server.projectView.dropNoIde)
 
-    val extendedRepoMapping = extendRepoMapping(server, repoMapping, targets.map { it.id }, taskId, syncProject.moduleDefinions)
+    val extendedRepoMapping = extendRepoMapping(project, server, repoMapping, targets.map { it.id }, taskId, syncProject.moduleDefinions)
 
     return BazelResolvedWorkspace(
       workspaceName = targets.firstOrNull()?.workspaceName ?: "_main",
       repoMapping = extendedRepoMapping,
       rootTargets = syncProject.rootTargets,
       targets = targets,
-      hasError = syncProject.hasError,
+      bazelStatus = syncProject.bazelStatus,
       configurations = syncProject.configurations,
     )
   }

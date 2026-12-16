@@ -17,9 +17,10 @@ import org.jetbrains.bazel.config.BazelPluginBundle
 import org.jetbrains.bazel.config.isBazelProject
 import org.jetbrains.bazel.coroutines.BazelCoroutineService
 import org.jetbrains.bazel.sync.ProjectPostSyncHook
-import org.jetbrains.bazel.sync.status.isSyncInProgress
 import org.jetbrains.bazel.sync.ProjectSyncScope
 import org.jetbrains.bazel.sync.ProjectSyncService
+import org.jetbrains.bazel.sync.status.isSyncInProgress
+import org.jetbrains.bazel.sync.task.SyncPhase
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Function
 import javax.swing.JComponent
@@ -81,6 +82,9 @@ internal class BuildAndResyncOnUnresolvedImportNotificationsProvider :
 
   class NotificationUpdateSyncHook : ProjectPostSyncHook {
     override suspend fun onPostSync(environment: ProjectPostSyncHook.ProjectPostSyncHookEnvironment) {
+      // The provider shows no notification while a sync runs, so only the end of the sync changes the notifications.
+      if (environment.phase != SyncPhase.SECOND)
+        return
       EditorNotifications.getInstance(environment.project).updateAllNotifications()
     }
   }

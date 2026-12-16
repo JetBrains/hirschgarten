@@ -15,6 +15,7 @@ import org.jetbrains.bazel.impl.flow.sync.DisabledTestProjectPostSyncHook
 import org.jetbrains.bazel.impl.flow.sync.TestProjectPostSyncHook
 import org.jetbrains.bazel.languages.bazelversion.psi.BazelVersionLiteral
 import org.jetbrains.bazel.languages.bazelversion.service.BazelVersionResolver
+import org.jetbrains.bazel.sync.task.SyncPhase
 import org.jetbrains.bazel.test.framework.BazelTestApplication
 import org.jetbrains.bazel.test.framework.testproject.buildServer
 import org.jetbrains.bazel.test.framework.testproject.buildTarget
@@ -57,6 +58,7 @@ class ProjectPostSyncHookTest {
           taskId = TaskGroupId("test-post-sync-hooks").task("project-sync"),
           progressReporter = progressReporter,
           projectModelUpdated = false,
+          phase = SyncPhase.SECOND,
         )
       val hooks = ProjectPostSyncHook.ep.extensionList
       hooks.shouldNotBeEmpty()

@@ -18,13 +18,14 @@ org.jetbrains.bazel.sync.ProjectPostSyncHook
 - a:onPostSync(org.jetbrains.bazel.sync.ProjectPostSyncHook$ProjectPostSyncHookEnvironment,kotlin.coroutines.Continuation):java.lang.Object
 f:org.jetbrains.bazel.sync.ProjectPostSyncHook$Companion
 f:org.jetbrains.bazel.sync.ProjectPostSyncHook$ProjectPostSyncHookEnvironment
-- <init>(com.intellij.openapi.project.Project,org.jetbrains.bsp.protocol.TaskId,com.intellij.platform.util.progress.SequentialProgressReporter,Z):V
+- <init>(com.intellij.openapi.project.Project,org.jetbrains.bsp.protocol.TaskId,com.intellij.platform.util.progress.SequentialProgressReporter,Z,org.jetbrains.bazel.sync.task.SyncPhase):V
 - f:component1():com.intellij.openapi.project.Project
 - f:component2():org.jetbrains.bsp.protocol.TaskId
 - f:component3():com.intellij.platform.util.progress.SequentialProgressReporter
 - f:component4():Z
-- f:copy(com.intellij.openapi.project.Project,org.jetbrains.bsp.protocol.TaskId,com.intellij.platform.util.progress.SequentialProgressReporter,Z):org.jetbrains.bazel.sync.ProjectPostSyncHook$ProjectPostSyncHookEnvironment
-- bs:copy$default(org.jetbrains.bazel.sync.ProjectPostSyncHook$ProjectPostSyncHookEnvironment,com.intellij.openapi.project.Project,org.jetbrains.bsp.protocol.TaskId,com.intellij.platform.util.progress.SequentialProgressReporter,Z,I,java.lang.Object):org.jetbrains.bazel.sync.ProjectPostSyncHook$ProjectPostSyncHookEnvironment
+- f:component5():org.jetbrains.bazel.sync.task.SyncPhase
+- f:copy(com.intellij.openapi.project.Project,org.jetbrains.bsp.protocol.TaskId,com.intellij.platform.util.progress.SequentialProgressReporter,Z,org.jetbrains.bazel.sync.task.SyncPhase):org.jetbrains.bazel.sync.ProjectPostSyncHook$ProjectPostSyncHookEnvironment
+- bs:copy$default(org.jetbrains.bazel.sync.ProjectPostSyncHook$ProjectPostSyncHookEnvironment,com.intellij.openapi.project.Project,org.jetbrains.bsp.protocol.TaskId,com.intellij.platform.util.progress.SequentialProgressReporter,Z,org.jetbrains.bazel.sync.task.SyncPhase,I,java.lang.Object):org.jetbrains.bazel.sync.ProjectPostSyncHook$ProjectPostSyncHookEnvironment
 - equals(java.lang.Object):Z
 - f:getProgressReporter():com.intellij.platform.util.progress.SequentialProgressReporter
 - f:getProject():com.intellij.openapi.project.Project
@@ -61,10 +62,13 @@ f:org.jetbrains.bazel.sync.ProjectSyncHook$ProjectSyncHookEnvironment
 - f:component5():org.jetbrains.bsp.protocol.TaskId
 - f:component6():com.intellij.platform.workspace.storage.MutableEntityStorage
 - f:component7():com.intellij.platform.util.progress.SequentialProgressReporter
-- f:copy(com.intellij.openapi.project.Project,org.jetbrains.bazel.sync.ProjectSyncScope,org.jetbrains.bazel.server.BazelServerFacade,org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot,org.jetbrains.bsp.protocol.TaskId,com.intellij.platform.workspace.storage.MutableEntityStorage,com.intellij.platform.util.progress.SequentialProgressReporter):org.jetbrains.bazel.sync.ProjectSyncHook$ProjectSyncHookEnvironment
-- bs:copy$default(org.jetbrains.bazel.sync.ProjectSyncHook$ProjectSyncHookEnvironment,com.intellij.openapi.project.Project,org.jetbrains.bazel.sync.ProjectSyncScope,org.jetbrains.bazel.server.BazelServerFacade,org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot,org.jetbrains.bsp.protocol.TaskId,com.intellij.platform.workspace.storage.MutableEntityStorage,com.intellij.platform.util.progress.SequentialProgressReporter,I,java.lang.Object):org.jetbrains.bazel.sync.ProjectSyncHook$ProjectSyncHookEnvironment
+- f:component8():org.jetbrains.bazel.sync.task.SyncPhase
+- f:component9():org.jetbrains.bsp.protocol.WorkspaceDirectoriesResult
+- f:copy(com.intellij.openapi.project.Project,org.jetbrains.bazel.sync.ProjectSyncScope,org.jetbrains.bazel.server.BazelServerFacade,org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot,org.jetbrains.bsp.protocol.TaskId,com.intellij.platform.workspace.storage.MutableEntityStorage,com.intellij.platform.util.progress.SequentialProgressReporter,org.jetbrains.bazel.sync.task.SyncPhase,org.jetbrains.bsp.protocol.WorkspaceDirectoriesResult):org.jetbrains.bazel.sync.ProjectSyncHook$ProjectSyncHookEnvironment
+- bs:copy$default(org.jetbrains.bazel.sync.ProjectSyncHook$ProjectSyncHookEnvironment,com.intellij.openapi.project.Project,org.jetbrains.bazel.sync.ProjectSyncScope,org.jetbrains.bazel.server.BazelServerFacade,org.jetbrains.bazel.sync.workspace.snapshot.WorkspaceSnapshot,org.jetbrains.bsp.protocol.TaskId,com.intellij.platform.workspace.storage.MutableEntityStorage,com.intellij.platform.util.progress.SequentialProgressReporter,org.jetbrains.bazel.sync.task.SyncPhase,org.jetbrains.bsp.protocol.WorkspaceDirectoriesResult,I,java.lang.Object):org.jetbrains.bazel.sync.ProjectSyncHook$ProjectSyncHookEnvironment
 - equals(java.lang.Object):Z
 - f:getDiff():com.intellij.platform.workspace.storage.MutableEntityStorage
+- f:getPhase():org.jetbrains.bazel.sync.task.SyncPhase
 - f:getProgressReporter():com.intellij.platform.util.progress.SequentialProgressReporter
 - f:getProject():com.intellij.openapi.project.Project
 - f:getServer():org.jetbrains.bazel.server.BazelServerFacade

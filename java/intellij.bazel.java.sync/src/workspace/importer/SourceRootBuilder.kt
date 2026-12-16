@@ -44,17 +44,24 @@ object SourceRootBuilder {
     val rootType: SourceRootTypeId,
   )
 
+  /**
+   * Resolves the source roots of [target] and gives each source root its type.
+   * A source of a test target is a test source, unless [isProductionSource] is true for it.
+   * [isProductionSource] tells that a non-test target also owns the source.
+   * A source that matches [testSourcesGlob] is always a test source.
+   */
   fun resolve(
     target: BuildTarget,
     testSourcesGlob: ProjectViewGlobSet,
     resolveLocation: (OutputLocation) -> Path?,
+    isProductionSource: (Path) -> Boolean = { false },
   ): List<ResolvedSourceRoot> {
     fun Path.convert(generated: Boolean) =
       ResolvedSourceRoot(
         sourcePath = this,
         generated = generated,
         rootType = when {
-          target.isTestTarget() -> JAVA_TEST_SOURCE_ROOT_TYPE
+          target.isTestTarget() && !isProductionSource(this) -> JAVA_TEST_SOURCE_ROOT_TYPE
           testSourcesGlob.matches(this) -> JAVA_TEST_SOURCE_ROOT_TYPE
           else -> JAVA_SOURCE_ROOT_TYPE
         },

@@ -3,6 +3,7 @@ package org.jetbrains.bazel.sync
 import com.intellij.build.events.MessageEvent
 import com.intellij.openapi.project.Project
 import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.bazel.commons.BazelStatus
 import org.jetbrains.bazel.commons.RepoMapping
 import org.jetbrains.bazel.commons.RepoMappingDisabled
 import org.jetbrains.bazel.config.BazelBackendBundle
@@ -30,7 +31,7 @@ class SyncWorkspaceUpdater(private val project: Project) {
         val repoMapping = context.knownRepoMapping ?: context.server.workspaceRepoMapping(context.taskId)
         val resolved = resolveWorkspace(context, repoMapping, WorkspaceBuildTargetSelector.AllTargets)
         // resolve which produced nothing cannot overwrite what is already there
-        if (resolved.hasError && resolved.targets.isEmpty()) {
+        if (resolved.bazelStatus != BazelStatus.SUCCESS && resolved.targets.isEmpty()) {
           return SyncWorkspaceUpdate(scope = scope, status = SyncWorkspaceStatus.FATAL, snapshot = previous)
         }
         val snapshot = WorkspaceSnapshotBuilder.build(
@@ -42,8 +43,9 @@ class SyncWorkspaceUpdater(private val project: Project) {
         )
         SyncWorkspaceUpdate(
           scope = scope,
-          status = if (resolved.hasError) SyncWorkspaceStatus.PARTIAL else SyncWorkspaceStatus.SUCCESS,
+          status = if (resolved.bazelStatus == BazelStatus.SUCCESS) SyncWorkspaceStatus.SUCCESS else SyncWorkspaceStatus.PARTIAL,
           snapshot = snapshot,
+          queriedTargetLabels = resolved.queriedTargetLabels,
         )
       }
 
@@ -78,7 +80,7 @@ class SyncWorkspaceUpdater(private val project: Project) {
         }
         SyncWorkspaceUpdate(
           scope = scope,
-          status = if (resolved.hasError) SyncWorkspaceStatus.PARTIAL else SyncWorkspaceStatus.SUCCESS,
+          status = if (resolved.bazelStatus == BazelStatus.SUCCESS) SyncWorkspaceStatus.SUCCESS else SyncWorkspaceStatus.PARTIAL,
           snapshot = snapshot,
         )
       }
@@ -98,6 +100,7 @@ class SyncWorkspaceUpdater(private val project: Project) {
   private suspend fun resolveWorkspace(context: SyncWorkspaceContext, repoMapping: RepoMapping, selector: WorkspaceBuildTargetSelector) =
     when (context.phase) {
       SyncPhase.FIRST -> BazelWorkspaceResolver.fetchPhasedWorkspace(
+        project = project,
         server = context.server,
         repoMapping = repoMapping,
         taskId = context.taskId,
@@ -239,4 +242,6 @@ data class SyncWorkspaceUpdate(
   val scope: ProjectSyncScope,
   val status: SyncWorkspaceStatus,
   val snapshot: WorkspaceSnapshot,
+  /** See [org.jetbrains.bazel.sync.workspace.mapper.BazelResolvedWorkspace.queriedTargetLabels]. */
+  val queriedTargetLabels: List<Label>? = null,
 )

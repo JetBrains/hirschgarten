@@ -45,7 +45,7 @@ class FirstPhaseProjectResolver(
         workspaceRoot = workspaceRoot,
         bazelRelease = bazelInfo.release,
         modules = modules,
-        hasError = bazelResult.isNotSuccess
+        bazelStatus = bazelResult.bazelStatus,
       )
     }
 }

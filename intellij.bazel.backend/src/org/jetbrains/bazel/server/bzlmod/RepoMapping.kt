@@ -1,5 +1,6 @@
 package org.jetbrains.bazel.server.bzlmod
 
+import com.intellij.openapi.project.Project
 import kotlinx.coroutines.CancellationException
 import org.jetbrains.bazel.bazelrunner.BazelRunner
 import org.jetbrains.bazel.bazelrunner.ModuleResolver
@@ -8,11 +9,14 @@ import org.jetbrains.bazel.commons.BazelInfo
 import org.jetbrains.bazel.commons.BzlmodRepoMapping
 import org.jetbrains.bazel.commons.RepoMapping
 import org.jetbrains.bazel.commons.RepoMappingDisabled
+import org.jetbrains.bazel.config.BazelBackendBundle
 import org.jetbrains.bazel.label.Canonical
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.label.ResolvedLabel
 import org.jetbrains.bazel.languages.projectview.ProjectView
 import org.jetbrains.bazel.languages.starlark.repomapping.externalRepositoriesTreatedAsInternal
+import org.jetbrains.bazel.progress.syncConsole
+import org.jetbrains.bazel.progress.withSubtask
 import org.jetbrains.bazel.server.BazelServerFacade
 import org.jetbrains.bsp.protocol.BazelTaskLogger
 import org.jetbrains.bsp.protocol.TaskId
@@ -168,6 +172,7 @@ internal suspend fun calculateRepoMapping(
 }
 
 internal suspend fun extendRepoMapping(
+  project: Project,
   server: BazelServerFacade,
   repoMapping: RepoMapping,
   targetLabels: Collection<Label>,
@@ -189,8 +194,15 @@ internal suspend fun extendRepoMapping(
       val knownAbsolute = knownDefinitions.mapNotNull { it.value?.let { "@@${it.name}" to it}}.toMap()
       val allKnownDefinition = knownDefinitions + knownAbsolute
       val toQuery = needsPath.filter { it !in allKnownDefinition }
+      val queriedDescriptions = if (toQuery.isEmpty()) emptyMap()
+      else project.syncConsole.withSubtask(
+        subtaskId = taskId.subTask("resolve_external_repositories"),
+        message = BazelBackendBundle.message("console.task.sync.external.repositories", toQuery.size),
+      ) { subtaskId ->
+        server.showRepos(toQuery, subtaskId).result
+      }
       val extraRepositoryDescriptions =
-        server.showRepos(toQuery, taskId).result + needsPath.mapNotNull { name -> allKnownDefinition[name]?.let { name to it} }.toMap()
+        queriedDescriptions + needsPath.mapNotNull { name -> allKnownDefinition[name]?.let { name to it} }.toMap()
       val extraPaths = extraRepositoryDescriptions.map { (name, description) ->
         when (description) {
           is ShowRepoResult.LocalRepository

@@ -9,12 +9,16 @@ import org.jetbrains.bazel.config.BazelFeatureFlags
 import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.server.connection
 import org.jetbrains.bazel.sync.ProjectSyncHook
+import org.jetbrains.bazel.sync.task.SyncPhase
 import org.jetbrains.bsp.protocol.JvmToolchainInfo
 
 internal class ToolchainInfoSyncHook : ProjectSyncHook {
   override fun isEnabled(project: Project): Boolean = BazelFeatureFlags.fastBuildEnabled
 
   override suspend fun onSync(environment: ProjectSyncHook.ProjectSyncHookEnvironment) {
+    // The javac configuration comes from the aspect phase, so only the last phase can change it.
+    if (environment.phase != SyncPhase.SECOND)
+      return
     val service = JvmToolchainInfoService.getInstance(environment.project)
 
     // clear per-target cache to ensure fresh toolchain info after sync

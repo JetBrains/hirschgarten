@@ -19,6 +19,7 @@ import org.jetbrains.bazel.commons.BzlmodRepoMapping
 import org.jetbrains.bazel.commons.RepoMapping
 import org.jetbrains.bazel.commons.TargetCollection
 import org.jetbrains.bazel.commons.dropExcludedPatternsWithoutPackages
+import org.jetbrains.bazel.config.BazelBackendBundle
 import org.jetbrains.bazel.config.BazelFeatureFlags
 import org.jetbrains.bazel.ignore.BazelIgnoreService
 import org.jetbrains.bazel.label.Label
@@ -30,6 +31,7 @@ import org.jetbrains.bazel.languages.projectview.targetShardSize
 import org.jetbrains.bazel.languages.projectview.targets
 import org.jetbrains.bazel.performance.bspTracer
 import org.jetbrains.bazel.progress.syncConsole
+import org.jetbrains.bazel.progress.withSubtask
 import org.jetbrains.bazel.server.bsp.managers.BazelBspAspectsManager
 import org.jetbrains.bazel.server.bsp.managers.BazelBspAspectsManagerResult
 import org.jetbrains.bazel.server.bsp.managers.BazelExternalRulesetsQueryImpl
@@ -86,7 +88,7 @@ class ProjectResolver(
       return@useWithScope AspectSyncProject(
         workspaceRoot = bazelInfo.workspaceRoot,
         bazelRelease = bazelInfo.release,
-        hasError = aspectResult.result.isFailure,
+        bazelStatus = aspectResult.result.status,
         rootTargets = rootTargets,
         configurations = configurations.associateBy { it.id },
         targetProtoPaths = aspectOutputs,
@@ -171,13 +173,18 @@ class ProjectResolver(
 
     val buildAspectResult =
       measured("Building project with aspect") {
-        buildProjectWithAspect(
-          projectView = projectView,
-          build = build,
-          targetsToSync = targetsToSync,
-          allTargets = allTargets,
-          taskId = taskId,
-        )
+        project.syncConsole.withSubtask(
+          subtaskId = taskId.subTask("aspect_build"),
+          message = BazelBackendBundle.message("console.task.sync.aspect.build"),
+        ) { subtaskId ->
+          buildProjectWithAspect(
+            projectView = projectView,
+            build = build,
+            targetsToSync = targetsToSync,
+            allTargets = allTargets,
+            taskId = subtaskId,
+          )
+        }
       }
 
     return AspectResultAndModuleDefinitions(buildAspectResult, repoDefinitionsWithWarnings.result + repoDefinitionsWithWarnings.otherResults)

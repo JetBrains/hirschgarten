@@ -6,6 +6,7 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.platform.workspace.jps.entities.SourceRootTypeId
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import org.jetbrains.bazel.config.BazelFeatureFlags
 import org.jetbrains.bazel.label.Label
@@ -430,6 +431,34 @@ internal class JavaSourceRootMergerTest {
 
     merge(sourceRoot(file1), sourceRoot(file2))
       .shouldContainExactlyInAnyOrder(sourceRoot(packageRoot.resolve("x/java/com/example")), sourceRoot(file2))
+  }
+
+  @Test
+  fun `should read the direct subdirectories of the package root and the parents of the generated sources`() {
+    val mainFile = file("pkg/src/main/java/a/File1.java")
+    val testFile = file("pkg/testSrc/b/File2.kt")
+    val genFile = file("bazel-out/bin/pkg/a/Gen1.kt")
+    val rootFile = file("pkg/File3.java")
+    val otherPackageFile = file("other/File4.java")
+    val resource = file("pkg/resources/data.txt")
+
+    JavaSourceRootMerger(FileToTargetMap.EMPTY)
+      .directoriesToRead(
+        packageRoot,
+        listOf(
+          sourceRoot(mainFile), sourceRoot(testFile), sourceRoot(genFile, generated = true),
+          sourceRoot(rootFile), sourceRoot(otherPackageFile), sourceRoot(resource),
+        ),
+      )
+      .shouldContainExactlyInAnyOrder(packageRoot.resolve("src"), packageRoot.resolve("testSrc"), generatedRoot.resolve("a"))
+  }
+
+  @Test
+  fun `should read no directory when merging is disabled`() {
+    Registry.get(BazelFeatureFlags.MERGE_SOURCE_ROOTS).setValue(false, disposable)
+    val file = file("pkg/src/File1.java")
+
+    JavaSourceRootMerger(FileToTargetMap.EMPTY).directoriesToRead(packageRoot, listOf(sourceRoot(file))).shouldBeEmpty()
   }
 
   private fun merge(

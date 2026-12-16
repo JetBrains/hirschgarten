@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.jetbrains.bazel.commons.BazelStatus
 import org.jetbrains.bazel.sync.ProjectSyncCompletionResult
 import org.jetbrains.bazel.sync.ProjectSyncOutcome
 import org.jetbrains.bazel.sync.ProjectSyncScope
@@ -50,7 +51,7 @@ class SyncOutcomeChecksTest {
 
   @Test
   fun `awaitSyncAndCheckOutcome passes after a sync with errors that kept the targets`() {
-    syncWithTargets(hasError = true)
+    syncWithTargets(bazelStatus = BazelStatus.BUILD_ERROR)
 
     runBlocking { withTimeout(TIMEOUT) { testBazel.project.awaitSyncAndCheckOutcome(SHORT_START_WINDOW) } }
   }
@@ -139,8 +140,8 @@ class SyncOutcomeChecksTest {
     syncService.calls shouldBe 1
   }
 
-  private fun syncWithTargets(hasError: Boolean = false) {
-    testBazel.aspectSyncServer(targetIdeInfo("//app:java", "java_library"), hasError = hasError)
+  private fun syncWithTargets(bazelStatus: BazelStatus = BazelStatus.SUCCESS) {
+    testBazel.aspectSyncServer(targetIdeInfo("//app:java", "java_library"), bazelStatus = bazelStatus)
     testBazel.runProjectSync()
     testBazel.project.targetStorage.getTotalTargetCount() shouldBe 1
   }

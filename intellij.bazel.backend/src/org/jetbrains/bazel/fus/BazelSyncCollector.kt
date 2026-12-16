@@ -13,7 +13,6 @@ import org.jetbrains.bazel.sync.task.ProjectSyncPhase
 import org.jetbrains.bazel.sync.task.ProjectSyncResult
 import org.jetbrains.bazel.sync.task.ProjectSyncStatistics
 import org.jetbrains.bazel.sync.task.SyncPhase as SyncTaskPhase
-import java.util.concurrent.CancellationException
 
 internal object BazelSyncCollector : CounterUsagesCollector() {
   private val GROUP = EventLogGroup("bazel.sync", 2, "FUS")
@@ -59,42 +58,24 @@ internal object BazelSyncCollector : CounterUsagesCollector() {
 
   override fun getGroup(): EventLogGroup = GROUP
 
-  @Suppress("IncorrectCancellationExceptionHandling")
-  suspend fun logSync(
-    project: Project,
-    syncScope: ProjectSyncScope,
-    syncPhase: SyncTaskPhase,
-    buildProject: Boolean,
-    action: suspend () -> ProjectSyncResult,
-  ): ProjectSyncResult {
-    val activity = logSyncStarted(project, fusPhase(syncScope, syncPhase), buildProject)
-    return try {
-      action().also { result -> logSyncFinished(project, activity, result) }
-    }
-    catch (e: CancellationException) {
-      ProjectSyncResult(ProjectSyncCompletionResult.CANCELLED, failureCause = e)
-        .also { result -> logSyncFinished(project, activity, result) }
-    }
-    catch (e: Exception) {
-      ProjectSyncResult(ProjectSyncCompletionResult.FAILURE, failureCause = e)
-        .also { result -> logSyncFinished(project, activity, result) }
-    }
-  }
-
   fun logSyncSkipped(project: Project, syncScope: ProjectSyncScope, syncPhase: SyncTaskPhase, buildProject: Boolean) {
-    val activity = logSyncStarted(project, fusPhase(syncScope, syncPhase), buildProject)
+    val activity = logSyncStarted(project, syncScope, syncPhase, buildProject)
     logSyncFinished(project, activity, ProjectSyncResult(ProjectSyncCompletionResult.SKIPPED))
   }
 
-  private fun logSyncStarted(project: Project, phase: SyncPhase, buildProject: Boolean): StructuredIdeActivity =
+  /**
+   * Starts the activity of one sync phase. A phased sync starts one activity for each phase.
+   * Give the returned activity to [logSyncFinished].
+   */
+  fun logSyncStarted(project: Project, syncScope: ProjectSyncScope, syncPhase: SyncTaskPhase, buildProject: Boolean): StructuredIdeActivity =
     SYNC_ACTIVITY.started(project) {
       listOf(
-        SYNC_PHASE.with(phase),
+        SYNC_PHASE.with(fusPhase(syncScope, syncPhase)),
         BUILD_PROJECT.with(buildProject),
       )
     }
 
-  private fun logSyncFinished(
+  fun logSyncFinished(
     project: Project,
     activity: StructuredIdeActivity,
     result: ProjectSyncResult,

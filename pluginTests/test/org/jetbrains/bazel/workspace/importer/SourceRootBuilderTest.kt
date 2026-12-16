@@ -71,6 +71,47 @@ class SourceRootBuilderTest {
   }
 
   @Test
+  fun `should mark a source of a test target as a production root when a non-test target also owns it`() {
+    val sharedPath = Path("/project/main/Shared.java")
+    val testOnlyPath = Path("/project/main/FooTest.java")
+    val target = libraryTarget(
+      label = "//target",
+      ruleType = RuleType.TEST,
+      sources = listOf(sharedPath, testOnlyPath),
+    )
+
+    val roots = SourceRootBuilder.resolve(
+      target = target,
+      testSourcesGlob = ProjectViewGlobSet.EMPTY,
+      resolveLocation = ::resolveTestLocation,
+      isProductionSource = { it == sharedPath },
+    )
+
+    roots.first { it.sourcePath == sharedPath }.rootType shouldBe JAVA_SOURCE_ROOT_TYPE
+    roots.first { it.sourcePath == testOnlyPath }.rootType shouldBe JAVA_TEST_SOURCE_ROOT_TYPE
+  }
+
+  @Test
+  fun `should mark a source matching testSourcesGlob as a test root when a non-test target also owns it`() {
+    val projectRoot = Path("/project").toAbsolutePath()
+    val sharedPath = projectRoot.resolve("javatests/package/Shared.java")
+    val target = libraryTarget(
+      label = "//target",
+      ruleType = RuleType.TEST,
+      sources = listOf(sharedPath),
+    )
+
+    val roots = SourceRootBuilder.resolve(
+      target = target,
+      testSourcesGlob = ProjectViewGlobSet.of(projectRoot, "javatests/*"),
+      resolveLocation = ::resolveTestLocation,
+      isProductionSource = { true },
+    )
+
+    roots.map { it.rootType } shouldContainExactly listOf(JAVA_TEST_SOURCE_ROOT_TYPE)
+  }
+
+  @Test
   fun `should mark sources matching testSourcesGlob as test roots`() {
     val projectRoot = Path("/project").toAbsolutePath()
     val matchingPath = projectRoot.resolve("javatests/package/File.java")
