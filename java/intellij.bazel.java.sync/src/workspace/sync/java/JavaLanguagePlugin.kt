@@ -157,10 +157,14 @@ class JavaLanguagePlugin : LanguagePlugin {
     server: BazelServerFacade,
     targetInfo: TargetIdeInfo,
   ): List<JdepsJar> {
-    // the absolute path checks the file and gives the synthetic label, the execroot path gives the location
+    // the absolute path checks the file and gives the synthetic label, the execroot path gives the location.
+    // A jdeps file can list an intermediate jar that Bazel does not keep, such as a kapt stub jar, so a missing jar gets no library.
     val jars = dependencyJarsFromJdepsFiles(server, targetInfo)
       .map { it to server.bazelPathsResolver.resolveOutput(Paths.get(it)) }
+      .filter { (_, path) -> path.exists() }
     val locations = server.outputParser.parseExecrootPath(jars.map { (execrootPath, _) -> execrootPath })
+    // the resolver gives a generated jar its hard-link path, so the jar needs a hard link also when no target links it
+    server.outputParser.hardLinkOutputs(locations)
     return jars.zip(locations) { (_, path), location -> JdepsJar(syntheticLabel = syntheticLabel(server, path), jar = location) }
   }
 
