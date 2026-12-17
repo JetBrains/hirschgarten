@@ -1,0 +1,5 @@
+# Backported from 'master' branch, plugins/bazel/clion/intellij.bazel.clion.common/gen/OWNERSHIP, review class 'generated'
+/gen/**/*Modifications.kt
+/gen/**/impl/*Impl.kt
+# review-class: generated
+owner 'CLion Bazel'
