@@ -1,0 +1,5 @@
+# Backported from 'master' branch, plugins/bazel/intellij.bazel.backend/gen/OWNERSHIP, review class 'generated'
+/gen/**/*Modifications.kt
+/gen/**/impl/*Impl.kt
+# review-class: generated
+owner 'Bazel'
