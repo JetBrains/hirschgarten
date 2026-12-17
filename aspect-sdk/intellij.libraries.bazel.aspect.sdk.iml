@@ -9,15 +9,15 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="jetbrains.intellij.deps.bazel.aspect.sdk" type="repository">
-        <properties maven-id="org.jetbrains.intellij.deps.bazel:intellij-aspect-sdk:0.0.53">
+        <properties maven-id="org.jetbrains.intellij.deps.bazel:intellij-aspect-sdk:0.0.57">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/bazel/intellij-aspect-sdk/0.0.53/intellij-aspect-sdk-0.0.53.jar">
-              <sha256sum>2507bc2a7a3d10d7a01bca5098beef521ed6307180f168ff2f83535cfec530ea</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/bazel/intellij-aspect-sdk/0.0.57/intellij-aspect-sdk-0.0.57.jar">
+              <sha256sum>c761e36af16db1869dafa5f559f197965c9f7ea8378672cf4bdda014813d31b7</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/bazel/intellij-aspect-sdk/0.0.53/intellij-aspect-sdk-0.0.53.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/bazel/intellij-aspect-sdk/0.0.57/intellij-aspect-sdk-0.0.57.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES />

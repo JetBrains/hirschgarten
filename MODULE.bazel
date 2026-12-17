@@ -17,7 +17,7 @@ community_stub(name = "community")
 bazel_dep(name = "intellij_aspect_sdk")
 git_override(
     module_name = "intellij_aspect_sdk",
-    commit = "980363c96ff6bf6690cd3421fedb3d5faf0bf99d",
+    commit = "1052ed2dcf3c99fb1c2497719620126b8ed851f8",
     remote = "https://github.com/JetBrains/intellij-aspect.git",
 )
 
