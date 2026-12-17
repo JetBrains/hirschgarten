@@ -26,7 +26,9 @@ internal class StarlarkLoadReference(element: StarlarkStringLiteralExpression, v
     val loadedFile = loadedFileReference.resolve() as? StarlarkFile ?: return emptyArray()
     val processor = StarlarkCompletionProcessor(mutableMapOf(), element, element.quote)
     loadedFile.referableBindings.all(processor::process)
-    return processor.results.values.toTypedArray()
+    return processor.results.values
+      .filter { !it.name.startsWith("_") }
+      .toTypedArray()
   }
 
   override fun handleElementRename(newElementName: String): PsiElement {
