@@ -7,7 +7,7 @@ import com.intellij.ide.starter.project.GitHubProject
 import com.intellij.ide.starter.project.LocalProjectInfo
 import com.intellij.ide.starter.project.ReusableLocalProjectInfo
 import com.intellij.openapi.project.ex.ProjectManagerEx
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.TeamCityLogger
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.SystemProperty
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -134,7 +134,7 @@ internal class WorkspaceImportApprovalTests {
 
   @BeforeEach
   fun onBefore() {
-    Assumptions.assumeTrue(!UsefulTestCase.IS_UNDER_TEAMCITY, "only for local runs")
+    Assumptions.assumeTrue(!TeamCityLogger.isUnderTC, "only for local runs")
   }
 
   @AfterEach
