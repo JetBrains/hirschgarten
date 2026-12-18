@@ -61,16 +61,23 @@ class TargetKindService {
     return stringToKind[ruleName]
   }
 
-  fun guessFromRuleName(ruleName: String): TargetKind {
-    return findPredefinedRule(ruleName)
-           ?: TargetKind(kind = ruleName, ruleType = guessRuleType(ruleName))
+  /**
+   * Gives the kind of a target of [ruleName]. A test kind and a binary kind keep their rule type.
+   * Another kind is a binary when [isExecutable] is true, because Bazel can run the target. Else it is a library.
+   */
+  fun guessFromRuleName(ruleName: String, isExecutable: Boolean = false): TargetKind {
+    val kind = findPredefinedRule(ruleName) ?: TargetKind(kind = ruleName, ruleType = guessRuleType(ruleName))
+    val ruleType = when {
+      kind.ruleType == RuleType.TEST || kind.ruleType == RuleType.BINARY -> kind.ruleType
+      isExecutable -> RuleType.BINARY
+      else -> RuleType.LIBRARY
+    }
+    return kind.copy(ruleType = ruleType)
   }
 
-  /** If rule type isn't recognized, uses a heuristic to guess the rule type. */
+  /** Guesses the rule type of a rule that is not predefined from the suffix of [ruleName]. */
   private fun guessRuleType(ruleName: String): RuleType {
-    val kind = findPredefinedRule(ruleName)
     return when {
-      kind != null -> kind.ruleType
       isTestSuite(ruleName) || ruleName.endsWith("_test") -> RuleType.TEST
       ruleName.endsWith("_binary") -> RuleType.BINARY
       else -> RuleType.LIBRARY

@@ -3,6 +3,7 @@ package org.jetbrains.bazel.sync.workspace.mapper.phased
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
 import org.jetbrains.bazel.commons.BazelPathsResolver
 import org.jetbrains.bazel.commons.RuleType
 import org.jetbrains.bazel.commons.TargetKind
@@ -339,6 +340,47 @@ class FirstPhaseTargetToBspMapperTest {
       // then the alias stays, although the mapping drops it
       labels shouldContainExactlyInAnyOrder listOf(Label.parse("//:macro"), Label.parse("//:impl"))
       mapper.mapTargets(targets).map { it.id.toString() } shouldContainExactlyInAnyOrder listOf("@//:impl")
+    }
+
+    @Test
+    fun `should decide the rule type from the executable attribute and the test kind`() {
+      // given
+      val targets =
+        listOf(
+          createMockTarget(name = "//:runner", kind = "custom_runner", srcs = listOf("//:Runner.java"), isExecutable = true),
+          createMockTarget(name = "//:check", kind = "custom_check_test", srcs = listOf("//:Check.java"), isExecutable = true),
+          createMockTarget(name = "//:fake_binary", kind = "custom_library", srcs = listOf("//:Fake.java"), isExecutable = false),
+          createMockTarget(name = "//:old_binary", kind = "custom_binary", srcs = listOf("//:Old.java")),
+        ).associateBy { Label.parse(it.rule.name) }
+      val mapper = PhasedBazelProjectMapper(BazelPathsResolver(testBazel.bazelInfo), ProjectView.EMPTY)
+
+      // when
+      val ruleTypes = mapper.mapTargets(targets).associate { it.id.toString() to it.kind.ruleType }
+
+      // then
+      ruleTypes shouldBe mapOf(
+        "@//:runner" to RuleType.BINARY,
+        "@//:check" to RuleType.TEST,
+        "@//:fake_binary" to RuleType.LIBRARY,
+        "@//:old_binary" to RuleType.BINARY,
+      )
+    }
+
+    @Test
+    fun `should read the testonly attribute`() {
+      // given
+      val targets =
+        listOf(
+          createMockTarget(name = "//:fixtures", kind = "java_library", testOnly = true),
+          createMockTarget(name = "//:production", kind = "java_library"),
+        ).associateBy { Label.parse(it.rule.name) }
+      val mapper = PhasedBazelProjectMapper(BazelPathsResolver(testBazel.bazelInfo), ProjectView.EMPTY)
+
+      // when
+      val testOnly = mapper.mapTargets(targets).associate { it.id.toString() to it.isTestOnly }
+
+      // then
+      testOnly shouldBe mapOf("@//:fixtures" to true, "@//:production" to false)
     }
 
     @Test

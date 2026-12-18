@@ -7,8 +7,10 @@ import org.jetbrains.bazel.commons.LanguageClass
 import org.jetbrains.bazel.commons.TargetKind
 import org.jetbrains.bazel.commons.phased.generatorName
 import org.jetbrains.bazel.commons.phased.interestingDeps
+import org.jetbrains.bazel.commons.phased.isExecutable
 import org.jetbrains.bazel.commons.phased.isManual
 import org.jetbrains.bazel.commons.phased.isNoIde
+import org.jetbrains.bazel.commons.phased.isTestOnly
 import org.jetbrains.bazel.commons.phased.kind
 import org.jetbrains.bazel.commons.phased.name
 import org.jetbrains.bazel.commons.phased.resources
@@ -58,7 +60,7 @@ class PhasedBazelProjectMapper(
         key = WorkspaceTargetKey(label = label),
         kind = inferKind(),
         generatorName = generatorName,
-        isTestOnly = false,
+        isTestOnly = isTestOnly,
         tags = tags,
         workspaceName = "_main",
       ),
@@ -70,7 +72,7 @@ class PhasedBazelProjectMapper(
   }
 
   private fun Build.Target.inferKind(): TargetKind {
-    val inferredRuleKind = TargetKindService.getInstance().guessFromRuleName(kind)
+    val inferredRuleKind = TargetKindService.getInstance().guessFromRuleName(kind, isExecutable)
     if (inferredRuleKind.languageClasses.isNotEmpty()) return inferredRuleKind
     return inferredRuleKind.copy(languageClasses = languagesFromSources().toSet())
   }

@@ -135,6 +135,26 @@ class TargetKindServiceTest {
     service.guessFromRuleName("foo_whatever") shouldBe TargetKind("foo_whatever", emptySet(), LIBRARY)
   }
 
+  @Test
+  fun `guessFromRuleName with isExecutable gives binary for an executable kind of any name`() {
+    service.guessFromRuleName("custom_runner", isExecutable = true) shouldBe TargetKind("custom_runner", emptySet(), BINARY)
+  }
+
+  @Test
+  fun `guessFromRuleName with isExecutable gives library for a not executable kind`() {
+    service.guessFromRuleName("custom_runner", isExecutable = false) shouldBe TargetKind("custom_runner", emptySet(), LIBRARY)
+  }
+
+  @Test
+  fun `guessFromRuleName with isExecutable keeps test for a test kind`() {
+    service.guessFromRuleName("custom_test", isExecutable = true) shouldBe TargetKind("custom_test", emptySet(), TEST)
+  }
+
+  @Test
+  fun `guessFromRuleName with isExecutable gives binary for an executable library kind`() {
+    service.guessFromRuleName("java_library", isExecutable = true) shouldBe TargetKind("java_library", setOf(JAVA), BINARY)
+  }
+
   private fun guessTargetKind(target: TargetIdeInfo): TargetKind =
     AspectBazelProjectMapper.inferTargetKind(target)
 }

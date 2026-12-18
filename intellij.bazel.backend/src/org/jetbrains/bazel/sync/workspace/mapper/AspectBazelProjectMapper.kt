@@ -13,7 +13,6 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.bazel.commons.LanguageClass
 import org.jetbrains.bazel.commons.NoLocalRepositories
-import org.jetbrains.bazel.commons.RuleType
 import org.jetbrains.bazel.commons.TargetKind
 import org.jetbrains.bazel.commons.constants.Constants
 import org.jetbrains.bazel.label.Label
@@ -196,21 +195,14 @@ class AspectBazelProjectMapper(
     private val log = logger<AspectBazelProjectMapper>()
 
     fun inferTargetKind(target: TargetIdeInfo): TargetKind {
-      val targetKind = TargetKindService.getInstance().guessFromRuleName(target.kind)
+      val targetKind = TargetKindService.getInstance().guessFromRuleName(target.kind, isExecutable = target.hasExecutableInfo())
 
       val languages = HashSet<LanguageClass>(targetKind.languageClasses)
       LanguagePlugin.EP_NAME.forEachExtensionSafe { plugin ->
         languages.addAll(plugin.collectUsedLanguages(target))
       }
 
-      val ruleType = when {
-        targetKind.ruleType == RuleType.BINARY -> RuleType.BINARY
-        targetKind.ruleType == RuleType.TEST -> RuleType.TEST
-        !target.hasExecutableInfo() -> RuleType.LIBRARY
-        else -> RuleType.BINARY
-      }
-
-      return interner.intern(TargetKind(kind = targetKind.kind, languageClasses = languages, ruleType = ruleType))
+      return interner.intern(TargetKind(kind = targetKind.kind, languageClasses = languages, ruleType = targetKind.ruleType))
     }
 
     private val interner = Interner.createWeakInterner<TargetKind>()

@@ -14,6 +14,8 @@ fun createMockTarget(
   resources: List<String> = emptyList(),
   tags: List<String> = emptyList(),
   generatorName: String? = null,
+  testOnly: Boolean = false,
+  isExecutable: Boolean? = null,
 ): Target {
   val rule =
     Rule
@@ -26,6 +28,12 @@ fun createMockTarget(
       .addAttribute(("srcs" to srcs).toListAttribute())
       .addAttribute(("resources" to resources).toListAttribute())
       .addAttribute(("tags" to tags).toListAttribute())
+      .addAttribute(("testonly" to testOnly).toBooleanAttribute())
+      .apply {
+        if (isExecutable != null) {
+          addAttribute(("\$is_executable" to isExecutable).toBooleanAttribute())
+        }
+      }
       .apply {
         if (generatorName != null) {
           addAttribute(("generator_name" to generatorName).toStringAttribute())
@@ -54,4 +62,12 @@ fun Pair<String, String>.toStringAttribute(): Attribute =
     .setName(first)
     .setType(Attribute.Discriminator.STRING)
     .setStringValue(second)
+    .build()
+
+fun Pair<String, Boolean>.toBooleanAttribute(): Attribute =
+  Attribute
+    .newBuilder()
+    .setName(first)
+    .setType(Attribute.Discriminator.BOOLEAN)
+    .setBooleanValue(second)
     .build()

@@ -38,12 +38,32 @@ val Target.generatorName: String?
   @ApiStatus.Internal
   get() = getStringAttribute(GENERATOR_NAME)
 
+private const val TESTONLY_NAME = "testonly"
+val Target.isTestOnly: Boolean
+  @ApiStatus.Internal
+  get() = getBooleanAttribute(TESTONLY_NAME)
+
+private const val IS_EXECUTABLE_NAME = "\$is_executable"
+
+/**
+ * Bazel can run the target. Bazel sets the hidden attribute `$is_executable` on each rule that is executable or a test.
+ * The attribute is not a documented API, so the value is false when the attribute is missing.
+ */
+val Target.isExecutable: Boolean
+  @ApiStatus.Internal
+  get() = getBooleanAttribute(IS_EXECUTABLE_NAME)
+
 internal fun Target.getListAttribute(name: String): List<String> =
   rule.attributeList
     .firstOrNull { it.name == name }
     ?.stringListValueList
     ?.toList()
     .orEmpty()
+
+internal fun Target.getBooleanAttribute(name: String): Boolean =
+  rule.attributeList
+    .firstOrNull { it.name == name }
+    ?.booleanValue == true
 
 internal fun Target.getStringAttribute(name: String): String? =
   rule.attributeList
