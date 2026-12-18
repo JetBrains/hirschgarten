@@ -1,6 +1,7 @@
 package org.jetbrains.bazel.golang.debug
 
 import com.goide.execution.testing.GoTestRunConfiguration
+import com.goide.execution.testing.GoTestRunConfigurationType
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.Executor
 import com.intellij.execution.configurations.RunProfileState
@@ -18,7 +19,6 @@ import org.jetbrains.bazel.label.Label
 import org.jetbrains.bazel.run.BazelRunHandler
 import org.jetbrains.bazel.run.commandLine.BazelTestCommandLineState
 import org.jetbrains.bazel.run.config.BazelRunConfiguration
-import org.jetbrains.bazel.run.config.BazelRunConfigurationType
 import org.jetbrains.bazel.run.import.GooglePluginAwareRunHandlerProvider
 import org.jetbrains.bazel.run.state.AbstractGenericTestState
 import org.jetbrains.bazel.run.state.GenericTestState
@@ -57,7 +57,8 @@ internal class BazelGoTestHandler(configuration: BazelRunConfiguration) : BazelR
         val target = getTargetId(environment)
         val project = environment.project
         val module = GoWorkspaceModuleUtil.findModule(project) ?: error("Could not find module for target $target")
-        val configuration = GoTestRunConfiguration(project, "default", BazelRunConfigurationType())
+        // the Go type: the factory decides the options class, and the Bazel one does not fit a module-based configuration
+        val configuration = GoTestRunConfiguration(project, "default", GoTestRunConfigurationType.getInstance())
         configuration.setModule(module)
         GoTestWithDebugCommandLineState(
           environment = environment,
