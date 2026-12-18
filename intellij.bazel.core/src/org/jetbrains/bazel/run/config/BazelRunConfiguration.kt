@@ -42,6 +42,11 @@ class BazelRunConfiguration internal constructor(
     SMRunnerConsolePropertiesProvider,
     FusAwareRunConfiguration {
 
+  public override fun getOptions(): BazelRunConfigurationOptions = super.getOptions() as BazelRunConfigurationOptions
+
+  private val bspOptions: BazelBspStateOptions
+    get() = options.bspState
+
   var targets: List<Label> = emptyList()
     private set // private because we need to set the targets directly when running readExternal
 
@@ -49,8 +54,8 @@ class BazelRunConfiguration internal constructor(
   var targetListString: String = ""
     private set
 
-  var doVisibilityCheck: Boolean = true
-    private set
+  val doVisibilityCheck: Boolean
+    get() = bspOptions.checkVisibility
 
   override fun checkConfiguration() {
     try {
@@ -103,7 +108,7 @@ class BazelRunConfiguration internal constructor(
   }
 
   private fun updateTargetsAndHandler(newTargets: List<Label>, runHandlerProvider: RunHandlerProvider?) {
-    targets = newTargets
+    setTargetsAndOptions(newTargets)
     if (newTargets.isEmpty()) return
     // `updateHandler` might be called by the editor on each change. It must not fail, because it will spam with errors while editing
     // `RunHandlerProvider.getRunHandlerProviderOrNull` is used as a workaround
@@ -113,12 +118,12 @@ class BazelRunConfiguration internal constructor(
   }
 
   /** Run handler manually chosen by the user in the run config editor */
-  var forcedHandlerProviderId: String? = null
-    private set
+  val forcedHandlerProviderId: String?
+    get() = bspOptions.forcedHandlerProviderId
 
   fun updateForcedHandlerProvider(providerId: String?) {
     if (providerId == forcedHandlerProviderId) return
-    forcedHandlerProviderId = providerId
+    updateBspOptions { forcedHandlerProviderId = providerId }
     val provider = findForcedHandlerProvider() ?: RunHandlerProvider.getRunHandlerProviderOrNull(project, targets) ?: return
     updateHandlerIfDifferentProvider(provider)
   }
@@ -127,13 +132,26 @@ class BazelRunConfiguration internal constructor(
     forcedHandlerProviderId?.let { RunHandlerProvider.findRunHandlerProvider(it) }
 
   fun updateRunProvider(newTargets: List<Label>, runHandlerProvider: RunHandlerProvider) {
-    targets = newTargets
+    setTargetsAndOptions(newTargets)
     targetListString = TargetListParser.createString(newTargets)
     updateHandler(runHandlerProvider)
   }
 
   fun disableVisibilityCheck() {
-    doVisibilityCheck = false
+    updateBspOptions { checkVisibility = false }
+  }
+
+  private fun setTargetsAndOptions(newTargets: List<Label>) {
+    targets = newTargets
+    updateBspOptions { targets = newTargets.mapTo(mutableListOf()) { it.toString() } }
+  }
+
+  /** [BazelBspStateOptions] must not change in place, because a clone of the configuration shares the object. */
+  private fun updateBspOptions(update: BazelBspStateOptions.() -> Unit) {
+    val newState = BazelBspStateOptions()
+    newState.copyFrom(bspOptions)
+    newState.update()
+    options.bspState = newState
   }
 
   var handlerProvider: RunHandlerProvider? = null
@@ -148,12 +166,15 @@ class BazelRunConfiguration internal constructor(
   }
 
   private fun updateHandler(newProvider: RunHandlerProvider) {
-    val bspBeforeChange = createBspElement()
+    val oldHandlerState = handler?.state?.let { state ->
+      Element(HANDLER_STATE_TAG).also { state.writeExternal(it) }
+    }
     handlerProvider = newProvider
     val newRunHandler = newProvider.createRunHandler(this)
     this.handler = newRunHandler
-    if (bspBeforeChange != null) {
-      val oldHandlerState = bspBeforeChange.getChild(HANDLER_STATE_TAG) ?: return
+    updateBspOptions { handlerProviderId = newProvider.id }
+    options.handlerState = newRunHandler.state
+    if (oldHandlerState != null) {
       try {
         newRunHandler.state.readExternal(oldHandlerState)
       }
@@ -179,23 +200,22 @@ class BazelRunConfiguration internal constructor(
 
   override fun readExternal(element: Element) {
     super.readExternal(element)
+    readBspState(element)
+    // `super.readExternal` replaces the options, so attach the handler state to the new options
+    options.handlerState = handler?.state
+  }
 
-    // FUCKING CLONE
+  private fun readBspState(element: Element) {
+    // the clone protects the stored element from changes during the handler state read
     val bspElement = element.getChild(BSP_STATE_TAG)?.clone() ?: return
 
-    val targets = mutableListOf<String>()
-    for (targetElement in bspElement.getChildren(TARGET_TAG)) {
-      targets.add(targetElement.text)
-    }
-
-    this.targets = targets.map { Label.parse(it) }
-    targetListString = TargetListParser.createString(this.targets)
-    forcedHandlerProviderId = bspElement.getAttributeValue(FORCED_HANDLER_PROVIDER_ATTR)
+    targets = bspOptions.targets.map { Label.parse(it) }
+    targetListString = TargetListParser.createString(targets)
 
     // It should be possible to load the configuration before the project is synchronized,
     // so we can't access targets' data here. Instead, we have to use the stored provider ID.
     // TODO: is that true?
-    val providerId = bspElement.getAttributeValue(HANDLER_PROVIDER_ATTR)
+    val providerId = bspOptions.handlerProviderId
     if (providerId == null) {
       logger.warn("No handler provider ID found in run configuration")
       return
@@ -215,20 +235,17 @@ class BazelRunConfiguration internal constructor(
       logger.error("Failed to read BSP state", e)
     }
 
-    doVisibilityCheck = bspElement.getAttributeValue(CHECK_VISIBILITY_ATTR)?.toBoolean() ?: true
-
     handler?.extensionsManager?.readExternal(this, element)
   }
 
-  // TODO: ideally we'd use an existing serialization mechanism like https://plugins.jetbrains.com/docs/intellij/persisting-state-of-components.html
-  //  but it's hard to figure out how to implement it in our case, so for now let's use the franken-implementation
-  //  inspired by Google's plugin (which probably predates modern IJ state serialization)
   override fun writeExternal(element: Element) {
     super.writeExternal(element)
-    val bspState = createBspElement() ?: return
-    element.removeChildren(BSP_STATE_TAG)
-    element.addContent(bspState)
-    handler?.extensionsManager?.writeExternal(this, element)
+    val handler = handler ?: return
+    val bspState = element.getChild(BSP_STATE_TAG) ?: Element(BSP_STATE_TAG).also { element.addContent(it) }
+    val handlerState = Element(HANDLER_STATE_TAG)
+    handler.state.writeExternal(handlerState)
+    bspState.addContent(handlerState)
+    handler.extensionsManager?.writeExternal(this, element)
   }
 
   /**
@@ -256,32 +273,9 @@ class BazelRunConfiguration internal constructor(
 
   override fun getAdditionalUsageData(): List<EventPair<*>> = BazelRunConfigurationFusFields.usageData(handlerProvider)
 
-  private fun createBspElement(): Element? {
-    val provider = handlerProvider ?: return null
-    val handler = handler ?: return null
-    return Element(BSP_STATE_TAG).apply {
-      for (target in targets) {
-        val targetElement = Element(TARGET_TAG)
-        targetElement.text = target.toString()
-        addContent(targetElement)
-      }
-      setAttribute(HANDLER_PROVIDER_ATTR, provider.id)
-      forcedHandlerProviderId?.let { setAttribute(FORCED_HANDLER_PROVIDER_ATTR, it) }
-      val handlerState = Element(HANDLER_STATE_TAG)
-      handler.state.writeExternal(handlerState)
-      addContent(handlerState)
-
-      setAttribute(CHECK_VISIBILITY_ATTR, doVisibilityCheck.toString())
-    }
-  }
-
   companion object {
-    private const val TARGET_TAG = "bsp-target"
     private const val BSP_STATE_TAG = "bsp-state"
     private const val HANDLER_STATE_TAG = "handler-state"
-    private const val HANDLER_PROVIDER_ATTR = "handler-provider-id"
-    private const val FORCED_HANDLER_PROVIDER_ATTR = "forced-handler-provider-id"
-    private const val CHECK_VISIBILITY_ATTR = "check-visibility"
 
     private val logger: Logger = logger<BazelRunConfiguration>()
 
