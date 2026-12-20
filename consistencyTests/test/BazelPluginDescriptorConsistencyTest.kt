@@ -479,8 +479,15 @@ internal class BazelPluginDescriptorConsistencyTest {
 
   @Suppress("UNCHECKED_CAST")
   private fun loadDistributionsRoot(): Map<String, Any?> {
-    val jsonPath = repoRoot.resolve(DISTRIBUTIONS_JSON)
-    check(jsonPath.exists()) { "Expected distribution manifest does not exist: $jsonPath" }
+    val candidates = buildList {
+      System.getenv("TEST_SRCDIR")?.let { add(Path.of(it, "_main", DISTRIBUTIONS_JSON)) }
+      System.getenv("RUNFILES_DIR")?.let { add(Path.of(it, "_main", DISTRIBUTIONS_JSON)) }
+      add(repoRoot.resolve("bazel-bin").resolve(DISTRIBUTIONS_JSON))
+      add(repoRoot.resolve("out/bazel-bin").resolve(DISTRIBUTIONS_JSON))
+      add(repoRoot.resolve(DISTRIBUTIONS_JSON))
+    }
+    val jsonPath = candidates.firstOrNull { it.exists() }
+      ?: error("Expected distribution manifest does not exist in any of: $candidates (run `bazel build //build:dist_distributions_index`)")
     return SimpleJsonParser(jsonPath.readText()).parse() as Map<String, Any?>
   }
 
