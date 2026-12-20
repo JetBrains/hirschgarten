@@ -1,11 +1,16 @@
 package org.jetbrains.bazel.tests.golang
 
 import com.intellij.driver.client.Driver
+import com.intellij.driver.sdk.getOpenProjects
 import com.intellij.driver.sdk.invokeAction
 import com.intellij.driver.sdk.step
+import com.intellij.driver.sdk.ui.components.UiComponent.Companion.waitFound
 import com.intellij.driver.sdk.ui.components.common.ideFrame
+import com.intellij.driver.sdk.ui.components.common.nonModalWelcomeScreen
 import com.intellij.driver.sdk.ui.components.common.welcomeScreen
+import com.intellij.driver.sdk.ui.should
 import com.intellij.driver.sdk.wait
+import com.intellij.driver.sdk.waitFor
 import com.intellij.ide.starter.driver.execute
 import com.intellij.ide.starter.ide.IDETestContext
 import com.intellij.ide.starter.models.TestCase
@@ -26,6 +31,7 @@ import org.jetbrains.bazel.tests.sync.verifyNoSyncOnReopen
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Order
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 private val FILES_TO_CHECK_FOR_RED_CODE =
@@ -39,8 +45,10 @@ private val FILES_TO_CHECK_FOR_RED_CODE =
 
 private const val GO_LINTER_PLUGIN_ID = "com.ypwang.plugin.go-linter"
 
+private const val GOLAND_SYNC_PROJECT_NAME = "with_go_source"
+
 private val GOLAND_SYNC_PROJECT = simpleBazelProject(
-  path = "with_go_source",
+  path = GOLAND_SYNC_PROJECT_NAME,
   configureProject = { context ->
     BazelProjectConfigurer.configureProjectBeforeUse(
       context,
@@ -92,12 +100,20 @@ abstract class GolandSyncBaseTest(
 
       step("Reopen project from welcome screen") {
         if (usesGoLandWelcomeScreen) {
-          ideFrame { waitOneText("with_go_source").click() }
+          nonModalWelcomeScreen {
+            // The action buttons appear asynchronously above the tree and move its rows down.
+            openProjectButton.waitFound()
+            recentProjectsTree.should("'$GOLAND_SYNC_PROJECT_NAME' is in Recent Projects") { pathExists(GOLAND_SYNC_PROJECT_NAME) }
+            clickRecentProject(GOLAND_SYNC_PROJECT_NAME)
+          }
         }
         else {
-          welcomeScreen { clickRecentProject("with_go_source") }
+          welcomeScreen { clickRecentProject(GOLAND_SYNC_PROJECT_NAME) }
         }
         takeScreenshot("afterClickingRecentProject")
+        waitFor("'$GOLAND_SYNC_PROJECT_NAME' is reopened", timeout = 1.minutes) {
+          getOpenProjects().singleOrNull()?.getName() == GOLAND_SYNC_PROJECT_NAME
+        }
       }
 
       verifyNoSyncOnReopen()
