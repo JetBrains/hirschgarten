@@ -62,15 +62,7 @@ internal class MonorepoBazelContainingTargetsLocationsProvider : MultipleRunLoca
       }
     }
 
-    // main() method gutters only expect one element. E.g., ApplicationRunLineMarkerProvider calls
-    // ExecutorAction.getActions(Integer.MAX_VALUE), meaning: take only the top config from context (as opposed to the default order = 0).
-    // If we can provide a Bazel main() gutter, then we are forced to discard the JPS gutter here (otherwise our gutter won't be shown).
-    return if (mainClassFqn != null && bazelRunLocations.isNotEmpty()) {
-      bazelRunLocations
-    }
-    else {
-      listOf(originalLocation) + bazelRunLocations
-    }
+    return listOf(originalLocation) + bazelRunLocations
   }
 
   private fun getMainClassFqn(element: PsiElement): String? {
