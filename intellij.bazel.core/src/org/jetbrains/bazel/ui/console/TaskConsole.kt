@@ -1,6 +1,8 @@
 package org.jetbrains.bazel.ui.console
 
+import com.intellij.build.BuildContentDescriptor
 import com.intellij.build.BuildProgressListener
+import com.intellij.build.BuildTextConsoleView
 import com.intellij.build.BuildViewSettingsProvider
 import com.intellij.build.DefaultBuildDescriptor
 import com.intellij.build.FilePosition
@@ -114,6 +116,7 @@ abstract class BaseTaskConsole(
     }
     addRedoActionToDescriptor(taskDescriptor, redoAction)
     addCancelActionToDescriptor(taskId, taskDescriptor, cancelAction)
+    disableConsoleSmoothScrolling(taskDescriptor)
     val startEvent = StartBuildEvent.builder(message, taskDescriptor)
       .withBuildViewSettings(object : BuildViewSettingsProvider {
         override fun isSingleBuildConsoleView(): Boolean = true
@@ -134,6 +137,19 @@ abstract class BaseTaskConsole(
   private fun addRedoActionToDescriptor(taskDescriptor: DefaultBuildDescriptor, redoAction: (suspend () -> Unit)? = null) {
     val action = calculateRedoAction(redoAction)
     taskDescriptor.withAction(action)
+  }
+
+  // Smooth scrolling doesn't work so nice with Bazel with PTY which adds and removes several lines at a time
+  private fun disableConsoleSmoothScrolling(taskDescriptor: DefaultBuildDescriptor) {
+    val customizer = BuildTextConsoleView.EditorCustomizer { editor -> editor.scrollingModel.disableAnimation() }
+    val descriptor by lazy(LazyThreadSafetyMode.NONE) {
+      val console = BuildTextConsoleView(project, false, emptyList(), listOf(customizer))
+      BuildContentDescriptor(console, null, console.component, null).apply {
+        isActivateToolWindowWhenAdded = taskDescriptor.isActivateToolWindowWhenAdded
+        isActivateToolWindowWhenFailed = taskDescriptor.isActivateToolWindowWhenFailed
+      }
+    }
+    taskDescriptor.withContentDescriptor { descriptor }
   }
 
   protected abstract fun calculateRedoAction(redoAction: (suspend () -> Unit)?): AnAction
