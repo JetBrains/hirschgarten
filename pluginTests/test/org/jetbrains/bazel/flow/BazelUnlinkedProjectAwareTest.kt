@@ -20,7 +20,7 @@ import kotlin.time.Duration.Companion.minutes
 
 /**
  * A Bazel link replaces the open project with a Bazel project of the same folder. A link of another folder, such as a
- * workspace member of JetBrains Light, must leave the open project alone. Otherwise the open project closes, and the
+ * workspace member of JetBrains Focus, must leave the open project alone. Otherwise the open project closes, and the
  * caller opens it again, without an end.
  */
 @TestApplication

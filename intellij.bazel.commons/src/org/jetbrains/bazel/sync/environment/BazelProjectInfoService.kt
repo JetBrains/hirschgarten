@@ -11,7 +11,7 @@ interface BazelProjectInfoService {
   val projectRootDir: VirtualFile?
 }
 
-/** Without `intellij.bazel.core` (JetBrains Light, frontend) no project is a Bazel project. */
+/** Without `intellij.bazel.core` (JetBrains Focus, frontend) no project is a Bazel project. */
 val Project.bazelProjectInfo: BazelProjectInfoService
   @ApiStatus.Internal
   get() = this.serviceOrNull<BazelProjectInfoService>() ?: NoBazelProjectInfo
