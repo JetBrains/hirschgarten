@@ -76,14 +76,14 @@ internal class LibraryCompiledSourceCodeInsideJarExcludeEntityImpl(private val d
       set(value) {
         checkModificationAllowed()
         getEntityData(true).libraryId = value
-        addChangedProperty("libraryId")
+        propertyChanged()
       }
     override var compiledSourceCodeInsideJarExcludeId: CompiledSourceCodeInsideJarExcludeId
       get() = getEntityData().compiledSourceCodeInsideJarExcludeId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).compiledSourceCodeInsideJarExcludeId = value
-        addChangedProperty("compiledSourceCodeInsideJarExcludeId")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<LibraryCompiledSourceCodeInsideJarExcludeEntity> =

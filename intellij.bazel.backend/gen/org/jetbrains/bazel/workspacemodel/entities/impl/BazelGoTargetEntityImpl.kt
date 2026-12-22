@@ -75,14 +75,14 @@ internal class BazelGoTargetEntityImpl(private val dataSource: BazelGoTargetEnti
       set(value) {
         checkModificationAllowed()
         getEntityData(true)._targetKey = value
-        addChangedProperty("_targetKey")
+        propertyChanged()
       }
     override var importPath: ImportPathId
       get() = getEntityData().importPath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).importPath = value
-        addChangedProperty("importPath")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<BazelGoTargetEntity> = BazelGoTargetEntity::class.java

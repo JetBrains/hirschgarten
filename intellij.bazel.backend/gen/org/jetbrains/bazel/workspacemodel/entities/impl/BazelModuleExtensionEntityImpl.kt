@@ -101,28 +101,28 @@ internal class BazelModuleExtensionEntityImpl(private val dataSource: BazelModul
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for BazelModuleExtensionEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
     override var _targetKey: WorkspaceModelTargetKey
       get() = getEntityData()._targetKey
       set(value) {
         checkModificationAllowed()
         getEntityData(true)._targetKey = value
-        addChangedProperty("_targetKey")
+        propertyChanged()
       }
     override var rootTypeId: WorkspaceModelTargetSourceRootTypeId
       get() = getEntityData().rootTypeId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).rootTypeId = value
-        addChangedProperty("rootTypeId")
+        propertyChanged()
       }
     override var strictDependencies: WorkspaceModelTargetLabelList
       get() = getEntityData().strictDependencies
       set(value) {
         checkModificationAllowed()
         getEntityData(true).strictDependencies = value
-        addChangedProperty("strictDependencies")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<BazelModuleExtensionEntity> = BazelModuleExtensionEntity::class.java

@@ -87,6 +87,7 @@ internal class BazelProtoTargetEntityImpl(private val dataSource: BazelProtoTarg
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_dependencies = getEntityData().dependencies
       if (collection_dependencies is MutableWorkspaceList<*>) {
         collection_dependencies.cleanModificationUpdateAction()
@@ -106,10 +107,10 @@ internal class BazelProtoTargetEntityImpl(private val dataSource: BazelProtoTarg
       set(value) {
         checkModificationAllowed()
         getEntityData(true)._targetKey = value
-        addChangedProperty("_targetKey")
+        propertyChanged()
       }
     private val dependenciesUpdater: (value: List<BazelProtoTargetId>) -> Unit = { value ->
-      addChangedProperty("dependencies")
+      propertyChanged()
     }
     override var dependencies: MutableList<BazelProtoTargetId>
       get() {
@@ -133,7 +134,7 @@ internal class BazelProtoTargetEntityImpl(private val dataSource: BazelProtoTarg
       get() = getChildren(SOURCES_CONNECTION_ID) as List<BazelProtoSourceEntityBuilder>
       set(value) {
         changeChildren(value, SOURCES_CONNECTION_ID)
-        addChangedProperty("sources")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<BazelProtoTargetEntity> = BazelProtoTargetEntity::class.java

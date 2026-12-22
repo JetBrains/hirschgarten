@@ -71,6 +71,7 @@ internal class BazelGoPackageEntityImpl(private val dataSource: BazelGoPackageEn
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_sources = getEntityData().sources
       if (collection_sources is MutableWorkspaceList<*>) {
         collection_sources.cleanModificationUpdateAction()
@@ -100,13 +101,10 @@ internal class BazelGoPackageEntityImpl(private val dataSource: BazelGoPackageEn
       set(value) {
         checkModificationAllowed()
         getEntityData(true).importPath = value
-        addChangedProperty("importPath")
+        propertyChanged()
       }
     private val sourcesUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      if (inDiff()) {
-        index(this, collectVirtualFileUrls())
-      }
-      addChangedProperty("sources")
+      propertyChanged(true)
     }
     override var sources: MutableList<VirtualFileUrl>
       get() {
@@ -126,7 +124,7 @@ internal class BazelGoPackageEntityImpl(private val dataSource: BazelGoPackageEn
         sourcesUpdater.invoke(value)
       }
     private val directDepsImportPathsUpdater: (value: Set<String>) -> Unit = { value ->
-      addChangedProperty("directDepsImportPaths")
+      propertyChanged()
     }
     override var directDepsImportPaths: MutableSet<String>
       get() {

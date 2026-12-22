@@ -72,6 +72,7 @@ internal class CompiledSourceCodeInsideJarExcludeEntityImpl(private val dataSour
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_relativePathsInsideJarToExclude = getEntityData().relativePathsInsideJarToExclude
       if (collection_relativePathsInsideJarToExclude is MutableWorkspaceSet<*>) {
         collection_relativePathsInsideJarToExclude.cleanModificationUpdateAction()
@@ -94,7 +95,7 @@ internal class CompiledSourceCodeInsideJarExcludeEntityImpl(private val dataSour
     }
 
     private val relativePathsInsideJarToExcludeUpdater: (value: Set<String>) -> Unit = { value ->
-      addChangedProperty("relativePathsInsideJarToExclude")
+      propertyChanged()
     }
     override var relativePathsInsideJarToExclude: MutableSet<String>
       get() {
@@ -114,7 +115,7 @@ internal class CompiledSourceCodeInsideJarExcludeEntityImpl(private val dataSour
         relativePathsInsideJarToExcludeUpdater.invoke(value)
       }
     private val librariesFromInternalTargetsUrlsUpdater: (value: Set<String>) -> Unit = { value ->
-      addChangedProperty("librariesFromInternalTargetsUrls")
+      propertyChanged()
     }
     override var librariesFromInternalTargetsUrls: MutableSet<String>
       get() {
@@ -138,7 +139,7 @@ internal class CompiledSourceCodeInsideJarExcludeEntityImpl(private val dataSour
       set(value) {
         checkModificationAllowed()
         getEntityData(true).excludeId = value
-        addChangedProperty("excludeId")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<CompiledSourceCodeInsideJarExcludeEntity> = CompiledSourceCodeInsideJarExcludeEntity::class.java

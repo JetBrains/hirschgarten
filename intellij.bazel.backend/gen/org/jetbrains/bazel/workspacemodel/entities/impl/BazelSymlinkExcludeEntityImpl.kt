@@ -60,7 +60,7 @@ internal class BazelSymlinkExcludeEntityImpl(private val dataSource: BazelSymlin
       set(value) {
         checkModificationAllowed()
         getEntityData(true).symlink = value
-        addChangedProperty("symlink")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<BazelSymlinkExcludeEntity> = BazelSymlinkExcludeEntity::class.java

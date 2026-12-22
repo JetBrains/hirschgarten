@@ -60,6 +60,7 @@ internal class CcResolveConfigurationTargetsEntityImpl(private val dataSource: C
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_targetKeys = getEntityData().targetKeys
       if (collection_targetKeys is MutableWorkspaceList<*>) {
         collection_targetKeys.cleanModificationUpdateAction()
@@ -79,10 +80,10 @@ internal class CcResolveConfigurationTargetsEntityImpl(private val dataSource: C
       set(value) {
         checkModificationAllowed()
         getEntityData(true).resolveConfigurationId = value
-        addChangedProperty("resolveConfigurationId")
+        propertyChanged()
       }
     private val targetKeysUpdater: (value: List<WorkspaceModelTargetKey>) -> Unit = { value ->
-      addChangedProperty("targetKeys")
+      propertyChanged()
     }
     override var targetKeys: MutableList<WorkspaceModelTargetKey>
       get() {

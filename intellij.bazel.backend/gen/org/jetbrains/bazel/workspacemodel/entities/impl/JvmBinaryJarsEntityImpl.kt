@@ -73,6 +73,7 @@ internal class JvmBinaryJarsEntityImpl(private val dataSource: JvmBinaryJarsEnti
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_jars = getEntityData().jars
       if (collection_jars is MutableWorkspaceList<*>) {
         collection_jars.cleanModificationUpdateAction()
@@ -87,7 +88,7 @@ internal class JvmBinaryJarsEntityImpl(private val dataSource: JvmBinaryJarsEnti
     }
 
     private val jarsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      addChangedProperty("jars")
+      propertyChanged()
     }
     override var jars: MutableList<VirtualFileUrl>
       get() {
@@ -110,7 +111,7 @@ internal class JvmBinaryJarsEntityImpl(private val dataSource: JvmBinaryJarsEnti
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for JvmBinaryJarsEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<JvmBinaryJarsEntity> = JvmBinaryJarsEntity::class.java

@@ -88,21 +88,21 @@ internal class BazelLibraryExtensionEntityImpl(private val dataSource: BazelLibr
       get() = getParent(LIBRARY_CONNECTION_ID) as? LibraryEntityBuilder ?: error("library is null for BazelLibraryExtensionEntity")
       set(value) {
         changeParent(value, LIBRARY_CONNECTION_ID)
-        addChangedProperty("library")
+        propertyChanged()
       }
     override var _targetKey: WorkspaceModelTargetKey
       get() = getEntityData()._targetKey
       set(value) {
         checkModificationAllowed()
         getEntityData(true)._targetKey = value
-        addChangedProperty("_targetKey")
+        propertyChanged()
       }
     override var isSynthetic: Boolean
       get() = getEntityData().isSynthetic
       set(value) {
         checkModificationAllowed()
         getEntityData(true).isSynthetic = value
-        addChangedProperty("isSynthetic")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<BazelLibraryExtensionEntity> = BazelLibraryExtensionEntity::class.java

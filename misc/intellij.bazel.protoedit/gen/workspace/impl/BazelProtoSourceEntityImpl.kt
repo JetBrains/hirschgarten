@@ -110,38 +110,35 @@ internal class BazelProtoSourceEntityImpl(private val dataSource: BazelProtoSour
       get() = getParent(TARGET_CONNECTION_ID) as? BazelProtoTargetEntityBuilder ?: error("target is null for BazelProtoSourceEntity")
       set(value) {
         changeParentOfMany(value, TARGET_CONNECTION_ID)
-        addChangedProperty("target")
+        propertyChanged()
       }
     override var importPath: String
       get() = getEntityData().importPath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).importPath = value
-        addChangedProperty("importPath")
+        propertyChanged()
       }
     override var file: VirtualFileUrl
       get() = getEntityData().file
       set(value) {
         checkModificationAllowed()
         getEntityData(true).file = value
-        addChangedProperty("file")
-        if (inDiff()) {
-          index(this, collectVirtualFileUrls())
-        }
+        propertyChanged(true)
       }
     override var isSource: Boolean
       get() = getEntityData().isSource
       set(value) {
         checkModificationAllowed()
         getEntityData(true).isSource = value
-        addChangedProperty("isSource")
+        propertyChanged()
       }
     override var isExternal: Boolean
       get() = getEntityData().isExternal
       set(value) {
         checkModificationAllowed()
         getEntityData(true).isExternal = value
-        addChangedProperty("isExternal")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<BazelProtoSourceEntity> = BazelProtoSourceEntity::class.java

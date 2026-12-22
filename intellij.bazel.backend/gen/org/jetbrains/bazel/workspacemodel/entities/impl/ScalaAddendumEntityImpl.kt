@@ -87,6 +87,7 @@ internal class ScalaAddendumEntityImpl(private val dataSource: ScalaAddendumEnti
     }
 
     override fun afterModification() {
+      super.afterModification()
       val collection_scalacOptions = getEntityData().scalacOptions
       if (collection_scalacOptions is MutableWorkspaceList<*>) {
         collection_scalacOptions.cleanModificationUpdateAction()
@@ -111,10 +112,10 @@ internal class ScalaAddendumEntityImpl(private val dataSource: ScalaAddendumEnti
       set(value) {
         checkModificationAllowed()
         getEntityData(true).compilerVersion = value
-        addChangedProperty("compilerVersion")
+        propertyChanged()
       }
     private val scalacOptionsUpdater: (value: List<String>) -> Unit = { value ->
-      addChangedProperty("scalacOptions")
+      propertyChanged()
     }
     override var scalacOptions: MutableList<String>
       get() {
@@ -134,7 +135,7 @@ internal class ScalaAddendumEntityImpl(private val dataSource: ScalaAddendumEnti
         scalacOptionsUpdater.invoke(value)
       }
     private val sdkClasspathsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      addChangedProperty("sdkClasspaths")
+      propertyChanged()
     }
     override var sdkClasspaths: MutableList<VirtualFileUrl>
       get() {
@@ -157,7 +158,7 @@ internal class ScalaAddendumEntityImpl(private val dataSource: ScalaAddendumEnti
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for ScalaAddendumEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        addChangedProperty("module")
+        propertyChanged()
       }
 
     override fun getEntityClass(): Class<ScalaAddendumEntity> = ScalaAddendumEntity::class.java
